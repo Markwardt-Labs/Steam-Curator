@@ -20,10 +20,11 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task OwnedGamesAreListedMostRecentlyPlayedFirst()
     {
-        await Open(Owned(1, "Alpha", 3), Owned(2, "Beta", 9), new OwnedGame { AppId = 9, Name = "Never" });
+        await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 9), new OwnedGame { AppId = 9, Name = "Never" });
 
         Assert.Equal(["Beta", "Alpha", "Never"], Names());
         Assert.Equal("3 games", library.Summary);
+        Assert.Equal("Your games, most recently played first", library.Title);
         Assert.Null(library.Status);
         Assert.Null(library.ErrorMessage);
     }
@@ -34,10 +35,10 @@ public sealed class LibraryViewModelTests
         test.Wishlist.AddRange([1, 2]);
         await Open();
 
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
 
         Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
-        Assert.True(library.IsWishlistList);
+        Assert.Equal("Your wishlist, highest rated first", library.Title);
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task ListsAreFilteredByIncludedAndExcludedTagsAndByName()
     {
-        await Open(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
+        await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
 
         Choice("Action").IncludeCommand.Execute(null);
         Assert.Equal(["Alpha", "Beta"], Names());
@@ -64,6 +65,7 @@ public sealed class LibraryViewModelTests
         Assert.Equal("1 of 3 games", library.Summary);
 
         library.ClearFiltersCommand.Execute(null);
+        library.Show(TestOwnership.InLibrary);
         library.NameFilter = "MM";
         Assert.Equal(["Gamma"], Names());
     }
@@ -74,7 +76,7 @@ public sealed class LibraryViewModelTests
         test.Trait(1, GameTraits.SinglePlayer);
         test.Trait(2, GameTraits.Multiplayer | GameTraits.CoOp);
         test.Trait(3, GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.Adult);
-        await Open(Owned(1, "Alpha", 4), Owned(2, "Beta", 3), Owned(3, "Gamma", 2), Owned(9, "Unknown", 1));
+        await OpenLibrary(Owned(1, "Alpha", 4), Owned(2, "Beta", 3), Owned(3, "Gamma", 2), Owned(9, "Unknown", 1));
 
         Trait("Multiplayer").IncludeCommand.Execute(null);
         Assert.Equal(["Beta", "Gamma"], Names());
@@ -85,17 +87,19 @@ public sealed class LibraryViewModelTests
 
         // A game the store says nothing about has none of the traits.
         library.ClearFiltersCommand.Execute(null);
+        library.Show(TestOwnership.InLibrary);
         Trait("Single-player").ExcludeCommand.Execute(null);
         Assert.Equal(["Beta", "Unknown"], Names());
 
         Choice("Action").IncludeCommand.Execute(null);
         Assert.Equal(["Beta"], Names());
-        Assert.Equal(2, library.ChosenFilterCount);
+        Assert.Equal(4, library.ChosenFilterCount);
         Assert.True(library.HasChosenFilters);
 
         library.ClearFiltersCommand.Execute(null);
-        Assert.Equal(4, library.Games.Count);
         Assert.Equal(0, library.ChosenFilterCount);
+        library.Show(TestOwnership.InLibrary);
+        Assert.Equal(4, library.Games.Count);
         Assert.False(Trait("Single-player").IsExcluded);
     }
 
@@ -121,7 +125,6 @@ public sealed class LibraryViewModelTests
         Trait("Co-op").IncludeCommand.Execute(null);
         Trait("Multiplayer").ExcludeCommand.Execute(null);
 
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
 
         Assert.Equal(["Gamma"], Names());
@@ -136,9 +139,9 @@ public sealed class LibraryViewModelTests
         test.Trait(3, GameTraits.SinglePlayer);
         test.Found(5000, 3);
         await Open();
+        test.Store.Invocations.Clear();
         Trait("Single-player").ExcludeCommand.Execute(null);
 
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
 
         Assert.Empty(library.Games);
@@ -166,7 +169,6 @@ public sealed class LibraryViewModelTests
         Choice("Horror").ExcludeCommand.Execute(null);
         library.NameFilter = " a ";
 
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
 
         Assert.Equal(["Gamma", "Delta"], Names());
@@ -181,12 +183,11 @@ public sealed class LibraryViewModelTests
     {
         test.Found(2, 3, 4);
         await Open();
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
         await library.Games[0].ToggleIgnoreCommand.ExecuteAsync(null);
         Assert.Equal(2, library.Games.Count);
 
-        library.ShowCommand.Execute(GameList.Owned);
+        library.ShowCommand.Execute(GameList.Ignored);
         library.ShowCommand.Execute(GameList.All);
 
         Assert.Equal(["Delta"], Names());
@@ -204,10 +205,9 @@ public sealed class LibraryViewModelTests
                 return new StoreSearchPage { AppIds = [], Total = 0 };
             });
         await Open();
-        library.ShowCommand.Execute(GameList.All);
         Assert.NotNull(library.Status);
 
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         await library.Searching;
 
         Assert.Null(library.Status);
@@ -222,7 +222,6 @@ public sealed class LibraryViewModelTests
             .ThrowsAsync(new SteamStoreException("Busy."));
         await Open();
 
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
         Assert.Equal("Busy.", library.ErrorMessage);
         Assert.True(library.CanRetry);
@@ -238,7 +237,7 @@ public sealed class LibraryViewModelTests
     public async Task ButtonsChangeTheWishlistAndIgnoredGamesOnSteam()
     {
         await Open();
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         IGameEntry game = library.Games[0];
 
         await game.ToggleWishlistCommand.ExecuteAsync(null);
@@ -260,7 +259,7 @@ public sealed class LibraryViewModelTests
         test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Refused."));
         await Open();
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
 
         await library.Games[0].ToggleWishlistCommand.ExecuteAsync(null);
 
@@ -271,7 +270,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task OwnedGamesCannotBeAddedToTheWishlist()
     {
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
 
         Assert.False(library.Games[0].CanWishlist);
         Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
@@ -280,7 +279,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task SharedGamesAreListedAndCanStillBeWishlisted()
     {
-        await Open(Owned(1, "Alpha", 2) with { IsShared = true }, Owned(2, "Beta", 1));
+        await OpenLibrary(Owned(1, "Alpha", 2) with { IsShared = true }, Owned(2, "Beta", 1));
 
         Assert.Equal(["Alpha", "Beta"], Names());
         Assert.True(library.Games[0].IsShared);
@@ -296,6 +295,7 @@ public sealed class LibraryViewModelTests
         test.Resumes(new() { Games = [Owned(1, "Alpha", 1)] });
 
         await library.Open(test.Session);
+        library.Show(TestOwnership.InLibrary);
 
         Assert.Equal(["Alpha"], Names());
         Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
@@ -306,7 +306,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task RefreshRereadsAllThreeLists()
     {
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
         test.Resumes(test.SignIn(Owned(2, "Beta", 1)));
         test.Wishlist.Clear();
         test.Wishlist.Add(1);
@@ -315,7 +315,7 @@ public sealed class LibraryViewModelTests
         await library.RefreshCommand.ExecuteAsync(null);
 
         Assert.Equal(["Beta"], Names());
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         Assert.Equal(["Alpha"], Names());
         library.ShowCommand.Execute(GameList.Ignored);
         Assert.Empty(library.Games);
@@ -324,7 +324,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task AFailedRefreshKeepsWhatWasLoaded()
     {
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
         test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamLibraryException("Offline."));
 
@@ -340,7 +340,7 @@ public sealed class LibraryViewModelTests
     {
         test.Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>())).ThrowsAsync(new SteamStoreException("No lists."));
 
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
 
         Assert.Equal("No lists.", library.ErrorMessage);
         Assert.Equal("Action", library.Games[0].TagsText);
@@ -368,7 +368,7 @@ public sealed class LibraryViewModelTests
         Assert.False(library.AreFiltersOpen);
 
         library.ToggleFiltersCommand.Execute(null);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.ShowCommand.Execute(GameList.Ignored);
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.True(library.AreFiltersOpen);
 
@@ -379,7 +379,7 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task ClosingForgetsTheAccount()
     {
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
         Choice("Action").IncludeCommand.Execute(null);
 
         library.Close();
@@ -387,6 +387,7 @@ public sealed class LibraryViewModelTests
         Assert.Empty(library.Games);
         Assert.Empty(library.Summary);
         Assert.False(library.Tags.HasChosen);
+        Assert.Equal(GameOwnership.None, library.Ownership.Included);
         await library.RefreshCommand.ExecuteAsync(null);
         test.Library.Verify(
             x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()),
@@ -398,7 +399,7 @@ public sealed class LibraryViewModelTests
     {
         test.Store.Setup(x => x.GetDetails(1, "CA", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha", TagIds = [1] }, ShortDescription = "About" });
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
 
         library.Games[0].OpenCommand.Execute(null);
 
@@ -419,7 +420,7 @@ public sealed class LibraryViewModelTests
             });
         Mock<IVideoPlayback> playback = new();
         test.Videos.Setup(x => x.Play("video")).Returns(playback.Object);
-        await Open(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
+        await OpenLibrary(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
         library.Games[0].OpenCommand.Execute(null);
         library.Details!.Gallery!.PlayPauseCommand.Execute(null);
 
@@ -440,6 +441,7 @@ public sealed class LibraryViewModelTests
         test.Resumes(test.SignIn(Owned(1, "Alpha", 1)) with { Problem = "Some may be missing." });
 
         await library.Open(test.Session);
+        library.Show(TestOwnership.InLibrary);
 
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("Some may be missing.", library.ErrorMessage);
@@ -449,7 +451,7 @@ public sealed class LibraryViewModelTests
     public async Task SavedAppraisalsAreShownAndChangesAreSaved()
     {
         test.Appraisals[1] = Appraisal.Love;
-        await Open(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
+        await OpenLibrary(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
         IGameEntry alpha = library.Games[0];
         Assert.Equal("Love", alpha.AppraisalText);
         Assert.True(alpha.IsLiked);
@@ -474,6 +476,7 @@ public sealed class LibraryViewModelTests
         test.Resumes(new() { Games = [Owned(1, "Alpha", 1)] });
 
         await library.Open(test.Session);
+        library.Show(TestOwnership.InLibrary);
 
         Assert.True(library.Games[0].AppraiseCommand.CanExecute(Appraisal.Like));
     }
@@ -483,7 +486,7 @@ public sealed class LibraryViewModelTests
     {
         test.AppraisalStore.Setup(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Appraisal?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Disk full."));
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
 
         await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Like);
 
@@ -495,7 +498,7 @@ public sealed class LibraryViewModelTests
     public async Task UnreadableAppraisalsCannotBeChangedUntilARefreshReadsThem()
     {
         test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
-        await Open(Owned(1, "Alpha", 1));
+        await OpenLibrary(Owned(1, "Alpha", 1));
 
         Assert.Equal("Your appraisals could not be read. Damaged.", library.ErrorMessage);
         Assert.False(library.Games[0].AppraiseCommand.CanExecute(Appraisal.Like));
@@ -514,6 +517,12 @@ public sealed class LibraryViewModelTests
     {
         test.Resumes(test.SignIn(games));
         return library.Open(test.Session);
+    }
+
+    private async Task OpenLibrary(params OwnedGame[] games)
+    {
+        await Open(games);
+        library.Show(TestOwnership.InLibrary);
     }
 
     private IEnumerable<string> Names()

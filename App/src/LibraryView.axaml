@@ -58,9 +58,13 @@
         </Border>
 
         <DockPanel Grid.Column="1" Margin="12,0">
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,260,Auto" ColumnSpacing="12" Margin="0,10">
-            <TextBlock Name="TitleText" Text="{Binding Title}" FontSize="16" Foreground="White" VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,220,Auto" ColumnSpacing="12" Margin="0,10">
+            <DockPanel>
+              <Button Name="ListBackButton" DockPanel.Dock="Left" Classes="link" Content="← Back to games" Margin="0,0,12,0"
+                      Command="{Binding ShowCommand}" CommandParameter="{x:Static app:GameList.All}" IsVisible="{Binding IsSecondaryList}" />
+              <TextBlock Name="TitleText" Text="{Binding Title}" FontSize="16" Foreground="White" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" />
+            </DockPanel>
             <TextBox Name="FilterBox" Grid.Column="1" AutomationProperties.Name="Search by name" PlaceholderText="Search by name"
                      Text="{Binding NameFilter}" />
             <Button Name="FindButton" Grid.Column="2" Classes="primary" Content="Find recommendations" MinHeight="36" FontSize="13"

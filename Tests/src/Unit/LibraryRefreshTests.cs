@@ -11,6 +11,7 @@ public sealed class LibraryRefreshTests
         test.Add(2, "Beta", 90, 100, 1);
         test.Add(3, "Gamma", 99, 5000, 2);
         test.Add(4, "Delta", 95, 5000, 1);
+        test.Defaults = new() { IncludedOwnership = TestOwnership.InLibrary };
         library = test.Create();
     }
 
@@ -98,7 +99,7 @@ public sealed class LibraryRefreshTests
         test.Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>())).Returns(lists.Task);
         TaskCompletionSource<SteamSignIn> steam = test.ResumesSlowly(test.SignIn());
         Task opening = library.Open(test.Session);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         IGameEntry gamma = library.Games.Single();
 
         await gamma.ToggleWishlistCommand.ExecuteAsync(null);
@@ -110,8 +111,8 @@ public sealed class LibraryRefreshTests
 
         // Its row stays, as it was the user who took it off, and the game wishlisted elsewhere appears.
         Assert.Equal(["Gamma", "Delta"], Names());
-        library.ShowCommand.Execute(GameList.Owned);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(TestOwnership.InLibrary);
+        library.Show(GameOwnership.Wishlisted);
         Assert.Equal(["Delta"], Names());
     }
 
@@ -121,7 +122,7 @@ public sealed class LibraryRefreshTests
         test.Wishlist.AddRange([3, 4]);
         test.Resumes(test.SignIn());
         await library.Open(test.Session);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         test.Wishlist.Clear();
         test.Wishlist.AddRange([4, 2]);
@@ -140,7 +141,7 @@ public sealed class LibraryRefreshTests
         test.Store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(info.Task);
         test.Resumes(test.SignIn());
         Task opening = library.Open(test.Session);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         Assert.Empty(library.Games);
 
         info.SetResult([new() { AppId = 3, Name = "Gamma" }]);
@@ -153,10 +154,10 @@ public sealed class LibraryRefreshTests
     [Fact]
     public async Task AllGamesResultsStayThroughARefreshLessWhatTurnsOutToBeIgnored()
     {
+        test.Defaults = new();
         test.Found(2, 3, 4);
         test.Resumes(test.SignIn());
         await library.Open(test.Session);
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         test.Ignored.Add(3);

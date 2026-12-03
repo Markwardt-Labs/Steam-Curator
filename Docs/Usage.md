@@ -3,7 +3,8 @@
 ## Window
 
 The app draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
-the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize.
+the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize. Once you are signed
+in it also holds `Recommend` and your account name, which opens a menu.
 
 ## Signing in
 
@@ -20,11 +21,11 @@ press `Sign in`.
 
 ## Staying signed in
 
-After a successful sign in, the app goes straight to your lists each time it starts, with no password or Steam
-Guard prompt, and signs in to Steam behind them. `Sign out`, in the menu that your account name at the top right
-opens, ends this and deletes what was saved.
+After a successful sign in, the app goes straight to the games each time it starts, with no password or Steam
+Guard prompt, and signs in to Steam behind them. `Sign out`, in the menu under your account name, ends this and
+deletes what was saved.
 
-If signing in fails, for example because you are offline, the lists as last read stay on screen with the reason;
+If signing in fails, for example because you are offline, your games as last read stay available with the reason;
 choose `Refresh` from that menu or press F5 to try again. If Steam no longer accepts the saved sign in, for example because it expired or
 you revoked it, the app deletes it and asks you to sign in again. Should signing out fail to delete it,
 `Continue as <account>` and `Forget saved sign in` are offered.
@@ -38,29 +39,36 @@ copy or share it. It is kept in:
 Signing out deletes the local copy only. To invalidate the token itself, sign out other devices from your
 Steam account's security settings.
 
-## Lists
+## Games
 
-The tabs across the top switch between three lists and the recommendations. Each is a grid of cards showing a game's
-banner, title, type badges, rating, tags, description and screenshots, with how long you have played it and when you last did
-if it is in your library. Click a card for the game's full information. To appraise, wishlist or ignore the game,
-right click its card, or focus the card and press the Menu key. The information screen has buttons for the same.
+There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
+and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
+the game's full information. To appraise, wishlist or ignore the game, right click its card, or focus the card and
+press the Menu key. The information screen has buttons for the same.
 
-| List | Shows | Order |
+The filters decide which games it holds and how they are ordered:
+
+| `Ownership` and `Appraisal` | Shows | Order |
 | --- | --- | --- |
-| `Library` | Games you own or have shared with you | Most recently played first, never played last |
-| `Wishlist` | Games you have wishlisted | Highest rated first |
-| `All games` | Every game on the store except ignored ones | Highest rated first, unless a release date filter says otherwise |
+| Neither asks for anything | Every game on the store except ignored ones | Highest rated first, unless a release date filter says otherwise |
+| `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
+| `+` on `Wishlisted`, alone or with others | Your wishlist, and those of your library | Highest rated first |
+| Only `Appraisal` set | Your appraised games except ignored ones | Highest rated first |
 
-`Ignored`, in the menu under your account name, lists the games you have ignored, by name.
+The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` as a default filter.
 
-Ratings are the share of positive user reviews. The wishlist ranks them with the number of reviews taken into
-account, so a few perfect reviews do not outrank thousands of nearly perfect ones. `All games` uses the
-store's own review ranking.
+`Ignored`, in the menu under your account name, lists the games you have ignored, by name. The other filters apply
+to them, but `Ownership` does not. `Back to games` returns from there.
+
+Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
+account, so a few perfect reviews do not outrank thousands of nearly perfect ones. The store uses its own review
+ranking.
 
 Your library contains the games your account holds a license for, including free games you have added to it,
-played or not, and the games your Steam Family shares with you. Shared games are marked `SHARED WITH YOU`, show your own
-playtime, and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools
-are not listed.
+played or not, and the games your Steam Family shares with you. `Owned` is the former and `Shared` the latter,
+leaving out those you also hold a license for. Shared games are marked `SHARED WITH YOU`, show your own playtime,
+and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools are not
+listed.
 
 ## Type badges
 
@@ -76,9 +84,8 @@ No game or screenshot is hidden for its content, whatever your Steam store prefe
 
 ## Pages
 
-Lists show 24 games at a time. Use `Next`, `Previous` and `First` below the grid to move between pages. Only the
-descriptions and pictures of the page you are on are downloaded. Changing the list or a filter starts again at
-the first page.
+The grid shows 24 games at a time. Use `Next`, `Previous` and `First` below it to move between pages. Only the
+descriptions and pictures of the page you are on are downloaded. Changing a filter starts again at the first page.
 
 ## Filtering
 
@@ -86,10 +93,12 @@ The filters are in a sidebar on the left, collapsed each time the app starts. Cl
 it and `«` to collapse it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
 there are.
 
-The filters are divided into sections that open and close. A closed section shows what is chosen in it.
+The filters are divided into sections that open and close, of which `Ownership` starts open. A section shows
+what is chosen in it even while closed.
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
+| `Ownership` | `Owned`, `Shared` and `Wishlisted` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -99,6 +108,8 @@ The filters are divided into sections that open and close. A closed section show
 
 - Press `+` beside a type or tag to show only games that have it, or `−` to hide games that have it: a game must
   have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
+- Under `Ownership` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
+  library. It must still be none of the `−` ones.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
   `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release date` or `Price`.
@@ -108,32 +119,32 @@ The filters are divided into sections that open and close. A closed section show
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
 Press `Clear` to unchoose everything. `Reset` goes back to your default filters, and is dimmed while they are what
-is chosen. `Search by name` narrows the games further. The filters stay in place when you switch lists.
+is chosen. `Search by name` narrows the games further. The filters stay in place on the ignored and recommended
+screens.
 
-`All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
-approximate, since your ignored games are left out as they are met. Also:
+Unless `Ownership` has a `+` or `Appraisal` is set, the games are searched on the store, which is read further as
+you move through its pages. The number of pages is approximate, since your ignored games are left out as they are
+met. Also:
 
 - A release date range starting within the last three months, `This week` and `This month` among them, lists the
   newest first, and `Upcoming` the soonest first.
-- The store cannot exclude types, so a `−` type is applied by the app: the game count then reads `Up to`, and
-  there may be far fewer pages than shown.
+- The store cannot exclude types and does not know what is yours, so a `−` type or ownership is applied by the
+  app: the game count then reads `Up to`, and there may be far fewer pages than shown.
 - The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown: the count
   says how many were `found so far`, and only one more page is offered at a time.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
-- With `Appraisal` set, only your appraised games can pass, so they are listed at once without searching.
 
 ## Default filters
 
-Choose `Defaults` from the menu under your account name to set what your lists are filtered by to begin with. The
-screen has the same sections as the filter sidebar. `Save and apply` keeps the choices and filters the shown list
-by them at once; `Cancel`, or any tab, leaves without changing anything; `Clear` unchooses everything, which saved
+Choose `Defaults` from the menu under your account name to set the filters you start with. The screen has the
+same sections as the filter sidebar. `Save and apply` keeps the choices and filters the games by them at once;
+`Cancel`, `Recommend` or `Ignored` leaves without changing anything; `Clear` unchooses everything, which saved
 means no default filters.
 
-The filters are the same for every list, so the defaults are what each list shows when you first open it after
-starting the app or signing in. What you change in the sidebar afterwards lasts until then. `Search by name` has no
-default. A default `This year`, `This month` or `This week` always means the present one.
+The defaults apply when the app starts or you sign in. What you change in the sidebar afterwards lasts until then.
+`Search by name` has no default. A default `This year`, `This month` or `This week` always means the present one.
 
 Defaults are kept on this machine, separately for each account, in a file that signing out leaves in place.
 
@@ -189,18 +200,19 @@ refresh.
 
 ## Recommendations
 
-Open `Recommended`, choose any filters and name text as for the lists, and press `Find recommendations`. Games like
-your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, in
-pages like the lists.
+Press `Recommend` in the title bar, choose any filters and name text as for the games, and press
+`Find recommendations`. Games like your highest appraised ones are shown as cards, best matches first, each naming
+the games it is similar to, in pages like the games. Press `Recommend` again or `Back to games` to return.
 
 - Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
   only games that pass them are suggested.
 - `Appraisal` chooses which of your games are compared against. If none of your `Like`, `Love` or `Favorite` games
   passes it and the filters above, nothing is searched.
-- `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam considers
-  similar, so a narrow release date range may leave very few.
+- `Ownership`, `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam
+  considers similar, so a `+` ownership or a narrow release date range may leave very few.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
-- Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be.
+- Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be: press
+  `−` beside them under `Ownership` to be suggested only games that are new to you.
 - Only released games are suggested, unless `Upcoming` is chosen.
 - After changing filters or appraisals, press `Find recommendations` again.
 
@@ -208,7 +220,8 @@ pages like the lists.
 
 The wishlist and ignore choices in a card's menu, and the `Wishlist` and `Ignore` buttons on the information
 screen, change your Steam account right away. Choose again to undo. A game you take off the wishlist or ignore,
-or whose appraisal no longer passes the filter, stays on screen until you change lists or filters. Games you own cannot be added to the wishlist.
+or whose appraisal no longer passes the filter, stays on screen until you change filters or leave the list. Games
+you own cannot be added to the wishlist.
 
 Cards do not show whether a game is appraised, wishlisted or ignored. Its menu does: the appraisal is ticked, and
 the other choices read as what they would undo.
@@ -219,13 +232,16 @@ games have never been read.
 ## Refreshing
 
 The app reads from Steam when it starts, and again when you choose `Refresh` from the menu under your account
-name or press F5. Do that after changing your games or lists elsewhere, or when an error asks for it.
+name or press F5. Do that after changing your games, wishlist or ignored games elsewhere, or when an error asks for
+it.
 
 You can keep using the app meanwhile; the bottom bar says what is being read. Games appear in and leave the
 shown list as answers arrive, without moving you off your page. Owned games come first, and the ones found
-through licenses or your Steam Family a little later. `All games` results are not searched again.
+through licenses or your Steam Family a little later. The store is not searched again from the start unless the
+search had failed, but games that turn out to be filtered out leave its results. On a first start the store is searched once Steam has said
+which country your account is in.
 
-So that your lists show as soon as the app starts, a copy of what was last read is kept, without any password
+So that your games show as soon as the app starts, a copy of what was last read is kept, without any password
 or token. `Sign out` deletes it.
 
 - Linux: `~/.local/share/SteamCurator/library.json`

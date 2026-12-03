@@ -36,6 +36,28 @@
 
   <ScrollViewer Name="FilterScroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="4" Margin="0,0,10,10">
+      <!-- Open to begin with, being the way to the library and the wishlist. -->
+      <Expander Name="OwnershipSection" Classes="filter" IsExpanded="True">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="OWNERSHIP" />
+            <TextBlock Classes="summary" Text="{Binding Ownership.Summary}" ToolTip.Tip="{Binding Ownership.Summary}"
+                       IsVisible="{Binding Ownership.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="6">
+          <ItemsControl Name="OwnershipList" ItemsSource="{Binding Ownership.Choices}" ItemTemplate="{StaticResource FilterChoice}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <!-- Said here because tags and types, chosen the same way, must all be had. -->
+          <TextBlock Classes="bound" Text="+ shows games that are any of those chosen" TextWrapping="Wrap" />
+        </StackPanel>
+      </Expander>
+
       <Expander Name="TypeSection" Classes="filter">
         <Expander.Header>
           <!-- The summary has a line of its own, the sidebar being too narrow for it beside the name. -->

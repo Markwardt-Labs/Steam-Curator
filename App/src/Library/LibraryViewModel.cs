@@ -9,14 +9,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the list being shown.</summary>
     GameList List { get; }
 
-    /// <summary>Gets whether the owned games are shown.</summary>
-    bool IsOwnedList { get; }
-
-    /// <summary>Gets whether the wishlist is shown.</summary>
-    bool IsWishlistList { get; }
-
-    /// <summary>Gets whether all games are shown.</summary>
-    bool IsAllList { get; }
+    /// <summary>Gets whether the ignored games or the recommendations are shown, which are left to return to the games.</summary>
+    bool IsSecondaryList { get; }
 
     /// <summary>Gets whether the recommendations are shown.</summary>
     bool IsRecommendedList { get; }
@@ -30,7 +24,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets or sets the text that game names must contain.</summary>
     string NameFilter { get; set; }
 
-    /// <summary>Gets how many tags and traits are chosen, counting each other filter in use as one more.</summary>
+    /// <summary>Gets how many tags, traits and kinds of ownership are chosen, counting each other filter in use as one more.</summary>
     int ChosenFilterCount { get; }
 
     /// <summary>Gets whether anything but the name is filtered by.</summary>
@@ -40,7 +34,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     bool AreFiltersOpen { get; }
 
     /// <summary>
-    /// Gets the games of the shown list that pass the filters, in the list's order. For all games, those read so far.
+    /// Gets the games of the shown list that pass the filters, in the list's order. For games of the store, those read so far.
     /// </summary>
     IReadOnlyList<IGameEntry> Games { get; }
 
@@ -59,7 +53,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether reading the list of all games stopped short and can be continued.</summary>
+    /// <summary>Gets whether reading the store stopped short and can be continued.</summary>
     bool CanRetry { get; }
 
     /// <summary>Gets the label of the button that continues it.</summary>
@@ -74,7 +68,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets whether a list is shown, rather than an information screen or the default filters.</summary>
     bool IsBrowsing { get; }
 
-    /// <summary>Gets the latest reading of the list of all games, completed when none is under way.</summary>
+    /// <summary>Gets the latest search of the store, completed when none is under way.</summary>
     Task Searching { get; }
 
     /// <summary>Gets the command that opens or collapses the filter sidebar.</summary>
@@ -91,6 +85,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
+
+    /// <summary>Gets the command that shows the recommendations, or returns to the games from them.</summary>
+    IRelayCommand ToggleRecommendationsCommand { get; }
 
     /// <summary>Gets the command that rereads the owned, wishlisted and ignored games, changing the lists as answers arrive.</summary>
     IAsyncRelayCommand RefreshCommand { get; }
@@ -141,6 +138,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly Dictionary<uint, bool> wishlistChanges = [];
     private readonly Dictionary<uint, bool> ignoreChanges = [];
     private bool areAppraisalsLoaded;
+    private bool isCountryKnown;
     private FilterDefaults defaults = new();
     private bool areDefaultsLoaded;
     private bool isCacheRead;
@@ -180,6 +178,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.videos = videos;
         this.defaultsStore = defaultsStore;
         this.searchDelay = searchDelay;
+        Ownership = new OwnershipFilter();
+        Ownership.Changed += Apply;
         Tags = new TagFilter();
         Tags.Changed += Apply;
         Traits = new TraitFilter();
@@ -197,6 +197,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ResetFiltersCommand = new RelayCommand(ResetFilters, () => !defaults.IsChosenIn(this));
         EditDefaultsCommand = new RelayCommand(EditDefaults, () => areDefaultsLoaded);
         ShowCommand = new RelayCommand<GameList>(Show);
+        ToggleRecommendationsCommand = new RelayCommand(() => Show(IsRecommendedList && IsBrowsing ? GameList.All : GameList.Recommended));
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
         Page = new CardPage(store, images);
@@ -213,13 +214,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public partial GameList List { get; private set; }
 
     /// <inheritdoc />
-    public bool IsOwnedList => List == GameList.Owned;
-
-    /// <inheritdoc />
-    public bool IsWishlistList => List == GameList.Wishlist;
-
-    /// <inheritdoc />
-    public bool IsAllList => List == GameList.All;
+    public bool IsSecondaryList => List != GameList.All;
 
     /// <inheritdoc />
     public bool IsRecommendedList => List == GameList.Recommended;
@@ -236,21 +231,28 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     public string Title => List switch
     {
-        GameList.Owned => "Your games, most recently played first",
-        GameList.Wishlist => "Your wishlist, highest rated first",
-        GameList.All => (Appraisals.IsActive ? StoreSearchOrder.Rating : Release.Value.SearchOrder(Today)) switch
-        {
-            StoreSearchOrder.Newest => "All games, newest first",
-            StoreSearchOrder.Upcoming => "All games, soonest first",
-            _ => "All games, highest rated first"
-        },
         GameList.Recommended => "Recommended for you",
-        _ => "Ignored games"
+        GameList.Ignored => "Ignored games",
+        _ => Ownership.Included switch
+        {
+            GameOwnership.None => (Appraisals.IsActive ? StoreSearchOrder.Rating : Release.Value.SearchOrder(Today)) switch
+            {
+                StoreSearchOrder.Newest => "All games, newest first",
+                StoreSearchOrder.Upcoming => "All games, soonest first",
+                _ => "All games, highest rated first"
+            },
+            GameOwnership.Wishlisted => "Your wishlist, highest rated first",
+            _ when IsByLastPlayed => "Your games, most recently played first",
+            _ => "Your games and wishlist, highest rated first"
+        }
     };
 
     /// <inheritdoc />
     [ObservableProperty]
     public partial string NameFilter { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public IOwnershipFilter Ownership { get; }
 
     /// <inheritdoc />
     public ITagFilter Tags { get; }
@@ -271,7 +273,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRangeFilter Price { get; }
 
     /// <inheritdoc />
-    public int ChosenFilterCount => Tags.ChosenCount + Traits.ChosenCount
+    public int ChosenFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     /// <inheritdoc />
@@ -342,6 +344,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRelayCommand<GameList> ShowCommand { get; }
 
     /// <inheritdoc />
+    public IRelayCommand ToggleRecommendationsCommand { get; }
+
+    /// <inheritdoc />
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <inheritdoc />
@@ -361,8 +366,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private bool IsEditable => web is not null && areListsLoaded;
 
-    // Appraisals are only known here, so all games filtered by them are listed from what this machine has.
-    private bool IsSearched => List == GameList.All && !Appraisals.IsActive;
+    // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
+    // machine has. Everything else is searched for in the store.
+    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive;
+
+    // Only a game in the library has been played, so wishlisted games would all end up last.
+    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && !Ownership.Included.HasFlag(GameOwnership.Wishlisted);
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
@@ -384,6 +393,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         web = null;
         country = "US";
         areListsLoaded = false;
+        isCountryKnown = false;
         isCacheRead = false;
         isRefreshing = false;
         storeTags = [];
@@ -404,8 +414,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ignoreChanges.Clear();
         results = null;
         Games = [];
-        List = GameList.Owned;
+        List = GameList.All;
         NameFilter = string.Empty;
+        Ownership.Reset();
         Tags.Reset();
         Traits.Reset();
         Appraisals.Reset();
@@ -561,6 +572,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && entry.IsIgnored);
 
     /// <inheritdoc />
+    GameOwnership IRecommendationHost.OwnershipOf(uint appId)
+        => entries.TryGetValue(appId, out IGameEntry? entry) ? entry.Ownership : GameOwnership.None;
+
+    /// <inheritdoc />
     IGameEntry IRecommendationHost.Entry(uint appId)
         => Entry(appId);
 
@@ -577,9 +592,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     partial void OnListChanged(GameList value)
     {
-        OnPropertyChanged(nameof(IsOwnedList));
-        OnPropertyChanged(nameof(IsWishlistList));
-        OnPropertyChanged(nameof(IsAllList));
+        OnPropertyChanged(nameof(IsSecondaryList));
         OnPropertyChanged(nameof(IsRecommendedList));
         OnPropertyChanged(nameof(Title));
     }
@@ -670,6 +683,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         isRefreshing = false;
         RefreshStatus = null;
         Sync();
+
+        // Neither of these may come after the problems are shown, since starting a search clears what is shown.
+        AllowSearching();
+        CompleteSearch();
         if (problems.Count > 0)
         {
             ErrorMessage = string.Join(" ", problems.Distinct());
@@ -778,6 +795,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         Sync();
+        AllowSearching();
     }
 
     private async Task Save(SteamSession current, CancellationToken cancellation = default)
@@ -875,6 +893,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         SetEditable();
         Sync();
+        AllowSearching();
     }
 
     private async Task ReadStore(List<string> problems, CancellationToken cancellation = default)
@@ -1059,7 +1078,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             // Returning to results that still fit the filters, less what is ignored by now.
             kept.Clear();
-            Games = Unignored([]);
+            Games = Showable([]);
             SummarizeAll();
             ShowPage(0, true);
             if (IsShort(0))
@@ -1147,9 +1166,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
         else
         {
-            // What was being read of all games, and why it failed, no longer applies.
+            // What was being searched for in the store, and why that failed, no longer applies. Other problems still do.
+            bool hasSearchFailed = CanRetry;
             StopSearch();
-            if (List == GameList.All)
+            if (hasSearchFailed)
             {
                 ErrorMessage = null;
             }
@@ -1191,7 +1211,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
         else if (results is not null)
         {
-            Games = Unignored(staying);
+            Games = Showable(staying);
             SummarizeAll();
             ShowPage(LastFilled(Pager.Page), false);
         }
@@ -1200,33 +1220,35 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private (List<IGameEntry> Shown, int Total) Arrange(HashSet<IGameEntry> staying)
     {
         List<IGameEntry> members = entries.Values
-            .Where(x => staying.Contains(x) || (List switch
-            {
-                GameList.Owned => x.IsOwned,
-                GameList.Wishlist => x.IsWishlisted,
-                GameList.All => x.Appraisal is not null && !x.IsIgnored,
-                _ => x.IsIgnored
-            }
-            && (!isRefreshing || x.Info is not null || x.Owned is not null || described.Contains(x.AppId))))
+            .Where(x => staying.Contains(x) || (IsMember(x)
+                && (!isRefreshing || x.Info is not null || x.Owned is not null || described.Contains(x.AppId))))
             .ToList();
         string name = NameFilter.Trim();
         IEnumerable<IGameEntry> matches = members.Where(x => staying.Contains(x)
-            || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Tags.Matches(x.Info?.TagIds ?? [])
+            || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && (List == GameList.Ignored || Ownership.Matches(x.Ownership)) && Tags.Matches(x.Info?.TagIds ?? [])
                 && Traits.Matches(x.Info?.Traits ?? GameTraits.None) && Appraisals.Value.Contains(x.Appraisal) && PassesRanges(x.Info)));
-        IOrderedEnumerable<IGameEntry> ordered = List switch
-        {
-            GameList.Owned => matches.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue),
-            GameList.Wishlist or GameList.All => matches.OrderByDescending(x => x.Info?.RatingScore ?? -1),
-            _ => matches.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-        };
+        IOrderedEnumerable<IGameEntry> ordered = List == GameList.Ignored
+            ? matches.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            : IsByLastPlayed
+                ? matches.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue)
+                : matches.OrderByDescending(x => x.Info?.RatingScore ?? -1);
         return (ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), members.Count);
     }
+
+    // What a list kept here is drawn from, before the rest of the filters. Games asked for by how they belong to the account
+    // are shown even if ignored, and games asked for by appraisal alone are not. The ignored games are listed however they
+    // belong, since few belong at all and the list would else mostly come up empty.
+    private bool IsMember(IGameEntry entry)
+        => List == GameList.Ignored ? entry.IsIgnored
+            : Ownership.Included != GameOwnership.None ? Ownership.Matches(entry.Ownership)
+            : entry.Appraisal is not null && !entry.IsIgnored;
 
     private bool PassesRanges(StoreGame? game)
         => Rating.Value.Contains(game?.ReviewPercent) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);
 
-    private List<IGameEntry> Unignored(HashSet<IGameEntry> staying)
-        => (results ?? []).Where(x => !x.IsIgnored || staying.Contains(x)).ToList();
+    // What of the store's matches is shown. Decided here and now, since what belongs to the account can arrive after them.
+    private List<IGameEntry> Showable(HashSet<IGameEntry> staying)
+        => (results ?? []).Where(x => (!x.IsIgnored && Ownership.Matches(x.Ownership)) || staying.Contains(x)).ToList();
 
     private void ShowPage(int page, bool isTurned)
     {
@@ -1253,9 +1275,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ShowPage(page, true);
     }
 
-    // Whether the store has to be read further before a page of all games can be filled.
+    // Whether the store has to be read further before a page of its games can be filled.
     private bool IsShort(int page)
-        => nextStart < allTotal && Unignored([]).Count < (page + 1) * Pager.PageSize;
+        => nextStart < allTotal && Showable([]).Count < (page + 1) * Pager.PageSize;
 
     // The given page, or the last one with games on it if that is earlier.
     private int LastFilled(int page)
@@ -1267,7 +1289,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Summary = shown == total ? $"{total} {noun}" : $"{shown} of {total} {noun}";
     }
 
-    // The store's count includes games with excluded traits, which only this machine leaves out.
+    // The store's count includes games with excluded traits or ownership, which only this machine leaves out.
     private void SummarizeAll()
     {
         if (IsSiftedHere)
@@ -1277,7 +1299,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
-        string prefix = Traits.Excluded == GameTraits.None || allTotal == 0 ? string.Empty : "Up to ";
+        bool isOverstated = Traits.Excluded != GameTraits.None || Ownership.Excluded != GameOwnership.None;
+        string prefix = isOverstated && allTotal > 0 ? "Up to " : string.Empty;
         Summary = string.Create(CultureInfo.InvariantCulture, $"{prefix}{allTotal:N0} {(allTotal == 1 ? "game" : "games")}");
     }
 
@@ -1319,8 +1342,48 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             ShowPage(0, true);
         }
 
+        // The store is viewed from the account's country, so until that is known the search waits.
+        if (!isCountryKnown)
+        {
+            return;
+        }
+
         Pager.IsBusy = true;
         Searching = Search(page, delay, search.Token);
+    }
+
+    // Starts the search that was waiting for the country, once it is known or there is no more hope of learning it.
+    private void AllowSearching()
+    {
+        if (isCountryKnown)
+        {
+            return;
+        }
+
+        isCountryKnown = true;
+        if (IsSearched)
+        {
+            StartSearch(false, 0, TimeSpan.Zero);
+        }
+    }
+
+    // For the end of a refresh, which may have shown that games of a finished search are to be left out, or may mean that
+    // a search which found nothing at all for a failure would now succeed.
+    private void CompleteSearch()
+    {
+        if (!IsSearched || !Searching.IsCompleted)
+        {
+            return;
+        }
+
+        if (results is null)
+        {
+            StartSearch(false, 0, TimeSpan.Zero);
+        }
+        else if (!CanRetry && IsShort(Pager.Page))
+        {
+            StartSearch(true, Pager.Page, TimeSpan.Zero);
+        }
     }
 
     private async Task Search(int page, TimeSpan delay, CancellationToken cancellation = default)
@@ -1378,7 +1441,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Pager.IsBusy = false;
         if (results is not null)
         {
-            Games = Unignored([.. Games.Where(x => kept.Contains(x.AppId))]);
+            Games = Showable([.. Games.Where(x => kept.Contains(x.AppId))]);
             SummarizeAll();
             shown = LastFilled(shown);
             ShowPage(shown, shown != Pager.Page);

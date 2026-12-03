@@ -25,7 +25,7 @@ clients, so catalog requests can never carry the sign in.
   and demos come back whatever type is asked for, so both are checked again on arrival. It returns either released
   games (`released_only`) or ones still to come (`coming_soon_only`). It reports failure in the
   `X-eresult` header of an otherwise empty success, where 42 means nothing matched.
-- Searching all games uses the store's search page results (`store.steampowered.com/search/results`), which takes
+- Searching the whole store uses the store's search page results (`store.steampowered.com/search/results`), which takes
   tags to require and to exclude. The game ids are read out of the returned HTML.
   Player categories can only be required (`category3`, comma separated meaning all of them), and content
   descriptors likewise (`descids`). An anonymous search leaves out games with sexual content unless

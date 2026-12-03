@@ -149,7 +149,12 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host, host.NameFilter.Trim(), host.IsExcluded, host.Country, progress, cancellation);
+            // Taken now, as the other filters are, and for the suggestions only: it says nothing about what the user likes.
+            Func<GameOwnership, bool> passes = host.Ownership.Snapshot();
+            bool IsLeftOut(uint appId)
+                => host.IsExcluded(appId) || !passes(host.OwnershipOf(appId));
+
+            RecommendationResult result = await recommender.Recommend(appraised, host, host.NameFilter.Trim(), IsLeftOut, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;

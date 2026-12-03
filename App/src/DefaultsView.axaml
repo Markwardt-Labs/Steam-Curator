@@ -8,7 +8,7 @@
   <DockPanel Width="360" Margin="16,10" HorizontalAlignment="Center">
     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
       <TextBlock Text="Default filters" FontSize="16" Foreground="White" />
-      <TextBlock Text="Your lists start with these, and Reset in the filter sidebar brings them back." TextWrapping="Wrap"
+      <TextBlock Text="You start with these filters, and Reset in the filter sidebar brings them back." TextWrapping="Wrap"
                  FontSize="12" Foreground="{DynamicResource MutedBrush}" />
     </StackPanel>
 

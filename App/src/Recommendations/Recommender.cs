@@ -6,7 +6,8 @@ internal interface IRecommender
     /// <summary>
     /// Suggests games from those Steam considers similar to the highest appraised games that pass the filters. The tags,
     /// traits and name apply to those games and to the suggestions alike. The appraisal filter can only apply to those
-    /// games, and the rating, release date and price filters apply to the suggestions.
+    /// games, and the rating, release date and price filters apply to the suggestions. The ownership filter is the caller's
+    /// to apply to the suggestions, through <paramref name="isExcluded"/>.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="filters">What games are filtered by.</param>
@@ -74,7 +75,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
         ReleaseWindow release = filters.Release.Value;
         NumberRange price = filters.Price.Value;
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
-        bool isNarrowed = name.Length > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None
+        bool isNarrowed = name.Length > 0 || filters.Ownership.ChosenCount > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None
             || !rating.IsEmpty || !release.IsEmpty || !price.IsEmpty;
         HashSet<uint> skipped = appraised.Select(x => x.AppId).ToHashSet();
         Dictionary<uint, (StoreGame Game, List<(string Seed, double Score)> Sources)> found = [];

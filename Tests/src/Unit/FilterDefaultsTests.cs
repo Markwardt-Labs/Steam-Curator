@@ -18,15 +18,15 @@ public sealed class FilterDefaultsTests
     [Fact]
     public async Task ListsStartFilteredByTheDefaults()
     {
-        test.Defaults = new() { IncludedTags = [Tag(1, "Action")], ExcludedTraits = GameTraits.Multiplayer };
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned, IncludedTags = [Tag(1, "Action")], ExcludedTraits = GameTraits.Multiplayer };
 
         await Open();
 
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("1 of 3 games", library.Summary);
-        Assert.Equal(2, library.ChosenFilterCount);
+        Assert.Equal(3, library.ChosenFilterCount);
         Assert.False(library.ResetFiltersCommand.CanExecute(null));
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         Assert.Equal(["Alpha"], Names());
     }
 
@@ -37,7 +37,6 @@ public sealed class FilterDefaultsTests
         test.Found(1, 2);
         await Open();
 
-        library.ShowCommand.Execute(GameList.All);
         await library.Searching;
 
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
@@ -47,7 +46,7 @@ public sealed class FilterDefaultsTests
     [Fact]
     public async Task TheDefaultsApplyBeforeTheStoreHasNamedItsTags()
     {
-        test.Defaults = new() { IncludedTags = [Tag(2, "Puzzle")] };
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned, IncludedTags = [Tag(2, "Puzzle")] };
         TaskCompletionSource<SteamSignIn> reading = test.ResumesSlowly();
 
         Task opening = library.Open(test.Session);
@@ -66,7 +65,7 @@ public sealed class FilterDefaultsTests
     [Fact]
     public async Task ResettingGoesBackToTheDefaultsFromAnyChoice()
     {
-        test.Defaults = new() { IncludedTags = [Tag(1, "Action")] };
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned, IncludedTags = [Tag(1, "Action")] };
         await Open();
 
         Choice("Action").IncludeCommand.Execute(null);
@@ -80,6 +79,7 @@ public sealed class FilterDefaultsTests
         Assert.False(library.ResetFiltersCommand.CanExecute(null));
 
         library.ClearFiltersCommand.Execute(null);
+        library.Show(GameOwnership.Owned);
 
         Assert.Equal(3, library.Games.Count);
         Assert.True(library.ResetFiltersCommand.CanExecute(null));
@@ -134,6 +134,7 @@ public sealed class FilterDefaultsTests
     [Fact]
     public async Task WithoutDefaultsResettingOnlyUnchooses()
     {
+        test.Found(3, 1, 2, 3);
         await Open();
         Assert.False(library.ResetFiltersCommand.CanExecute(null));
 
@@ -192,16 +193,19 @@ public sealed class FilterDefaultsTests
         test.DefaultsStore.Setup(x => x.Save("user", It.IsAny<FilterDefaults>(), It.IsAny<CancellationToken>()))
             .Callback((string _, FilterDefaults defaults, CancellationToken _) => saved = defaults)
             .Returns(Task.CompletedTask);
+        test.Found(3, 1, 2, 3);
         await Open();
         library.EditDefaultsCommand.Execute(null);
         IDefaultsEditor editor = library.DefaultsEditor!;
+        editor.Show(GameOwnership.Owned);
         editor.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
         editor.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
         editor.Traits.Choices.Single(x => x.Name == "Co-op").ExcludeCommand.Execute(null);
 
         await editor.SaveCommand.ExecuteAsync(null);
 
-        Assert.Equal([Tag(1, "Action")], saved!.IncludedTags);
+        Assert.Equal(GameOwnership.Owned, saved!.IncludedOwnership);
+        Assert.Equal([Tag(1, "Action")], saved.IncludedTags);
         Assert.Equal([Tag(2, "Puzzle")], saved.ExcludedTags);
         Assert.Equal(GameTraits.None, saved.IncludedTraits);
         Assert.Equal(GameTraits.CoOp, saved.ExcludedTraits);
@@ -235,6 +239,7 @@ public sealed class FilterDefaultsTests
     public async Task UnreadableDefaultsCannotBeEditedUntilARefreshReadsThem()
     {
         test.DefaultsStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
+        test.Found(3, 1, 2, 3);
         await Open();
 
         Assert.Equal("Your default filters could not be read. Damaged.", library.ErrorMessage);
@@ -254,16 +259,16 @@ public sealed class FilterDefaultsTests
     }
 
     [Fact]
-    public async Task ShowingAListLeavesTheEditorEvenFromItsOwnTab()
+    public async Task ShowingAListLeavesTheEditorEvenWhenItIsAlreadyShown()
     {
         await Open();
 
         library.EditDefaultsCommand.Execute(null);
-        library.ShowCommand.Execute(GameList.Owned);
+        library.ShowCommand.Execute(GameList.All);
         Assert.Null(library.DefaultsEditor);
 
         library.EditDefaultsCommand.Execute(null);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.ShowCommand.Execute(GameList.Ignored);
         Assert.Null(library.DefaultsEditor);
     }
 
@@ -271,6 +276,7 @@ public sealed class FilterDefaultsTests
     public async Task OpeningTheEditorLeavesAnInformationScreen()
     {
         await Open();
+        library.Show(GameOwnership.Owned);
         library.Games[0].OpenCommand.Execute(null);
 
         library.EditDefaultsCommand.Execute(null);

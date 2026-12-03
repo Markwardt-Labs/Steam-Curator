@@ -3,6 +3,9 @@ namespace Markwardt.SteamCurator;
 /// <summary>Something whose filters the user can choose.</summary>
 internal interface IFilterChoices
 {
+    /// <summary>Gets the filter on how games belong to the account.</summary>
+    IOwnershipFilter Ownership { get; }
+
     /// <summary>Gets the tag filter.</summary>
     ITagFilter Tags { get; }
 

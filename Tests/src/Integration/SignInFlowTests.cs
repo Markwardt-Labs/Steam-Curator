@@ -15,6 +15,7 @@ public sealed class SignInFlowTests
                 received = await authenticator.GetDeviceCodeAsync(false);
                 return lists.Session;
             });
+        lists.Defaults = new() { IncludedOwnership = GameOwnership.Owned };
         lists.Resumes(new() { Games = [new() { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) }] });
         MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>(), lists.Create()) };
         window.Show();

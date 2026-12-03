@@ -21,6 +21,7 @@ public sealed class PagingTests
         test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((StoreSearchQuery query, CancellationToken _) =>
                 new StoreSearchPage { AppIds = Ids(query.Start + 1, Math.Min(query.Count, 200 - query.Start)), Total = 200 });
+        test.Defaults = new() { IncludedOwnership = TestOwnership.InLibrary };
         library = test.Create();
     }
 
@@ -57,7 +58,7 @@ public sealed class PagingTests
         await Open(60);
         library.Pager.NextCommand.Execute(null);
 
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
 
         Assert.Equal("Page 1 of 2", library.Pager.Text);
         library.Pager.NextCommand.Execute(null);
@@ -71,7 +72,7 @@ public sealed class PagingTests
     {
         test.Wishlist.AddRange(Ids(101, 30));
         await Open(0);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.Show(GameOwnership.Wishlisted);
         uint[] first = Shown();
 
         await library.Page.Cards[3].Entry.ToggleWishlistCommand.ExecuteAsync(null);
@@ -123,7 +124,7 @@ public sealed class PagingTests
         test.Ignored.AddRange(Ids(1, 10));
         await Open(0);
 
-        library.ShowCommand.Execute(GameList.All);
+        library.ClearFiltersCommand.Execute(null);
         await library.Searching;
 
         Assert.Equal(Ids(11, 24), Shown());
@@ -138,7 +139,7 @@ public sealed class PagingTests
         Assert.Equal(2, Searches());
         library.Pager.PreviousCommand.Execute(null);
         Assert.Equal(Ids(11, 24), Shown());
-        library.ShowCommand.Execute(GameList.Owned);
+        library.ShowCommand.Execute(GameList.Ignored);
         library.ShowCommand.Execute(GameList.All);
         Assert.Equal(Ids(11, 24), Shown());
         Assert.Equal(2, Searches());
@@ -148,7 +149,7 @@ public sealed class PagingTests
     public async Task NoFurtherPageCanBeTurnedToWhileOneIsBeingReadAndGoingBackAbandonsIt()
     {
         await Open(0);
-        library.ShowCommand.Execute(GameList.All);
+        library.ClearFiltersCommand.Execute(null);
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
         await library.Searching;
@@ -179,7 +180,7 @@ public sealed class PagingTests
     public async Task AFailureToReadFurtherKeepsThePageAndCanBeRetried()
     {
         await Open(0);
-        library.ShowCommand.Execute(GameList.All);
+        library.ClearFiltersCommand.Execute(null);
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
         test.Store.SetupSequence(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))

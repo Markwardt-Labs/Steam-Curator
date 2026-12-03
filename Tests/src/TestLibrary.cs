@@ -25,6 +25,9 @@ internal sealed class TestLibrary
             .ReturnsAsync(() => new Dictionary<uint, Appraisal>(Appraisals));
         DefaultsStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Defaults);
+
+        // The games are searched for in the store unless a filter says otherwise.
+        Found(0);
     }
 
     /// <summary>Gets the mocked sign in.</summary>

@@ -16,6 +16,7 @@ public sealed class RecommendationViewTests
 
         test.Add(11, "Suggested 11 with a name long enough that it has to wrap onto several lines of its card", tags: 1);
         test.Similar[1] = [10, 11, 12, 13, 14, 15];
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned };
         library = test.Create();
         MainViewModel viewModel = new(test.Library.Object, Mock.Of<ISteamGuardPrompt>(), Mock.Of<ISessionStore>(), library)
         {
@@ -52,8 +53,9 @@ public sealed class RecommendationViewTests
 
         test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Favorite, It.IsAny<CancellationToken>()));
 
-        Click(window.FindControl<Button>("RecommendedTab")!);
+        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
         Assert.False(Lists().FindControl<CardPageView>("ListPage")!.IsEffectivelyVisible);
+        library.Show(GameOwnership.None);
         Click(Lists().FindControl<Button>("FindButton")!);
 
         RecommendationsView page = Lists().FindControl<RecommendationsView>("RecommendationsPage")!;
@@ -85,7 +87,8 @@ public sealed class RecommendationViewTests
         window.Show();
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        Click(window.FindControl<Button>("RecommendedTab")!);
+        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        library.Show(GameOwnership.None);
         Click(Lists().FindControl<Button>("FindButton")!);
 
         Button card = Lists().FindControl<RecommendationsView>("RecommendationsPage")!

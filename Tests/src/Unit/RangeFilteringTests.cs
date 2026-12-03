@@ -36,7 +36,7 @@ public sealed class RangeFilteringTests
 
         Assert.Equal(["Beta", "Alpha"], Names());
         Assert.Equal("2 of 4 games", library.Summary);
-        Assert.Equal(1, library.ChosenFilterCount);
+        Assert.Equal(2, library.ChosenFilterCount);
     }
 
     [Fact]
@@ -52,11 +52,12 @@ public sealed class RangeFilteringTests
         Press(library.Price, "Under $10");
         Press(library.Price, "Over $40");
         Assert.Equal(["Gamma"], Names());
-        Assert.Equal(2, library.ChosenFilterCount);
+        Assert.Equal(3, library.ChosenFilterCount);
 
         library.ClearFiltersCommand.Execute(null);
-        Assert.Equal(4, library.Games.Count);
         Assert.Equal(0, library.ChosenFilterCount);
+        library.Show(GameOwnership.Wishlisted);
+        Assert.Equal(4, library.Games.Count);
 
         Press(library.Release, "This week");
         Assert.Equal(["Beta"], Names());
@@ -79,8 +80,8 @@ public sealed class RangeFilteringTests
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(["Beta"], Names());
 
-        library.ShowCommand.Execute(GameList.Owned);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        library.ShowCommand.Execute(GameList.Ignored);
+        library.ShowCommand.Execute(GameList.All);
         Assert.Empty(library.Games);
     }
 
@@ -91,7 +92,8 @@ public sealed class RangeFilteringTests
         await OpenWishlist();
 
         library.Appraisals.MaximumIndex = (int)Appraisal.Favorite;
-        library.ShowCommand.Execute(GameList.All);
+        test.Store.Invocations.Clear();
+        library.Show(GameOwnership.None);
 
         Assert.Equal(["Beta", "Alpha"], Names());
         Assert.Equal("2 games", library.Summary);
@@ -106,8 +108,7 @@ public sealed class RangeFilteringTests
     public async Task TheStoreIsSearchedAgainOnceTheAppraisalFilterIsGone()
     {
         Find(2, 3, 4);
-        await OpenWishlist();
-        library.ShowCommand.Execute(GameList.All);
+        await Open();
         await library.Searching;
         Assert.Equal(["Gamma", "Delta"], Names());
 
@@ -127,11 +128,11 @@ public sealed class RangeFilteringTests
     public async Task AllGamesLeaveOutHereWhatTheStoreCannotAndAskForLargerPages()
     {
         Find(4, 1, 2, 3, 4);
-        await OpenWishlist();
+        await Open();
         Press(library.Rating, "80%+");
-        Press(library.Price, "Under $20");
+        queries.Clear();
 
-        library.ShowCommand.Execute(GameList.All);
+        Press(library.Price, "Under $20");
         await library.Searching;
 
         Assert.Equal(["Beta"], Names());
@@ -146,10 +147,10 @@ public sealed class RangeFilteringTests
     public async Task HowManyOfAllGamesPassIsOnlyKnownOnceAllAreRead()
     {
         Find(5000, 3);
-        await OpenWishlist();
-        Press(library.Price, "Over $40");
+        await Open();
+        queries.Clear();
 
-        library.ShowCommand.Execute(GameList.All);
+        Press(library.Price, "Over $40");
         await library.Searching;
 
         Assert.Equal("1 found so far", library.Summary);
@@ -166,10 +167,10 @@ public sealed class RangeFilteringTests
             .Callback((StoreSearchQuery query, CancellationToken _) => queries.Add(query))
             .ReturnsAsync((StoreSearchQuery query, CancellationToken _) =>
                 new StoreSearchPage { AppIds = query.Start == 0 ? [2] : [1, 3], Total = 5000 });
-        await OpenWishlist();
-        Press(library.Release, "This week");
+        await Open();
+        queries.Clear();
 
-        library.ShowCommand.Execute(GameList.All);
+        Press(library.Release, "This week");
         await library.Searching;
 
         Assert.Equal("All games, newest first", library.Title);
@@ -183,8 +184,7 @@ public sealed class RangeFilteringTests
     public async Task UpcomingGamesAreSearchedSoonestFirst()
     {
         Find(2, 4, 2);
-        await OpenWishlist();
-        library.ShowCommand.Execute(GameList.All);
+        await Open();
         await library.Searching;
 
         Press(library.Release, "Upcoming");
@@ -201,11 +201,16 @@ public sealed class RangeFilteringTests
             .Callback((StoreSearchQuery query, CancellationToken _) => queries.Add(query))
             .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
 
-    private async Task OpenWishlist()
+    private Task Open()
     {
         test.Resumes(test.SignIn());
-        await library.Open(test.Session);
-        library.ShowCommand.Execute(GameList.Wishlist);
+        return library.Open(test.Session);
+    }
+
+    private async Task OpenWishlist()
+    {
+        await Open();
+        library.Show(GameOwnership.Wishlisted);
     }
 
     private void Press<TValue>(IChoiceFilter<TValue> filter, string label)

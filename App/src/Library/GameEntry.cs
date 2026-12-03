@@ -36,6 +36,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether the game is only shared with the account.</summary>
     bool IsShared { get; }
 
+    /// <summary>Gets the ways the game belongs to the account.</summary>
+    GameOwnership Ownership { get; }
+
     /// <summary>Gets how the game is in the library, for a game that is.</summary>
     string OwnershipText { get; }
 
@@ -157,6 +160,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public bool IsShared => Owned?.IsShared == true;
+
+    /// <inheritdoc />
+    public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
+        | (IsWishlisted ? GameOwnership.Wishlisted : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";

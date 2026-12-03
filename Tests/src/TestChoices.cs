@@ -4,6 +4,9 @@ namespace Markwardt.SteamCurator.Tests;
 internal sealed class TestChoices : IFilterChoices
 {
     /// <inheritdoc />
+    public IOwnershipFilter Ownership { get; } = new OwnershipFilter();
+
+    /// <inheritdoc />
     public ITagFilter Tags { get; } = new TagFilter();
 
     /// <inheritdoc />

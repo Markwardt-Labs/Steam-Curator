@@ -8,6 +8,7 @@ public sealed class DislikeAndIgnoreTests
     public DislikeAndIgnoreTests()
     {
         test.Add(1, "Alpha");
+        test.Defaults = new() { IncludedOwnership = TestOwnership.InLibrary };
         library = test.Create();
     }
 

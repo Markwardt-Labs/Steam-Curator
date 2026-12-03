@@ -1,8 +1,14 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>What an account's lists are filtered by to begin with.</summary>
+/// <summary>What an account's games are filtered by to begin with.</summary>
 internal sealed record FilterDefaults
 {
+    /// <summary>Gets what games must belong to the account by at least one of.</summary>
+    public GameOwnership IncludedOwnership { get; init; }
+
+    /// <summary>Gets what games must not belong to the account by.</summary>
+    public GameOwnership ExcludedOwnership { get; init; }
+
     /// <summary>Gets the tags games must all have. Their names are kept to show them before the store has been read.</summary>
     public IReadOnlyList<StoreTag> IncludedTags { get; init; } = [];
 
@@ -28,7 +34,7 @@ internal sealed record FilterDefaults
     public NumberRange Price { get; init; } = new();
 
     /// <summary>Gets whether nothing is filtered by.</summary>
-    public bool IsEmpty => IncludedTags.Count == 0 && ExcludedTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
+    public bool IsEmpty => IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
         && Appraisals.IsEmpty && Rating.IsEmpty && Release.IsEmpty && Price.IsEmpty;
 
     /// <summary>Takes down what filters have chosen.</summary>
@@ -41,6 +47,8 @@ internal sealed record FilterDefaults
 
         return new()
         {
+            IncludedOwnership = choices.Ownership.Included,
+            ExcludedOwnership = choices.Ownership.Excluded,
             IncludedTags = Named(choices.Tags.Included),
             ExcludedTags = Named(choices.Tags.Excluded),
             IncludedTraits = choices.Traits.Included,
@@ -56,6 +64,7 @@ internal sealed record FilterDefaults
     /// <param name="choices">The filters.</param>
     public void ApplyTo(IFilterChoices choices)
     {
+        choices.Ownership.Choose(IncludedOwnership, ExcludedOwnership);
         choices.Tags.Reset();
         choices.Tags.Choose(IncludedTags, ExcludedTags);
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
@@ -69,7 +78,8 @@ internal sealed record FilterDefaults
     /// <param name="choices">The filters.</param>
     /// <returns>Whether applying these would change nothing that is filtered by.</returns>
     public bool IsChosenIn(IFilterChoices choices)
-        => choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
+        => choices.Ownership.Included == IncludedOwnership && choices.Ownership.Excluded == ExcludedOwnership
+            && choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
             && Same(choices.Tags.Included, IncludedTags) && Same(choices.Tags.Excluded, ExcludedTags)
             && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.Release.Value == Release && choices.Price.Value == Price;
 

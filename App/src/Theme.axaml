@@ -3,7 +3,6 @@
   <!-- A dark blue-grey look in the manner of the Steam client. -->
   <Styles.Resources>
     <SolidColorBrush x:Key="ChromeBrush" Color="#171A21" />
-    <SolidColorBrush x:Key="HeaderBrush" Color="#171D25" />
     <SolidColorBrush x:Key="PanelBrush" Color="#212B3A" />
     <SolidColorBrush x:Key="FrameBrush" Color="#3D4450" />
     <SolidColorBrush x:Key="TextBrush" Color="#C7D5E0" />
@@ -133,43 +132,29 @@
     <Setter Property="MinHeight" Value="3" />
   </Style>
 
-  <Style Selector="Button.tab">
+  <!-- The controls in the title bar beside the window's own. -->
+  <Style Selector="Button.bar">
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="0,12" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="14,0" />
     <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="FontSize" Value="17" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="BorderThickness" Value="0,0,0,3" />
-  </Style>
-  <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-  </Style>
-  <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="White" />
-  </Style>
-  <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-  </Style>
-
-  <!-- The account name at the end of the tabs, which opens a menu. -->
-  <Style Selector="Button.account">
-    <Setter Property="Padding" Value="20,0" />
-    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
   </Style>
-  <Style Selector="Button.account /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.bar /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Foreground" Value="White" />
   </Style>
-  <Style Selector="Button.account:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#2A3F5A" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.bar.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
   <Style Selector="Button.action">

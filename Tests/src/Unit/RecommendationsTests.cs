@@ -103,10 +103,11 @@ public sealed class RecommendationsTests
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
-        library.ShowCommand.Execute(GameList.All);
         test.Found(1, 128);
-        library.ShowCommand.Execute(GameList.Owned);
-        library.ShowCommand.Execute(GameList.All);
+
+        // Searching anew finds the game that is then ignored.
+        library.Show(GameOwnership.Owned);
+        library.Show(GameOwnership.None);
         await library.Searching;
         await library.Games.Single().ToggleIgnoreCommand.ExecuteAsync(null);
 
@@ -120,7 +121,7 @@ public sealed class RecommendationsTests
     [Fact]
     public async Task ReadsMissingInformationAboutAppraisedGamesBeforeFilteringThem()
     {
-        test.Store.SetupSequence(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        test.Store.SetupSequence(x => x.GetGames(It.Is<IReadOnlyCollection<uint>>(ids => ids.Count > 0), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."))
             .ReturnsAsync([new StoreGame { AppId = 1, Name = "Seed", TagIds = [1] }]);
         test.Appraisals.Remove(3);

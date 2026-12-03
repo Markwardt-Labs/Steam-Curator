@@ -23,6 +23,11 @@ internal interface IRecommendationHost : IFilterChoices
     /// <returns>Whether to leave it out.</returns>
     bool IsExcluded(uint appId);
 
+    /// <summary>Gets the ways a game belongs to the account.</summary>
+    /// <param name="appId">The game.</param>
+    /// <returns>The ways, none for a game that is not known to belong in any.</returns>
+    GameOwnership OwnershipOf(uint appId);
+
     /// <summary>Gets the one entry standing for a game.</summary>
     /// <param name="appId">The game.</param>
     /// <returns>The entry.</returns>

@@ -13,6 +13,8 @@ public sealed class DefaultsStoreTests : IDisposable
     {
         FilterDefaults defaults = new()
         {
+            IncludedOwnership = GameOwnership.Owned | GameOwnership.Shared,
+            ExcludedOwnership = GameOwnership.Wishlisted,
             IncludedTags = [new() { Id = 1, Name = "Action" }],
             ExcludedTags = [new() { Id = 3, Name = "Horror" }],
             IncludedTraits = GameTraits.SinglePlayer | GameTraits.CoOp,
@@ -23,6 +25,8 @@ public sealed class DefaultsStoreTests : IDisposable
 
         FilterDefaults saved = await new DefaultsStore(directory).Load("user", TestContext.Current.CancellationToken);
 
+        Assert.Equal(defaults.IncludedOwnership, saved.IncludedOwnership);
+        Assert.Equal(defaults.ExcludedOwnership, saved.ExcludedOwnership);
         Assert.Equal(defaults.IncludedTags, saved.IncludedTags);
         Assert.Equal(defaults.ExcludedTags, saved.ExcludedTags);
         Assert.Equal(defaults.IncludedTraits, saved.IncludedTraits);

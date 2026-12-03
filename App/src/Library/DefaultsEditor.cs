@@ -6,7 +6,7 @@ internal interface IDefaultsEditor : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets why saving failed, or null.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets the command that saves the choices as the defaults and filters the lists by them.</summary>
+    /// <summary>Gets the command that saves the choices as the defaults and filters the games by them.</summary>
     IAsyncRelayCommand SaveCommand { get; }
 
     /// <summary>Gets the command that leaves the defaults as they were.</summary>
@@ -35,6 +35,9 @@ internal sealed partial class DefaultsEditor : ObservableObject, IDefaultsEditor
         CancelCommand = new RelayCommand(cancel);
         ClearCommand = new RelayCommand(() => new FilterDefaults().ApplyTo(this));
     }
+
+    /// <inheritdoc />
+    public IOwnershipFilter Ownership { get; } = new OwnershipFilter();
 
     /// <inheritdoc />
     public ITagFilter Tags { get; } = new TagFilter();

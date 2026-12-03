@@ -27,12 +27,27 @@ SteamKit2 offers no wishlist, ignored games or catalog browsing, so those are re
 signed in with a short lived access token from the same session. A Web API key was rejected for the same reason
 as above. The trade-off is reliance on requests Valve does not document.
 
+## One list, filtered
+
+The library, the wishlist and the store are not separate screens: ownership is a filter like the others, so that
+they can be combined and narrowed the same way. Where the games come from follows from the filters. Only this
+machine knows what belongs to the account and what is appraised, so asking for either lists the games it has, and
+anything else searches the store. Excluding a kind of ownership does not ask for games of this machine, so it
+filters the store's matches.
+
+Included kinds of ownership are alternatives, unlike included types and tags: a game is seldom more than one of
+them, so requiring all would show next to nothing. The ignored games are listed regardless of ownership, since few
+of them belong to the account and the list would mostly be empty while browsing one's own games.
+
+The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
+until that is known from the saved copy or from Steam.
+
 ## One entry per game
 
 Lists are views over a single set of entries rather than copies, so wishlisting or ignoring a game in one place
 needs no synchronizing. The names, ratings, tags, prices and release dates of owned, wishlisted and ignored games
-are read whole, since sorting and filtering them needs all of it. All games number in the tens of thousands, so
-the store filters and sorts them as far as it can.
+are read whole, since sorting and filtering them needs all of it. The store's games number in the tens of
+thousands, so the store filters and sorts them as far as it can.
 
 ## Types from store categories
 
@@ -55,21 +70,18 @@ scrolled, which would hold everything passed.
 A card shows what its entry knows before the store answers, and without it if the store cannot be read or no
 longer knows the game, so no game is missing from its list.
 
-Ignored games, excluded types and the rating, release date and price limits are applied to search results on this
-machine, since the store search cannot do them. The store is therefore asked for more until a page is full, which
-is why the number of pages of all games is only an estimate. With limits applied here its count means so little
+Ignored games, excluded types and ownership and the rating, release date and price limits are applied to search
+results on this machine, since the store search cannot do them. The store is therefore asked for more until a page
+is full, which is why the number of its pages is only an estimate. With limits applied here its count means so little
 that only one unread page is offered. Such filters can leave very few games, so one reading stops after 10
 requests and the user chooses whether to go on, rather than reading the whole store and being throttled. A recently
 starting release window is searched newest first, which finds its games at once and shows where to stop.
 
-Only this machine knows appraisals, so all games filtered by one are listed from the appraised games, without a
-search.
-
 ## Filters are values
 
-Besides tags and types, each filter's choice is one immutable value that says what passes it. The sidebar, the
-lists, the recommendations and the saved defaults all use that value, so they cannot disagree. A release period is
-kept as the period, not as dates, so that a saved "this week" stays this week.
+Besides ownership, tags and types, each filter's choice is one immutable value that says what passes it. The
+sidebar, the grid, the recommendations and the saved defaults all use that value, so they cannot disagree. A
+release period is kept as the period, not as dates, so that a saved "this week" stays this week.
 
 ## Videos through the system's GStreamer
 
@@ -100,7 +112,7 @@ having been played elsewhere, which is no dislike. For the same reason nothing i
 
 ## Recommendations run on request
 
-Unlike the lists, recommendations do not follow every filter change: one search asks the store about up to a
+Unlike the list of games, recommendations do not follow every filter change: one search asks the store about up to a
 dozen games, so it runs when the user asks and earlier results are marked as out of date.
 
 ## Card actions in a menu
@@ -110,15 +122,15 @@ that the menu has to be discovered, and that a card does not show the game's app
 
 ## One set of default filters
 
-The lists share one set of filters, so there is one set of defaults rather than one for each list. It is applied
-when an account is opened, before its lists have games, and again only when the user asks by `Reset` or by saving
-new ones: a refresh must not undo what the user has chosen since.
+There is one set of filters, so there is one set of defaults. It is applied when an account is opened, before there
+are games to show, and again only when the user asks by `Reset` or by saving new ones: a refresh must not undo what
+the user has chosen since.
 
 Like appraisals, defaults are kept in a local file keyed by account name. Tag names are saved with their ids, so
 that chosen tags can be shown before the store has been read.
 
 They are chosen on a screen of their own rather than saved from the sidebar, so that setting them does not require
-first filtering the shown list that way.
+first filtering the shown games that way.
 
 ## Toggled games stay until the list is rebuilt
 

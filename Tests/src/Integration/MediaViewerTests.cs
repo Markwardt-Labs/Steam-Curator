@@ -31,6 +31,7 @@ public sealed class MediaViewerTests
             .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(test.Session);
         test.Resumes(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha" }));
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned };
         library = test.Create();
         MainViewModel viewModel = new(test.Library.Object, Mock.Of<ISteamGuardPrompt>(), Mock.Of<ISessionStore>(), library)
         {
