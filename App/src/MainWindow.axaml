@@ -131,6 +131,8 @@
                                 ToolTip.Tip="Reread your owned, wishlisted and ignored games" />
                       <MenuItem Header="Defaults" Command="{Binding Library.EditDefaultsCommand}"
                                 ToolTip.Tip="Choose the filters your lists start with" />
+                      <MenuItem Header="Ignored" Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Ignored}"
+                                ToolTip.Tip="List the games you have ignored" />
                       <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
                     </MenuFlyout>
                   </Button.Flyout>

@@ -51,7 +51,7 @@ right click its card, or focus the card and press the Menu key. The information 
 | `Wishlist` | Games you have wishlisted | Highest rated first |
 | `All games` | Every game on the store except ignored ones | Highest rated first, unless a release date filter says otherwise |
 
-The quiet `Ignored games` button at the bottom right lists the games you have ignored, by name.
+`Ignored`, in the menu under your account name, lists the games you have ignored, by name.
 
 Ratings are the share of positive user reviews. The wishlist ranks them with the number of reviews taken into
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. `All games` uses the
@@ -168,7 +168,17 @@ Use a game's card menu, or the appraisal button on its information screen, to ma
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
-Appraisals are yours alone: Steam never sees them. They are kept separately for each account in a file that
+Disliking and ignoring go together:
+
+- Appraising a game `Dislike` or `Hate` also ignores it on your Steam account. If Steam cannot be changed at that
+  moment, the appraisal is kept and a message says the game was not ignored.
+- Ignoring a game that has no appraisal also appraises it `Dislike`. A game that has one keeps it.
+- Neither is undone for you: changing or removing an appraisal does not unignore the game, and unignoring it
+  keeps the appraisal.
+- Only what you do in the app counts. Games already appraised `Dislike` or `Hate`, or ignored elsewhere, are left
+  as they are.
+
+Steam never sees your appraisals, only the ignoring. They are kept separately for each account in a file that
 signing out leaves in place. Back it up if you want to keep it.
 
 - Linux: `~/.local/share/SteamCurator/appraisals.json`

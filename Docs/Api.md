@@ -65,7 +65,8 @@ Every Steam network failure surfaces as `SteamLibraryException`, and every store
 `SteamStoreException`; both messages are shown as is. A video that cannot be started throws `VideoException`, and one
 that fails later says so through `IVideoPlayback.Error`; both are shown over the viewer. While loading, a failed part is reported without
 stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
-store has accepted it, and an appraisal only once it is saved.
+store has accepted it, and an appraisal only once it is saved. Where one action brings on the other, as with
+Dislike and ignoring, the second is only tried once the first has succeeded, and its failure leaves the first.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt
 is waiting for an answer.
 

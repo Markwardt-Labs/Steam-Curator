@@ -25,7 +25,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TabsAndTheIgnoredButtonSwitchLists()
+    public void TabsAndTheAccountMenuSwitchLists()
     {
         Open();
 
@@ -37,8 +37,19 @@ public sealed class LibraryViewTests
         Click(Find<Button>("OwnedTab"));
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
-        Click(Find<Button>("IgnoredButton"));
+        Button account = Find<Button>("AccountButton");
+        Click(account);
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
+        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Ignored"));
+        menu.Hide();
+
         Assert.Equal(GameList.Ignored, library.List);
+        Assert.Equal("Ignored games", Find<TextBlock>("TitleText").Text);
+        Assert.DoesNotContain("active", Find<Button>("OwnedTab").Classes);
+        Assert.Null(window.FindControl<LibraryView>("Lists")!.FindControl<Button>("IgnoredButton"));
+
+        Click(Find<Button>("OwnedTab"));
+        Assert.Equal(GameList.Owned, library.List);
         window.Close();
     }
 
@@ -71,7 +82,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TheAccountNameOpensRefreshAndSignOut()
+    public void TheAccountNameOpensItsOptions()
     {
         Open();
         Button account = Find<Button>("AccountButton");
@@ -81,14 +92,14 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Defaults", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Defaults", "Ignored", "Sign out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[2]);
+        Choose(items[3]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);

@@ -13,12 +13,12 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleWishlist(IGameEntry entry);
 
-    /// <summary>Ignores the game, or stops ignoring it.</summary>
+    /// <summary>Ignores the game, or stops ignoring it. A game with no appraisal is appraised Dislike when ignored.</summary>
     /// <param name="entry">The game.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleIgnore(IGameEntry entry);
 
-    /// <summary>Records or removes the user's appraisal of the game.</summary>
+    /// <summary>Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it.</summary>
     /// <param name="entry">The game.</param>
     /// <param name="appraisal">The appraisal, or null to remove it.</param>
     /// <returns>A task that completes when the change has been saved or has failed.</returns>

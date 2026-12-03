@@ -91,6 +91,13 @@ The trade-off is that appraisals do not follow the user to another machine.
 
 The file is written aside and moved into place, and a file that cannot be read is never written over.
 
+## Disliking and ignoring act on what the user does
+
+Appraising a game badly ignores it, and ignoring an unappraised one appraises it Dislike. Both happen as part of
+the user's own action, never to what is merely read: applying the rule to saved appraisals or to Steam's list
+would change the account or the appraisals in bulk without being asked, and a game can be ignored on Steam for
+having been played elsewhere, which is no dislike. For the same reason nothing is undone automatically.
+
 ## Recommendations run on request
 
 Unlike the lists, recommendations do not follow every filter change: one search asks the store about up to a

@@ -18,9 +18,6 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets whether all games are shown.</summary>
     bool IsAllList { get; }
 
-    /// <summary>Gets whether the ignored games are shown.</summary>
-    bool IsIgnoredList { get; }
-
     /// <summary>Gets whether the recommendations are shown.</summary>
     bool IsRecommendedList { get; }
 
@@ -223,9 +220,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public bool IsAllList => List == GameList.All;
-
-    /// <inheritdoc />
-    public bool IsIgnoredList => List == GameList.Ignored;
 
     /// <inheritdoc />
     public bool IsRecommendedList => List == GameList.Recommended;
@@ -465,25 +459,54 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     /// <inheritdoc />
-    public Task ToggleIgnore(IGameEntry entry)
+    public async Task ToggleIgnore(IGameEntry entry)
     {
+        SteamSession? current = session;
         bool target = !entry.IsIgnored;
-        return Change(
-            entry,
-            (signIn, cancellation) => account.SetIgnored(signIn, entry.AppId, target, cancellation),
-            () =>
-            {
-                ignoreChanges[entry.AppId] = target;
-                entry.IsIgnored = target;
-            });
+
+        // Ignoring a game says it is not liked, unless the user has already said what they think of it.
+        if (await SetIgnored(entry, target) && target && entry.Appraisal is null && session == current)
+        {
+            await Record(entry, Appraisal.Dislike);
+        }
     }
 
     /// <inheritdoc />
     public async Task Appraise(IGameEntry entry, Appraisal? appraisal)
     {
-        if (session is not SteamSession current || !areAppraisalsLoaded)
+        // Only what the user does here ignores a game: appraisals that are merely read change nothing on Steam.
+        if (!await Record(entry, appraisal) || appraisal is not (Appraisal.Dislike or Appraisal.Hate) || entry.IsIgnored)
         {
             return;
+        }
+
+        if (IsEditable)
+        {
+            await SetIgnored(entry, true, "Appraised, but not ignored. ");
+        }
+        else
+        {
+            ErrorMessage = $"{entry.Name}: Appraised, but not ignored, as Steam cannot be changed yet. Ignore it from its menu later.";
+        }
+    }
+
+    private Task<bool> SetIgnored(IGameEntry entry, bool isIgnored, string failure = "")
+        => Change(
+            entry,
+            (signIn, cancellation) => account.SetIgnored(signIn, entry.AppId, isIgnored, cancellation),
+            () =>
+            {
+                ignoreChanges[entry.AppId] = isIgnored;
+                entry.IsIgnored = isIgnored;
+            },
+            failure);
+
+    // Saves an appraisal and shows it, telling whether that was done for the account still signed in.
+    private async Task<bool> Record(IGameEntry entry, Appraisal? appraisal)
+    {
+        if (session is not SteamSession current || !areAppraisalsLoaded)
+        {
+            return false;
         }
 
         ErrorMessage = null;
@@ -495,12 +518,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             ErrorMessage = $"{entry.Name}: the appraisal could not be saved. {exception.Message}";
-            return;
+            return false;
         }
 
         if (session != current)
         {
-            return;
+            return false;
         }
 
         if (appraisal is Appraisal value)
@@ -515,6 +538,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         // The row stays in a list filtered by appraisal until the user rebuilds it.
         kept.Add(entry.AppId);
         entry.Appraisal = appraisal;
+        return true;
     }
 
     /// <inheritdoc />
@@ -556,7 +580,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         OnPropertyChanged(nameof(IsOwnedList));
         OnPropertyChanged(nameof(IsWishlistList));
         OnPropertyChanged(nameof(IsAllList));
-        OnPropertyChanged(nameof(IsIgnoredList));
         OnPropertyChanged(nameof(IsRecommendedList));
         OnPropertyChanged(nameof(Title));
     }
@@ -564,15 +587,17 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     partial void OnNameFilterChanged(string value)
         => Apply();
 
-    private async Task Change(IGameEntry entry, Func<WebSignIn, CancellationToken, Task> request, Action apply)
+    // Tells whether the change was made.
+    private async Task<bool> Change(IGameEntry entry, Func<WebSignIn, CancellationToken, Task> request, Action apply, string failure = "")
     {
         if (session is not SteamSession current || web is not WebSignIn signIn)
         {
-            return;
+            return false;
         }
 
         CancellationToken cancellation = lifetime.Token;
         ErrorMessage = null;
+        bool isMade = false;
         try
         {
             // The entry only changes once the store has accepted, so it never shows a change that was not made.
@@ -582,6 +607,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             // Its row then stays until the user rebuilds the list, even while a refresh is bringing the list up to date.
             kept.Add(entry.AppId);
             apply();
+            isMade = true;
             await Save(current, cancellation);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -589,8 +615,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
         catch (SteamStoreException exception)
         {
-            ErrorMessage = $"{entry.Name}: {exception.Message}";
+            ErrorMessage = $"{entry.Name}: {failure}{exception.Message}";
         }
+
+        return isMade;
     }
 
     private async Task Refresh(CancellationToken cancellation = default)
