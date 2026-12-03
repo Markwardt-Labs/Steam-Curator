@@ -46,6 +46,9 @@ and screenshots, with how long you have played it and when you last did if it is
 the game's full information. To appraise, wishlist or ignore the game, right click its card, or focus the card and
 press the Menu key. The information screen has buttons for the same.
 
+A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
+the page. All are the same height, so long names, tags and descriptions are cut short.
+
 The filters decide which games it holds and how they are ordered:
 
 | `Ownership` and `Appraisal` | Shows | Order |

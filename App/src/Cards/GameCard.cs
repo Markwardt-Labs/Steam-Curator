@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>One game in a grid. What the entry knows shows at once; the rest follows when the store has been read.</summary>
+/// <summary>One game in a grid, shown as a loading block until everything on it has been read.</summary>
 internal interface IGameCard : INotifyPropertyChanged
 {
     /// <summary>Gets the game.</summary>
@@ -12,19 +12,28 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <summary>Gets whether the store's description and pictures have been asked for.</summary>
     bool IsDescribed { get; }
 
+    /// <summary>Gets whether the card is still waiting for something it is to show.</summary>
+    bool IsLoading { get; }
+
     /// <summary>Gets the one paragraph summary, or the full description where the store has no summary.</summary>
     string Description { get; }
 
     /// <summary>Gets the banner graphic, once downloaded.</summary>
     Bitmap? Banner { get; }
 
-    /// <summary>Gets the screenshots downloaded so far.</summary>
+    /// <summary>Gets the screenshots.</summary>
     ObservableCollection<Bitmap> Screenshots { get; }
 
-    /// <summary>Shows what the store says about the game and downloads its pictures. Only the first call counts.</summary>
+    /// <summary>Downloads the pictures and then shows them with what the store says. Only the first call counts.</summary>
     /// <param name="details">The store's information.</param>
     /// <returns>A task that completes when everything available is shown.</returns>
     Task Describe(StoreGameDetails details);
+
+    /// <summary>Goes back to loading, for a card that is about to be read again.</summary>
+    void Expect();
+
+    /// <summary>Shows the card as it is, when there is nothing more to be had.</summary>
+    void Settle();
 
     /// <summary>Abandons any downloading and frees the pictures, once the card is no longer shown.</summary>
     void Release();
@@ -51,6 +60,10 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial bool IsLoading { get; private set; } = true;
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial string Description { get; private set; } = string.Empty;
 
     /// <inheritdoc />
@@ -70,30 +83,55 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
         }
 
         IsDescribed = true;
-        Description = details.ShortDescription.Length > 0 ? details.ShortDescription : details.Description.ReplaceLineEndings(" ");
+        IsLoading = true;
+
+        // All at once, since the card is shown only when the last of them has arrived.
+        Task<Bitmap?> banner = (details.HeaderUrl ?? details.BannerUrl) is string header
+            ? images.Load(header, cancellation)
+            : Task.FromResult<Bitmap?>(null);
+        List<Task<Bitmap?>> screenshots = details.ScreenshotUrls
+            .Take(screenshotCount)
+            .Select(url => images.LoadThumbnail(url, screenshotWidth, cancellation))
+            .ToList();
+        List<Task<Bitmap?>> downloads = [banner, .. screenshots];
         try
         {
-            if ((details.HeaderUrl ?? details.BannerUrl) is string header)
-            {
-                Bitmap? banner = await images.Load(header, cancellation);
-                cancellation.ThrowIfCancellationRequested();
-                Banner = banner;
-            }
-
-            foreach (string url in details.ScreenshotUrls.Take(screenshotCount))
-            {
-                Bitmap? screenshot = await images.LoadThumbnail(url, screenshotWidth, cancellation);
-                cancellation.ThrowIfCancellationRequested();
-                if (screenshot is not null)
-                {
-                    Screenshots.Add(screenshot);
-                }
-            }
+            await Task.WhenAll(downloads);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
+
+        if (cancellation.IsCancellationRequested)
+        {
+            foreach (Task<Bitmap?> download in downloads.Where(x => x.IsCompletedSuccessfully))
+            {
+                (await download)?.Dispose();
+            }
+
+            return;
+        }
+
+        Description = details.ShortDescription.Length > 0 ? details.ShortDescription : details.Description.ReplaceLineEndings(" ");
+        Banner = await banner;
+        foreach (Task<Bitmap?> screenshot in screenshots)
+        {
+            if (await screenshot is Bitmap picture)
+            {
+                Screenshots.Add(picture);
+            }
+        }
+
+        IsLoading = false;
     }
+
+    /// <inheritdoc />
+    public void Expect()
+        => IsLoading = true;
+
+    /// <inheritdoc />
+    public void Settle()
+        => IsLoading = false;
 
     /// <inheritdoc />
     public void Release()

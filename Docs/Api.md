@@ -55,8 +55,8 @@ Otherwise the filters go into a `StoreSearchQuery`, read further as later pages 
 cancels the one before it. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.
 
-An `ICardPage` makes cards at once from what the entries know, then reads the descriptions of those on the page
-and downloads their pictures.
+An `ICardPage` makes a card at once for each game, then reads the descriptions of those on the page and downloads
+their pictures. A card's `IsLoading` is set until all it shows has arrived, or until there is nothing more to get.
 
 An `IMediaGallery` holds one `IVideoPlayback` at most, started when the user asks and disposed when another item is
 chosen or the screen is left. Its view calls `Update` on a timer, which is when the playback's pictures, position and

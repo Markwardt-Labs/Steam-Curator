@@ -34,7 +34,7 @@ public sealed class PagingTests
         Assert.Equal("60 games", library.Summary);
         Assert.Equal("Page 1 of 3", library.Pager.Text);
         Assert.Equal(Ids(1, 24), Shown());
-        Assert.Equal(Ids(1, 24), described.Single());
+        Assert.Equal(Ids(1, 24), described.SelectMany(x => x));
         Assert.Equal("About 1", library.Page.Cards[0].Description);
         Assert.False(library.Pager.PreviousCommand.CanExecute(null));
 
@@ -43,12 +43,12 @@ public sealed class PagingTests
 
         Assert.Equal(Ids(49, 12), Shown());
         Assert.False(library.Pager.NextCommand.CanExecute(null));
-        Assert.Equal(3, described.Count);
+        Assert.Equal(Ids(1, 60), described.SelectMany(x => x));
 
         // A page seen before is not asked about again.
         library.Pager.FirstCommand.Execute(null);
         Assert.Equal("About 1", library.Page.Cards[0].Description);
-        Assert.Equal(3, described.Count);
+        Assert.Equal(Ids(1, 60), described.SelectMany(x => x));
     }
 
     [Fact]

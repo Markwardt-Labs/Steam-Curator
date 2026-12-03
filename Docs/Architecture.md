@@ -67,8 +67,16 @@ Descriptions and pictures are far the heaviest part of a game, so they are loade
 pictures are freed when their card leaves it. Numbered pages were chosen over a list that keeps growing as it is
 scrolled, which would hold everything passed.
 
-A card shows what its entry knows before the store answers, and without it if the store cannot be read or no
-longer knows the game, so no game is missing from its list.
+A card is a loading block until its text and all its pictures have arrived, so that it is never read while it is
+still changing. If the store cannot be read or no longer knows the game, it shows what its entry knows instead, so
+no game is missing from its list. Its height follows from its width alone, which keeps cards from moving as others
+fill: text that does not fit is cut short.
+
+Pictures are downloaded for three cards at a time, in the order of the grid, and the store is asked about the first
+three on their own. Measured against Steam, the first card of a page is then complete in about 0.8 seconds instead
+of 2.3, and the first six in 1.3 instead of 2.5, with the whole page taking as long as before. Filling strictly one
+card at a time was no quicker for the first and made the whole page over half as long again, and asking the store
+about each game separately would have added a request and its wait to every card.
 
 Ignored games, excluded types and ownership and the rating, release date and price limits are applied to search
 results on this machine, since the store search cannot do them. The store is therefore asked for more until a page

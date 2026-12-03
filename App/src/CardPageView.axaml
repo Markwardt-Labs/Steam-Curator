@@ -21,7 +21,8 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="app:IGameCard">
-            <Border Name="Card" Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
+            <!-- Disabled while loading, so that nothing can be done to a game that is not yet shown. -->
+            <Border Name="Card" Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True" IsEnabled="{Binding !IsLoading}">
               <!-- On the whole card, so that a right click anywhere on it opens the menu. -->
               <Border.ContextFlyout>
                 <MenuFlyout>
@@ -58,59 +59,81 @@
                 </MenuFlyout>
               </Border.ContextFlyout>
 
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Note}" Margin="10,0,10,10" FontSize="11"
-                           Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}"
-                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Panel>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Bottom" Text="{Binding Note}" Margin="10,0,10,10" FontSize="11"
+                             Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}"
+                             IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-                <Button Classes="card" Command="{Binding Entry.OpenCommand}" AutomationProperties.Name="{Binding Entry.Name}">
-                  <StackPanel Spacing="4">
-                    <!-- The minimum height holds the card's shape while the banner downloads. -->
-                    <Border Background="{DynamicResource ChromeBrush}" MinHeight="140">
-                      <Image Source="{Binding Banner}" Stretch="Uniform" />
-                    </Border>
-                    <StackPanel Margin="10,4,10,10" Spacing="4">
-                      <TextBlock Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
-                      <WrapPanel Name="TraitBadges" ItemSpacing="4" LineSpacing="4">
-                        <Border Classes="trait single" IsVisible="{Binding Entry.IsSinglePlayer}">
-                          <TextBlock Text="SINGLE-PLAYER" />
+                  <Button Classes="card" Command="{Binding Entry.OpenCommand}" AutomationProperties.Name="{Binding Entry.Name}">
+                    <!--
+                      Nothing here may take its height from what it holds, so that a card is as tall before it is filled as
+                      after, and as any other of its width.
+                    -->
+                    <StackPanel>
+                      <app:RatioBox Ratio="2.1395">
+                        <Border Background="{DynamicResource ChromeBrush}">
+                          <Image Source="{Binding Banner}" Stretch="Uniform" />
                         </Border>
-                        <Border Classes="trait multi" IsVisible="{Binding Entry.IsMultiplayer}">
-                          <TextBlock Text="MULTIPLAYER" />
-                        </Border>
-                        <Border Classes="trait coop" IsVisible="{Binding Entry.IsCoOp}">
-                          <TextBlock Text="CO-OP" />
-                        </Border>
-                        <Border Classes="trait adult" IsVisible="{Binding Entry.IsAdult}">
-                          <TextBlock Text="ADULT" />
-                        </Border>
-                      </WrapPanel>
-                      <TextBlock FontSize="12" TextWrapping="Wrap">
-                        <Run Text="{Binding Entry.RatingLabel}" />
-                        <Run Text=" " />
-                        <Run Text="{Binding Entry.RatingText}" />
-                      </TextBlock>
-                      <TextBlock Text="{Binding Entry.OwnershipText}" Classes="label accent" IsVisible="{Binding Entry.IsOwned}" />
-                      <TextBlock Text="{Binding Entry.PlayedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
-                                 IsVisible="{Binding Entry.IsOwned}" />
-                      <TextBlock Text="{Binding Entry.TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
-                      <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" />
-                      <ItemsControl ItemsSource="{Binding Screenshots}" Margin="0,4,0,0">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate>
-                            <UniformGrid Columns="3" Rows="1" ColumnSpacing="4" />
-                          </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="imaging:Bitmap">
-                            <Image Source="{Binding}" Stretch="Uniform" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                      </app:RatioBox>
+                      <DockPanel Name="CardText" Height="214" Margin="10,8" VerticalSpacing="4" ClipToBounds="True">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" Foreground="White"
+                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <WrapPanel Name="TraitBadges" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4">
+                          <Border Classes="trait single" IsVisible="{Binding Entry.IsSinglePlayer}">
+                            <TextBlock Text="SINGLE-PLAYER" />
+                          </Border>
+                          <Border Classes="trait multi" IsVisible="{Binding Entry.IsMultiplayer}">
+                            <TextBlock Text="MULTIPLAYER" />
+                          </Border>
+                          <Border Classes="trait coop" IsVisible="{Binding Entry.IsCoOp}">
+                            <TextBlock Text="CO-OP" />
+                          </Border>
+                          <Border Classes="trait adult" IsVisible="{Binding Entry.IsAdult}">
+                            <TextBlock Text="ADULT" />
+                          </Border>
+                        </WrapPanel>
+                        <TextBlock DockPanel.Dock="Top" FontSize="12" TextWrapping="Wrap">
+                          <Run Text="{Binding Entry.RatingLabel}" />
+                          <Run Text=" " />
+                          <Run Text="{Binding Entry.RatingText}" />
+                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.OwnershipText}" Classes="label accent"
+                                   IsVisible="{Binding Entry.IsOwned}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.PlayedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                                   TextWrapping="Wrap" IsVisible="{Binding Entry.IsOwned}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}"
+                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <!-- Last, so that it has what the others leave and is cut short to fit it. -->
+                        <TextBlock Name="CardDescription" Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxLines="5"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Top" />
+                      </DockPanel>
+                      <!-- As tall as three screenshots side by side. -->
+                      <app:RatioBox Ratio="5.3333" Margin="10,0,10,10">
+                        <ItemsControl ItemsSource="{Binding Screenshots}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <UniformGrid Columns="3" Rows="1" ColumnSpacing="4" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="imaging:Bitmap">
+                              <Image Source="{Binding}" Stretch="Uniform" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </app:RatioBox>
                     </StackPanel>
-                  </StackPanel>
-                </Button>
-              </DockPanel>
+                  </Button>
+                </DockPanel>
+
+                <!-- Over the card rather than in its place, so that it is exactly the card's size. -->
+                <Border Name="CardPlaceholder" Background="{DynamicResource PanelBrush}" IsVisible="{Binding IsLoading}"
+                        AutomationProperties.Name="Loading">
+                  <ProgressBar IsIndeterminate="{Binding IsLoading}" Width="80" MinWidth="80" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Border>
+              </Panel>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

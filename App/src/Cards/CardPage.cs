@@ -1,6 +1,8 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The cards of the page of games on screen. Only these have their descriptions and pictures loaded.</summary>
+/// <summary>
+/// The cards of the page of games on screen. Only these have their descriptions and pictures loaded, the first ones first.
+/// </summary>
 internal interface ICardPage : INotifyPropertyChanged
 {
     /// <summary>
@@ -34,6 +36,11 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     private readonly ISteamStore store;
     private readonly IImageLoader images;
 
+    // How many cards download their pictures at once. One alone would leave most of the connections idle and hold up the
+    // page, and all of them at once would leave the first card waiting nearly as long as the last.
+    private readonly int together = 3;
+    private readonly SemaphoreSlim turns;
+
     // Kept so that turning back to a page does not ask the store again.
     private readonly Dictionary<uint, StoreGameDetails> known = [];
     private CancellationTokenSource reading = new();
@@ -46,6 +53,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     {
         this.store = store;
         this.images = images;
+        turns = new(together, together);
         RetryCommand = new RelayCommand(Retry);
     }
 
@@ -141,26 +149,75 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
 
     private void Describe(IReadOnlyList<IGameCard> cards)
     {
-        List<Task> tasks = [Loading];
-        List<IGameCard> unknown = [];
-        foreach (IGameCard card in cards.Where(x => !x.IsDescribed))
+        List<IGameCard> waiting = cards.Where(x => !x.IsDescribed).ToList();
+        Loading = Task.WhenAll(Loading, Load(waiting, reading.Token));
+    }
+
+    private async Task Load(List<IGameCard> cards, CancellationToken cancellation = default)
+    {
+        foreach (IGameCard card in cards)
         {
-            if (known.TryGetValue(card.Entry.AppId, out StoreGameDetails? details))
+            card.Expect();
+        }
+
+        // The first cards are asked about on their own, as the store answers sooner about a few games than about many.
+        List<IGameCard> unknown = cards.Where(x => !known.ContainsKey(x.Entry.AppId)).ToList();
+        Dictionary<IGameCard, Task> reads = [];
+        foreach (List<IGameCard> batch in new[] { unknown.Take(together).ToList(), unknown.Skip(together).ToList() }.Where(x => x.Count > 0))
+        {
+            Task read = Read(batch, cancellation);
+            foreach (IGameCard card in batch)
             {
-                tasks.Add(card.Describe(details));
-            }
-            else
-            {
-                unknown.Add(card);
+                reads[card] = read;
             }
         }
 
-        if (unknown.Count > 0)
+        List<Task> filling = [];
+        try
         {
-            tasks.Add(Read(unknown, reading.Token));
+            // One after another, so that turns are taken in the order of the cards.
+            foreach (IGameCard card in cards)
+            {
+                if (reads.TryGetValue(card, out Task? read))
+                {
+                    await read;
+                }
+
+                cancellation.ThrowIfCancellationRequested();
+                if (known.TryGetValue(card.Entry.AppId, out StoreGameDetails? details))
+                {
+                    await turns.WaitAsync(cancellation);
+                    filling.Add(Fill(card, details));
+                }
+                else
+                {
+                    card.Settle();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
         }
 
-        Loading = Task.WhenAll(tasks);
+        await Task.WhenAll(filling);
+    }
+
+    private async Task Fill(IGameCard card, StoreGameDetails details)
+    {
+        try
+        {
+            await card.Describe(details);
+        }
+        catch (Exception exception)
+        {
+            // Nothing waits for this, so it would otherwise go unseen.
+            ErrorMessage = $"Unexpected error: {exception.Message}";
+            card.Settle();
+        }
+        finally
+        {
+            turns.Release();
+        }
     }
 
     private async Task Read(List<IGameCard> cards, CancellationToken cancellation = default)
@@ -174,17 +231,13 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
                 known[details.Game.AppId] = details;
             }
 
-            List<Task> pictures = [];
             foreach (IGameCard card in cards)
             {
                 if (known.TryGetValue(card.Entry.AppId, out StoreGameDetails? details))
                 {
                     card.Entry.Info ??= details.Game;
-                    pictures.Add(card.Describe(details));
                 }
             }
-
-            await Task.WhenAll(pictures);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {

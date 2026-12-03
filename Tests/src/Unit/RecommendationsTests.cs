@@ -137,14 +137,10 @@ public sealed class RecommendationsTests
     [Fact]
     public async Task SuggestionsShowEvenWhenTheirPicturesCannotBeReadAndThoseCanBeRetried()
     {
-        test.Store.SetupSequence(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new SteamStoreException("Busy."))
-            .ReturnsAsync([new StoreGameDetails { Game = new() { AppId = 4, Name = "Owned one" }, ShortDescription = "Read" }]);
         await Open();
         library.ShowCommand.Execute(GameList.Recommended);
-        test.Store.SetupSequence(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new SteamStoreException("Busy."))
-            .ReturnsAsync([new StoreGameDetails { Game = new() { AppId = 4, Name = "Owned one" }, ShortDescription = "Read" }]);
+        test.Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Busy."));
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
@@ -153,6 +149,8 @@ public sealed class RecommendationsTests
         Assert.Empty(recommendations.Page.Cards[0].Description);
         Assert.False(recommendations.IsSearching);
 
+        test.Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StoreGameDetails { Game = new() { AppId = 4, Name = "Owned one" }, ShortDescription = "Read" }]);
         recommendations.Page.RetryCommand.Execute(null);
 
         Assert.Null(recommendations.Page.ErrorMessage);
@@ -189,19 +187,23 @@ public sealed class RecommendationsTests
     public async Task AReleasedCardAbandonsItsDownloads()
     {
         Mock<IImageLoader> images = new();
+        List<CancellationToken> downloads = [];
         images.Setup(x => x.Load("header", It.IsAny<CancellationToken>()))
             .Returns(async (string _, CancellationToken cancellation) =>
             {
+                downloads.Add(cancellation);
                 await Task.Delay(Timeout.Infinite, cancellation);
                 return null;
             });
         GameCard card = new(Mock.Of<IGameEntry>(), string.Empty, images.Object);
-        Task describing = card.Describe(new() { Game = new() { AppId = 1, Name = "Old" }, HeaderUrl = "header", ScreenshotUrls = ["a"] });
+        Task describing = card.Describe(new() { Game = new() { AppId = 1, Name = "Old" }, HeaderUrl = "header", ShortDescription = "About" });
 
         card.Release();
         await describing;
 
-        images.Verify(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.True(Assert.Single(downloads).IsCancellationRequested);
+        Assert.Empty(card.Description);
+        Assert.True(card.IsLoading);
     }
 
     private Task Open()

@@ -1,0 +1,90 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class CardViewTests
+{
+    private readonly Mock<ISteamStore> store = new();
+    private readonly Mock<IImageLoader> images = new();
+    private readonly Mock<IGameActions> actions = new();
+    private readonly TaskCompletionSource<IReadOnlyList<StoreGameDetails>> details = new();
+    private readonly TaskCompletionSource arrival = new();
+    private readonly CardPage page;
+    private readonly CardPageView view;
+    private readonly Window window;
+
+    public CardViewTests()
+    {
+        actions.Setup(x => x.TagName(It.IsAny<int>())).Returns((int id) => $"A rather long tag name number {id}");
+        store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), "US", It.IsAny<CancellationToken>()))
+            .Returns(details.Task);
+        images.Setup(x => x.Load(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => Picture(460, 215));
+        images.Setup(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Returns(() => Picture(240, 135));
+        page = new(store.Object, images.Object);
+        view = new() { DataContext = page };
+        window = new() { Content = view, Width = 1000, Height = 800 };
+    }
+
+    [AvaloniaFact]
+    public void CardsAreAsTallWhileLoadingAsWhenFilledAndAsEachOther()
+    {
+        // One with as little on it as a card can have, and one with more than there is room for.
+        GameEntry bare = new(1, actions.Object);
+        GameEntry full = new(2, actions.Object) { Owned = new() { AppId = 2, Name = "Owned", LastPlayed = DateTimeOffset.UnixEpoch } };
+        window.Show();
+        page.Show([(bare, string.Empty), (full, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+
+        double[] loading = Heights();
+        Assert.Equal(loading[0], loading[1]);
+        Assert.All(Named<Border>("CardPlaceholder"), x => Assert.True(x.IsEffectivelyVisible));
+        Assert.All(Named<Border>("Card"), x => Assert.False(x.IsEffectivelyEnabled));
+        Assert.All(Named<Border>("CardPlaceholder").Zip(Named<Border>("Card")), x => Assert.Equal(x.Second.Bounds.Size, x.First.Bounds.Size));
+
+        details.SetResult(
+        [
+            new() { Game = new() { AppId = 1, Name = "Bare" } },
+            new()
+            {
+                Game = new()
+                {
+                    AppId = 2,
+                    Name = "A game with a name long enough that it has to wrap onto several lines of its card, and then some more",
+                    TagIds = [1, 2, 3, 4, 5, 6],
+                    Traits = GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.CoOp | GameTraits.Adult
+                },
+                ShortDescription = string.Join(' ', Enumerable.Repeat("A long description.", 60)),
+                HeaderUrl = "header",
+                ScreenshotUrls = ["a", "b", "c"]
+            }
+        ]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Named<Border>("CardPlaceholder")[1].IsEffectivelyVisible);
+        Assert.Equal(loading, Heights());
+
+        arrival.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.All(Named<Border>("CardPlaceholder"), x => Assert.False(x.IsVisible));
+        Assert.All(Named<Border>("Card"), x => Assert.True(x.IsEffectivelyEnabled));
+        Assert.Equal(3, page.Cards[1].Screenshots.Count);
+        Assert.Equal(loading, Heights());
+        TextBlock description = Named<TextBlock>("CardDescription")[1];
+        Assert.True(description.Bounds.Height > 0);
+        Assert.True(description.Bounds.Bottom <= Named<DockPanel>("CardText")[1].Bounds.Height);
+        window.Close();
+    }
+
+    private async Task<Bitmap?> Picture(int width, int height)
+    {
+        await arrival.Task;
+        return new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96));
+    }
+
+    private double[] Heights()
+        => [.. Named<Border>("Card").Select(x => x.Bounds.Height)];
+
+    private List<T> Named<T>(string name)
+        where T : Control
+        => view.GetVisualDescendants().OfType<T>().Where(x => x.Name == name).ToList();
+}
