@@ -22,7 +22,7 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="app:IGameCard">
             <Border Name="Card" Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
-              <!-- On the whole card, so that a right click anywhere on it, its buttons included, opens the menu. -->
+              <!-- On the whole card, so that a right click anywhere on it opens the menu. -->
               <Border.ContextFlyout>
                 <MenuFlyout>
                   <MenuItem Header="Favorite" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}">
@@ -59,18 +59,9 @@
               </Border.ContextFlyout>
 
               <DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="10,4,10,10" Spacing="6">
-                  <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <Grid ColumnDefinitions="*,*,*">
-                    <app:AppraisalButton DataContext="{Binding Entry}" />
-                    <Button Grid.Column="1" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
-                            Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}"
-                            IsVisible="{Binding Entry.CanWishlist}" />
-                    <Button Grid.Column="2" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
-                            Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
-                  </Grid>
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Note}" Margin="10,0,10,10" FontSize="11"
+                           Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}"
+                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
                 <Button Classes="card" Command="{Binding Entry.OpenCommand}" AutomationProperties.Name="{Binding Entry.Name}">
                   <StackPanel Spacing="4">
@@ -78,7 +69,7 @@
                     <Border Background="{DynamicResource ChromeBrush}" MinHeight="140">
                       <Image Source="{Binding Banner}" Stretch="Uniform" />
                     </Border>
-                    <StackPanel Margin="10,4,10,0" Spacing="4">
+                    <StackPanel Margin="10,4,10,10" Spacing="4">
                       <TextBlock Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
                       <WrapPanel Name="TraitBadges" ItemSpacing="4" LineSpacing="4">
                         <Border Classes="trait single" IsVisible="{Binding Entry.IsSinglePlayer}">

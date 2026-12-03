@@ -43,17 +43,19 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void CardButtonsChangeTheWishlist()
+    public void TheOnlyButtonOfACardIsTheOneThatOpensTheGame()
     {
         Open();
-        Click(Find<Button>("WishlistTab"));
 
-        Button wishlist = Games().GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("wishlist"));
-        Assert.True(wishlist.IsEffectivelyEnabled);
-        Click(wishlist);
+        foreach (string tab in new[] { "OwnedTab", "WishlistTab" })
+        {
+            Click(Find<Button>(tab));
+            List<Button> buttons = Games().GetVisualDescendants().OfType<CardGrid>().Single().GetVisualDescendants().OfType<Button>().ToList();
 
-        test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        Assert.Equal("♡ Wishlist", wishlist.Content);
+            Assert.NotEmpty(buttons);
+            Assert.All(buttons, x => Assert.Contains("card", x.Classes));
+        }
+
         window.Close();
     }
 
@@ -184,7 +186,6 @@ public sealed class LibraryViewTests
         Click(Pager().FindControl<Button>("NextPageButton")!);
         Scroller().Offset = new(0, 600);
         Dispatcher.UIThread.RunJobs();
-        double offset = Scroller().Offset.Y;
         Button card = Cards().First(x =>
         {
             double y = x.TranslatePoint(new(0, x.Bounds.Height / 2), Scroller())!.Value.Y;
@@ -193,6 +194,8 @@ public sealed class LibraryViewTests
 
         Click(card);
 
+        // Read after the click, which scrolls a card that is partly out of sight into view.
+        double offset = Scroller().Offset.Y;
         Assert.NotNull(library.Details);
         DetailsView details = window.FindControl<LibraryView>("Lists")!.FindControl<DetailsView>("DetailsPage")!;
         Assert.True(details.IsEffectivelyVisible);
@@ -209,7 +212,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void ASharedGameIsMarkedAndKeepsItsWishlistButton()
+    public void ASharedGameIsMarkedAndCanStillBeWishlisted()
     {
         Open();
         test.Resumes(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha", IsShared = true }));
@@ -220,7 +223,9 @@ public sealed class LibraryViewTests
         TextBlock mark = Games().GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "SHARED WITH YOU");
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(mark.Bounds.Width > 0);
-        Assert.True(Games().GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("wishlist")).IsEffectivelyVisible);
+        MenuFlyout menu = RightClick(Cards().Single());
+        Assert.True(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Add to wishlist")).IsVisible);
+        menu.Hide();
         window.Close();
     }
 
@@ -253,9 +258,7 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
-        Assert.All(
-            Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("ignore")),
-            x => Assert.True(x.IsEffectivelyEnabled));
+        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleIgnoreCommand.CanExecute(null)));
 
         // The last game of the shown page is gone, so the first of the next one moves up into it.
         steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 47")]));
@@ -305,16 +308,34 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TheMenuOpensFromACardsButtonsTooAndOffersNoWishlistForAnOwnedGame()
+    public void TheMenuOffersNoWishlistForAnOwnedGame()
     {
         Open();
-        Button ignore = Games().GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("ignore"));
 
-        MenuFlyout menu = RightClick(ignore);
+        MenuFlyout menu = RightClick(Cards().First());
 
         Assert.True(menu.IsOpen);
         Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Add to wishlist")).IsVisible);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        menu.Hide();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheMenuKeyOpensTheMenuOfAFocusedCard()
+    {
+        Open();
+        Button card = Cards().First();
+        card.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+
+        window.KeyPressQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.ContextMenu, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(card.FindAncestorOfType<Border>()!.ContextFlyout);
+        Assert.True(menu.IsOpen);
+        Assert.Null(library.Details);
         menu.Hide();
         window.Close();
     }

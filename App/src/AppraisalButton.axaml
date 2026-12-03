@@ -4,7 +4,7 @@
              x:Class="Markwardt.SteamCurator.AppraisalButton"
              x:ClassModifier="internal"
              x:DataType="app:IGameEntry">
-  <!-- A menu and not a drop down list, whose two way selection could write through when list rows are reused. -->
+  <!-- A menu and not a drop down list, whose two way selection could write through when it is given another game. -->
   <Button Name="Choose" Classes="action appraisal" Classes.liked="{Binding IsLiked}" Classes.disliked="{Binding IsDisliked}"
           Content="{Binding AppraisalText}" IsEnabled="{Binding CanAppraise}" ToolTip.Tip="Your appraisal">
     <Button.Flyout>

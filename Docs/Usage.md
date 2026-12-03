@@ -41,8 +41,8 @@ Steam account's security settings.
 
 The header switches between three lists and the recommendations. Each is a grid of cards showing a game's
 banner, title, type badges, rating, tags, description and screenshots, with how long you have played it and when you last did
-if it is in your library. Click a card for the game's full information, or right click it to appraise, wishlist
-or ignore the game.
+if it is in your library. Click a card for the game's full information. To appraise, wishlist or ignore the game,
+right click its card, or focus the card and press the Menu key. The information screen has buttons for the same.
 
 | List | Shows | Order |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ screenshots, and a link to its store page. `Back to list` returns to the page an
 
 ## Appraisals
 
-Use the appraisal button on a game's card or information screen, or the card's right click menu, to mark it
+Use a game's card menu, or the appraisal button on its information screen, to mark it
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
@@ -132,13 +132,15 @@ pages like the lists.
 
 ## Wishlist and ignored games
 
-The `Wishlist` and `Ignore` buttons on each game's card and information screen, and the same choices in the
-card's right click menu, change your
-Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
-until you change lists or filters. Games you own cannot be added to the wishlist.
+The wishlist and ignore choices in a card's menu, and the `Wishlist` and `Ignore` buttons on the information
+screen, change your Steam account right away. Choose again to undo. A game you take off the wishlist or ignore
+stays on screen until you change lists or filters. Games you own cannot be added to the wishlist.
 
-The buttons are disabled until Steam has accepted the sign in, and when your wishlist and ignored games have
-never been read.
+Cards do not show whether a game is appraised, wishlisted or ignored. Its menu does: the appraisal is ticked, and
+the other choices read as what they would undo.
+
+These choices and buttons are disabled until Steam has accepted the sign in, and when your wishlist and ignored
+games have never been read.
 
 ## Refreshing
 

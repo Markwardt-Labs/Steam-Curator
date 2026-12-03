@@ -73,9 +73,14 @@ The file is written aside and moved into place, and a file that cannot be read i
 Unlike the lists, recommendations do not follow every filter change: one search asks the store about up to a
 dozen games, so it runs when the user asks and earlier results are marked as out of date.
 
+## Card actions in a menu
+
+Cards carry no buttons, only what describes the game, and their actions are in a context menu. The trade-off is
+that the menu has to be discovered, and that a card does not show the game's appraisal, wishlist or ignored state.
+
 ## Toggled games stay until the list is rebuilt
 
-Removing a card as soon as its button is pressed would move another game under the pointer and take away the way
+Removing a card as soon as its game is toggled would move another game under the pointer and take away the way
 to undo. It also keeps pages from shifting, which would carry a game past the user unseen.
 
 ## Refreshing changes pages in place

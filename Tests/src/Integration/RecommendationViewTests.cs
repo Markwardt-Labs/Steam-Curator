@@ -36,10 +36,12 @@ public sealed class RecommendationViewTests
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
-        Button appraise = Lists().FindControl<CardPageView>("ListPage")!.GetVisualDescendants().OfType<AppraisalButton>().Single()
-            .FindControl<Button>("Choose")!;
-        Click(appraise);
-        MenuFlyout menu = Assert.IsType<MenuFlyout>(appraise.Flyout);
+        Border owned = Lists().FindControl<CardPageView>("ListPage")!.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "Card");
+        Point corner = owned.TranslatePoint(new(20, 20), window)!.Value;
+        window.MouseDown(corner, MouseButton.Right);
+        window.MouseUp(corner, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(owned.ContextFlyout);
         Assert.True(menu.IsOpen);
         MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
         Assert.NotNull(favorite.Command);
@@ -48,8 +50,7 @@ public sealed class RecommendationViewTests
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("Favorite", appraise.Content);
-        Assert.Contains("liked", appraise.Classes);
+        test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Favorite, It.IsAny<CancellationToken>()));
 
         Click(window.FindControl<Button>("RecommendedTab")!);
         Assert.False(Lists().FindControl<CardPageView>("ListPage")!.IsEffectivelyVisible);
@@ -94,8 +95,20 @@ public sealed class RecommendationViewTests
 
         DetailsView details = Lists().FindControl<DetailsView>("DetailsPage")!;
         Assert.True(details.IsEffectivelyVisible);
-        Assert.NotNull(details.FindControl<AppraisalButton>("DetailsAppraisal"));
         Assert.Equal(10u, library.Details!.Entry.AppId);
+
+        Button appraise = details.FindControl<AppraisalButton>("DetailsAppraisal")!.FindControl<Button>("Choose")!;
+        Click(appraise);
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(appraise.Flyout);
+        Assert.True(menu.IsOpen);
+        MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
+        favorite.Command!.Execute(favorite.CommandParameter);
+        menu.Hide();
+        Click(details.FindControl<Button>("DetailsWishlistButton")!);
+
+        Assert.Equal("Favorite", appraise.Content);
+        Assert.Contains("liked", appraise.Classes);
+        test.Account.Verify(x => x.SetWishlisted(test.Web, 10, true, It.IsAny<CancellationToken>()));
         window.Close();
     }
 
