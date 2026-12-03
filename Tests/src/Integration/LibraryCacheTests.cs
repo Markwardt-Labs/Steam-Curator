@@ -19,7 +19,7 @@ public sealed class LibraryCacheTests : IDisposable
                 Country = "CA",
                 Games = [new() { AppId = 1, Name = "Alpha", IsShared = true, Playtime = TimeSpan.FromMinutes(90), LastPlayed = played }],
                 Lists = new() { Wishlist = [2], Ignored = [3] },
-                Info = [new() { AppId = 1, Name = "Alpha", TagIds = [5, 6], ReviewPercent = 90, ReviewCount = 10, ReviewLabel = "Positive", Traits = GameTraits.SinglePlayer | GameTraits.AdultOnly }],
+                Info = [new() { AppId = 1, Name = "Alpha", TagIds = [5, 6], ReviewPercent = 90, ReviewCount = 10, ReviewLabel = "Positive", Traits = GameTraits.SinglePlayer | GameTraits.Adult }],
                 Tags = [new() { Id = 5, Name = "Action" }]
             },
             TestContext.Current.CancellationToken);
@@ -32,7 +32,7 @@ public sealed class LibraryCacheTests : IDisposable
         Assert.Equal([3u], saved.Lists.Ignored);
         Assert.Equal([5, 6], saved.Info.Single().TagIds);
         Assert.Equal("90% of 10", saved.Info.Single().RatingText);
-        Assert.Equal(GameTraits.SinglePlayer | GameTraits.AdultOnly, saved.Info.Single().Traits);
+        Assert.Equal(GameTraits.SinglePlayer | GameTraits.Adult, saved.Info.Single().Traits);
         Assert.Equal("Action", saved.Tags.Single().Name);
     }
 

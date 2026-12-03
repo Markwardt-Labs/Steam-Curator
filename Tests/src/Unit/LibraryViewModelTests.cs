@@ -73,14 +73,14 @@ public sealed class LibraryViewModelTests
     {
         test.Trait(1, GameTraits.SinglePlayer);
         test.Trait(2, GameTraits.Multiplayer | GameTraits.CoOp);
-        test.Trait(3, GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.AdultOnly);
+        test.Trait(3, GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.Adult);
         await Open(Owned(1, "Alpha", 4), Owned(2, "Beta", 3), Owned(3, "Gamma", 2), Owned(9, "Unknown", 1));
 
         Trait("Multiplayer").IncludeCommand.Execute(null);
         Assert.Equal(["Beta", "Gamma"], Names());
         Assert.Equal("2 of 4 games", library.Summary);
 
-        Trait("Adults only").ExcludeCommand.Execute(null);
+        Trait("Adult").ExcludeCommand.Execute(null);
         Assert.Equal(["Beta"], Names());
 
         // A game the store says nothing about has none of the traits.

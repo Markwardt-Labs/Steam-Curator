@@ -65,10 +65,28 @@ public sealed class SteamStoreTests
         Assert.Equal("Story\n\nA sequel [sic].\n\n• One\n• Two", details.Description);
     }
 
+    [Fact]
+    public async Task ReadsMatureScreenshotsAmongTheOthersInTheStoresOrder()
+    {
+        SteamStore store = Create(
+            """
+            {"response":{"store_items":[{"success":1,"appid":1,"name":"Game",
+              "assets":{"asset_url_format":"apps/${FILENAME}"},
+              "screenshots":{
+                "all_ages_screenshots":[{"filename":"b.jpg","ordinal":2},{"filename":"d.jpg","ordinal":4}],
+                "mature_content_screenshots":[{"filename":"a.jpg","ordinal":1},{"filename":"c.jpg","ordinal":3}]}}]}}
+            """,
+            out _);
+
+        StoreGameDetails details = (await store.GetDetails(1, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(["a", "b", "c", "d"], details.ScreenshotUrls.Select(x => x.Split('/')[^1].Split('.')[0]));
+    }
+
     [Theory]
     [InlineData("\"categories\":{\"supported_player_categoryids\":[2,1,9,38]}", GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.CoOp)]
     [InlineData("\"categories\":{\"supported_player_categoryids\":[2],\"feature_categoryids\":[1,9]}", GameTraits.SinglePlayer)]
-    [InlineData("\"content_descriptorids\":[1,3,4,5]", GameTraits.AdultOnly)]
+    [InlineData("\"content_descriptorids\":[1,3,4,5]", GameTraits.Adult)]
     [InlineData("\"content_descriptorids\":[1,2,4,5]", GameTraits.None)]
     [InlineData("\"type\":0", GameTraits.None)]
     public async Task ReadsHowAGameIsPlayedAndWhomItIsFor(string properties, object expected)
@@ -82,9 +100,10 @@ public sealed class SteamStoreTests
 
     [Theory]
     [InlineData(GameTraits.None, "", "category3")]
-    [InlineData(GameTraits.SinglePlayer | GameTraits.CoOp, "&category3=2,9", "ignore_preferences")]
-    [InlineData(GameTraits.AdultOnly, "&ignore_preferences=1&descids=3", "category3")]
-    [InlineData(GameTraits.Multiplayer | GameTraits.AdultOnly, "&category3=1&ignore_preferences=1&descids=3", "tags=")]
+    [InlineData(GameTraits.None, "", "descids")]
+    [InlineData(GameTraits.SinglePlayer | GameTraits.CoOp, "&category3=2,9", "descids")]
+    [InlineData(GameTraits.Adult, "&descids=3", "category3")]
+    [InlineData(GameTraits.Multiplayer | GameTraits.Adult, "&category3=1&descids=3", "tags=")]
     public async Task SearchRequiresTraits(object traits, string expected, string absent)
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
@@ -92,6 +111,8 @@ public sealed class SteamStoreTests
         await store.Search("", [], [], (GameTraits)traits, 0, 50, "US", TestContext.Current.CancellationToken);
 
         string url = Assert.Single(http.Requests).Url;
+        // Sent with every search, so that the store hides nothing.
+        Assert.Contains("&ignore_preferences=1", url);
         Assert.Contains(expected, url);
         Assert.DoesNotContain(absent, url);
     }

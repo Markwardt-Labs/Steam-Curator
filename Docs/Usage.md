@@ -48,7 +48,7 @@ or ignore the game.
 | --- | --- | --- |
 | `Library` | Games you own or have shared with you | Most recently played first, never played last |
 | `Wishlist` | Games you have wishlisted | Highest rated first |
-| `All games` | Every game on the store except ignored ones and, unless asked for, adults only ones | Highest rated first |
+| `All games` | Every game on the store except ignored ones | Highest rated first |
 
 The quiet `Ignored games` button at the bottom right lists the games you have ignored, by name.
 
@@ -66,10 +66,12 @@ are not listed.
 Badges under a card's title show what the store says about the game:
 
 - `Single-player`, `Multiplayer` and `Co-op` are the store's own player categories.
-- `Adults only` marks what Steam labels as adult only sexual content. Milder nudity or mature content has no
-  badge.
+- `Adult` marks what Steam labels as adult only sexual content. Milder nudity or mature content has no badge.
 
 A game the store no longer shows has no badges.
+
+No game or screenshot is hidden for its content, whatever your Steam store preferences. Press `−` beside
+`Adult` to hide those games.
 
 ## Pages
 
@@ -91,7 +93,6 @@ ones. Press the same button again, or `Clear`, to undo. `Find a tag` narrows the
 `All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
 approximate, since your ignored games are left out as they are met. Also:
 
-- Adults only games are not included unless you press `+` beside `Adults only`.
 - The store cannot exclude types, so a `−` type is applied by the app: the game count then reads `Up to`, and
   there may be far fewer pages than shown.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
@@ -127,8 +128,6 @@ pages like the lists.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
 - Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be.
 - Only released games are suggested.
-- Unlike `All games`, adults only games can be suggested when Steam finds them similar. Press `−` beside
-  `Adults only` to prevent it.
 - After changing filters or appraisals, press `Find recommendations` again.
 
 ## Wishlist and ignored games

@@ -51,8 +51,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether the store says the game can be played co-operatively.</summary>
     bool IsCoOp { get; }
 
-    /// <summary>Gets whether the store marks the game as for adults only.</summary>
-    bool IsAdultOnly { get; }
+    /// <summary>Gets whether the store marks the game's sexual content as for adults only.</summary>
+    bool IsAdult { get; }
 
     /// <summary>Gets Steam's wording for the reviews.</summary>
     string RatingLabel { get; }
@@ -174,7 +174,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public bool IsCoOp => Has(GameTraits.CoOp);
 
     /// <inheritdoc />
-    public bool IsAdultOnly => Has(GameTraits.AdultOnly);
+    public bool IsAdult => Has(GameTraits.Adult);
 
     /// <inheritdoc />
     public string RatingLabel => Info?.ReviewLabel ?? string.Empty;

@@ -17,5 +17,5 @@ internal enum GameTraits
     CoOp = 4,
 
     /// <summary>Has sexual content that Steam marks as for adults only.</summary>
-    AdultOnly = 8
+    Adult = 8
 }

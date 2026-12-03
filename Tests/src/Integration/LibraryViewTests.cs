@@ -81,10 +81,10 @@ public sealed class LibraryViewTests
         Click(Find<Button>("WishlistTab"));
         Assert.Equal(["SINGLE-PLAYER", "CO-OP"], Badges());
 
-        test.Trait(2, GameTraits.Multiplayer | GameTraits.AdultOnly);
+        test.Trait(2, GameTraits.Multiplayer | GameTraits.Adult);
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["MULTIPLAYER", "ADULTS ONLY"], Badges());
+        Assert.Equal(["MULTIPLAYER", "ADULT"], Badges());
         window.Close();
     }
 
@@ -96,7 +96,7 @@ public sealed class LibraryViewTests
         Click(Find<Button>("ShowFiltersButton"));
         ItemsControl traits = Find<ItemsControl>("TraitList");
         Assert.True(traits.IsEffectivelyVisible);
-        Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adults only"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
 
         Click(traits.GetVisualDescendants().OfType<Button>()
             .Single(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Single-player" }));

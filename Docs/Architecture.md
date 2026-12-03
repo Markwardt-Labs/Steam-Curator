@@ -36,9 +36,15 @@ sorts them.
 
 ## Types from store categories
 
-Single-player, multiplayer, co-op and adults only come from the store's player categories and content
+Single-player, multiplayer, co-op and adult come from the store's player categories and content
 descriptors, not from its user applied tags of similar names. Categories are what the developer declares, and
 they arrive with data that is read anyway.
+
+## Nothing hidden for its content
+
+Left to itself, the store hides games with sexual content from visitors who are not signed in and keeps mature
+screenshots apart. The app asks for both, so that the only thing hiding a game is a filter or ignore the user
+chose.
 
 ## Pages of cards
 

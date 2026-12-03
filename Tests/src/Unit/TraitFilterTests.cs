@@ -13,12 +13,12 @@ public sealed class TraitFilterTests
     {
         Choice("Single-player").IncludeCommand.Execute(null);
         Choice("Co-op").IncludeCommand.Execute(null);
-        Choice("Adults only").ExcludeCommand.Execute(null);
+        Choice("Adult").ExcludeCommand.Execute(null);
 
         Assert.True(filter.Matches(GameTraits.SinglePlayer | GameTraits.CoOp | GameTraits.Multiplayer));
         Assert.False(filter.Matches(GameTraits.SinglePlayer));
-        Assert.False(filter.Matches(GameTraits.SinglePlayer | GameTraits.CoOp | GameTraits.AdultOnly));
-        Assert.True(filter.Excludes(GameTraits.AdultOnly));
+        Assert.False(filter.Matches(GameTraits.SinglePlayer | GameTraits.CoOp | GameTraits.Adult));
+        Assert.True(filter.Excludes(GameTraits.Adult));
         Assert.False(filter.Excludes(GameTraits.None));
         Assert.Equal(3, filter.ChosenCount);
         Assert.Equal(3, changes);
@@ -26,7 +26,7 @@ public sealed class TraitFilterTests
 
     [Fact]
     public void NothingChosenLetsEveryGameThrough()
-        => Assert.True(filter.Matches(GameTraits.None) && filter.Matches(GameTraits.AdultOnly));
+        => Assert.True(filter.Matches(GameTraits.None) && filter.Matches(GameTraits.Adult));
 
     [Fact]
     public void ResettingUnchoosesEverythingWithoutSayingSo()

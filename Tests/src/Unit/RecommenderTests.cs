@@ -59,12 +59,12 @@ public sealed class RecommenderTests
     public async Task BothTheSeedsAndTheSuggestionsPassTheTraitFilter()
     {
         traits.Choices.Single(x => x.Name == "Co-op").IncludeCommand.Execute(null);
-        traits.Choices.Single(x => x.Name == "Adults only").ExcludeCommand.Execute(null);
+        traits.Choices.Single(x => x.Name == "Adult").ExcludeCommand.Execute(null);
         Similar(
             1,
             Game(100, "Together") with { Traits = GameTraits.CoOp | GameTraits.Multiplayer },
             Game(101, "Alone") with { Traits = GameTraits.SinglePlayer },
-            Game(102, "Grown ups") with { Traits = GameTraits.CoOp | GameTraits.AdultOnly });
+            Game(102, "Grown ups") with { Traits = GameTraits.CoOp | GameTraits.Adult });
         IGameEntry alone = Seed(2, "Solo favorite", Appraisal.Favorite);
         IGameEntry together = Seed(1, "Shared favorite", Appraisal.Like);
         together.Info = together.Info! with { Traits = GameTraits.CoOp };

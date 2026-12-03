@@ -90,8 +90,8 @@
                         <Border Classes="trait coop" IsVisible="{Binding Entry.IsCoOp}">
                           <TextBlock Text="CO-OP" />
                         </Border>
-                        <Border Classes="trait adult" IsVisible="{Binding Entry.IsAdultOnly}">
-                          <TextBlock Text="ADULTS ONLY" />
+                        <Border Classes="trait adult" IsVisible="{Binding Entry.IsAdult}">
+                          <TextBlock Text="ADULT" />
                         </Border>
                       </WrapPanel>
                       <TextBlock FontSize="12" TextWrapping="Wrap">

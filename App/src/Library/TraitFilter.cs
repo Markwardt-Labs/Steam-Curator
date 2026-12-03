@@ -38,7 +38,7 @@ internal sealed class TraitFilter : ITraitFilter
     /// <summary>Initializes a new instance of the <see cref="TraitFilter"/> class.</summary>
     public TraitFilter()
     {
-        Choices = [Choice(GameTraits.SinglePlayer, "Single-player"), Choice(GameTraits.Multiplayer, "Multiplayer"), Choice(GameTraits.CoOp, "Co-op"), Choice(GameTraits.AdultOnly, "Adults only")];
+        Choices = [Choice(GameTraits.SinglePlayer, "Single-player"), Choice(GameTraits.Multiplayer, "Multiplayer"), Choice(GameTraits.CoOp, "Co-op"), Choice(GameTraits.Adult, "Adult")];
     }
 
     /// <inheritdoc />
