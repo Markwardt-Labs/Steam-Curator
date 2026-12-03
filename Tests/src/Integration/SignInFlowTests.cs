@@ -8,14 +8,18 @@ public sealed class SignInFlowTests
         string? received = null;
         Mock<ISteamLibrary> library = new();
         library
-            .Setup(x => x.GetOwnedGames("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .Returns(async (string _, string _, IAuthenticator authenticator, IProgress<string>? _, CancellationToken _) =>
             {
                 received = await authenticator.GetDeviceCodeAsync(false);
-                return [new OwnedGame { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) }];
+                return new SteamSignIn
+                {
+                    Session = new() { AccountName = "user", RefreshToken = "token" },
+                    Games = [new() { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) }]
+                };
             });
 
-        MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher())) };
+        MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>()) };
         window.Show();
 
         Type(window, "UsernameBox", "user");
@@ -34,6 +38,30 @@ public sealed class SignInFlowTests
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "Alpha");
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "2.0 h");
         Assert.Equal("1 game", Find<TextBlock>(window, "SummaryText").Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ASavedAccountNameIsShownWithItsUnderscores()
+    {
+        SteamSession session = new() { AccountName = "some_user_name", RefreshToken = "token" };
+        Mock<ISessionStore> store = new();
+        store.Setup(x => x.Load(It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        Mock<ISteamLibrary> library = new();
+        library
+            .Setup(x => x.Resume(session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamLibraryException("Offline."));
+        MainViewModel viewModel = new(library.Object, new SteamGuardPrompt(new UiDispatcher()), store.Object);
+        MainWindow window = new() { DataContext = viewModel };
+        window.Show();
+
+        viewModel.ResumeCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Button resume = Find<Button>(window, "ResumeButton");
+        Assert.True(resume.IsEffectivelyVisible);
+        Assert.Equal("Continue as some_user_name", Assert.IsType<TextBlock>(resume.Content).Text);
+        Assert.True(Find<Button>(window, "ForgetButton").IsEffectivelyVisible);
         window.Close();
     }
 

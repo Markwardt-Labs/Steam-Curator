@@ -3,30 +3,87 @@ namespace Markwardt.SteamCurator;
 /// <summary>Reads the games owned by a Steam account.</summary>
 internal interface ISteamLibrary
 {
-    /// <summary>Signs in to Steam, reads the owned games and signs out again.</summary>
+    /// <summary>Signs in to Steam with a password, reads the owned games and disconnects.</summary>
     /// <param name="username">The account name.</param>
     /// <param name="password">The account password. It is never stored.</param>
     /// <param name="authenticator">Answers Steam Guard challenges.</param>
     /// <param name="progress">Receives a description of each stage.</param>
     /// <param name="cancellation">Abandons the sign in.</param>
-    /// <returns>The owned games, sorted by name.</returns>
+    /// <returns>The owned games and the session that can sign in again.</returns>
     /// <exception cref="SteamLibraryException">Steam could not be reached or refused a request.</exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
-    Task<IReadOnlyList<OwnedGame>> GetOwnedGames(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default);
+    Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default);
+
+    /// <summary>Signs in to Steam with a saved session, reads the owned games and disconnects.</summary>
+    /// <param name="session">The session from an earlier sign in.</param>
+    /// <param name="progress">Receives a description of each stage.</param>
+    /// <param name="cancellation">Abandons the sign in.</param>
+    /// <returns>The owned games, sorted by name.</returns>
+    /// <exception cref="SteamLibraryException">
+    /// Steam could not be reached or refused a request. <see cref="SteamLibraryException.IsSessionRejected"/> tells
+    /// whether the session is no longer usable.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
+    Task<IReadOnlyList<OwnedGame>> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default);
 }
 
 /// <inheritdoc />
 internal sealed class SteamLibrary : ISteamLibrary
 {
     private readonly TimeSpan timeout = TimeSpan.FromSeconds(30);
-    private readonly int connectionAttempts = 3;
+    private readonly int connectionAttempts = 5;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OwnedGame>> GetOwnedGames(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default)
+    public Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default)
+        => Load(
+            async (client, abandon) =>
+            {
+                CredentialsAuthSession authSession = await client.Authentication.BeginAuthSessionViaCredentialsAsync(new AuthSessionDetails
+                {
+                    Username = username,
+                    Password = password,
+                    Authenticator = authenticator,
+                    DeviceFriendlyName = "Steam Curator",
+                    IsPersistentSession = true
+                }).WaitAsync(abandon);
+
+                // The authenticator's prompts take no token, so the outer wait is what abandons a pending prompt.
+                AuthPollResult auth = await authSession.PollingWaitForResultAsync(abandon).WaitAsync(abandon);
+                return new SteamSession { AccountName = auth.AccountName, RefreshToken = auth.RefreshToken };
+            },
+            false,
+            progress,
+            cancellation);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OwnedGame>> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default)
+        => (await Load((_, _) => Task.FromResult(session), true, progress, cancellation)).Games;
+
+    /// <summary>Converts Steam's response entries to games sorted by name.</summary>
+    /// <param name="games">The entries Steam returned.</param>
+    /// <returns>The games.</returns>
+    public IReadOnlyList<OwnedGame> Convert(IEnumerable<CPlayer_GetOwnedGames_Response.Game> games)
+        => games
+            .Select(game => new OwnedGame
+            {
+                AppId = (uint)game.appid,
+                Name = string.IsNullOrWhiteSpace(game.name) ? $"App {game.appid}" : game.name,
+                Playtime = TimeSpan.FromMinutes(game.playtime_forever),
+                LastPlayed = game.rtime_last_played == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(game.rtime_last_played)
+            })
+            .OrderBy(game => game.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    private async Task<SteamSignIn> Load(
+        Func<SteamClient, CancellationToken, Task<SteamSession>> authorize,
+        bool isResume,
+        IProgress<string>? progress,
+        CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
 
-        SteamClient client = new();
+        // WebSocket only: the TCP servers SteamKit otherwise falls back to often accept a connection and then stall.
+        SteamClient client = new(SteamConfiguration.Create(builder => builder.WithProtocolTypes(ProtocolTypes.WebSocket)));
         CallbackManager callbacks = new(client);
         SteamUser user = client.GetHandler<SteamUser>()!;
         SteamUnifiedMessages messages = client.GetHandler<SteamUnifiedMessages>()!;
@@ -70,31 +127,31 @@ internal sealed class SteamLibrary : ISteamLibrary
             }
 
             progress?.Report("Signing in...");
-            CredentialsAuthSession authSession = await client.Authentication.BeginAuthSessionViaCredentialsAsync(new AuthSessionDetails
-            {
-                Username = username,
-                Password = password,
-                Authenticator = authenticator,
-                DeviceFriendlyName = "Steam Curator",
-                IsPersistentSession = false
-            }).WaitAsync(session.Token);
-
-            // The authenticator's prompts take no token, so the outer wait is what abandons a pending prompt.
-            AuthPollResult auth = await authSession.PollingWaitForResultAsync(session.Token).WaitAsync(session.Token);
-
+            SteamSession saved = await authorize(client, session.Token);
             user.LogOn(new SteamUser.LogOnDetails
             {
-                Username = auth.AccountName,
-                AccessToken = auth.RefreshToken,
+                Username = saved.AccountName,
+                AccessToken = saved.RefreshToken,
+                ShouldRememberPassword = true,
 
                 // A distinct id keeps this logon from replacing a Steam client running on the same machine.
                 LoginID = (uint)Random.Shared.Next(1, int.MaxValue)
             });
 
-            SteamUser.LoggedOnCallback logon = await loggedOn.Task.WaitAsync(timeout, session.Token);
+            SteamUser.LoggedOnCallback logon;
+            try
+            {
+                logon = await loggedOn.Task.WaitAsync(timeout, session.Token);
+            }
+            catch (OperationCanceledException) when (loggedOn.Task.IsCompletedSuccessfully)
+            {
+                // Steam drops the connection right after refusing a logon, and the refusal says more than the drop.
+                logon = await loggedOn.Task;
+            }
+
             if (logon.Result != EResult.OK)
             {
-                throw SteamLibraryException.FromResult(logon.Result);
+                throw isResume ? SteamLibraryException.FromSessionResult(logon.Result) : SteamLibraryException.FromResult(logon.Result);
             }
 
             progress?.Report("Loading owned games...");
@@ -114,7 +171,7 @@ internal sealed class SteamLibrary : ISteamLibrary
             }
 
             user.LogOff();
-            return Convert(response.Body.games);
+            return new() { Session = saved, Games = Convert(response.Body.games) };
         }
         catch (AuthenticationException exception)
         {
@@ -130,26 +187,24 @@ internal sealed class SteamLibrary : ISteamLibrary
         }
         finally
         {
-            client.Disconnect();
+            Disconnect(client);
             await pumping.CancelAsync();
             await pump.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 
-    /// <summary>Converts Steam's response entries to games sorted by name.</summary>
-    /// <param name="games">The entries Steam returned.</param>
-    /// <returns>The games.</returns>
-    public IReadOnlyList<OwnedGame> Convert(IEnumerable<CPlayer_GetOwnedGames_Response.Game> games)
-        => games
-            .Select(game => new OwnedGame
-            {
-                AppId = (uint)game.appid,
-                Name = string.IsNullOrWhiteSpace(game.name) ? $"App {game.appid}" : game.name,
-                Playtime = TimeSpan.FromMinutes(game.playtime_forever),
-                LastPlayed = game.rtime_last_played == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(game.rtime_last_played)
-            })
-            .OrderBy(game => game.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+    private void Disconnect(SteamClient client)
+    {
+        try
+        {
+            client.Disconnect();
+        }
+        catch (InvalidOperationException)
+        {
+            // SteamKit can throw this when Steam has already closed the socket, as it does after refusing a logon.
+            // The connection is gone either way, and letting it escape would replace the outcome of the load.
+        }
+    }
 
     private async Task Pump(CallbackManager callbacks, CancellationToken cancellation = default)
     {

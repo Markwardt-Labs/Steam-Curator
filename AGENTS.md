@@ -44,5 +44,5 @@
 
 ## Steam
 
-- Never persist or log passwords, Steam Guard codes or tokens, including in exception messages.
+- Never persist passwords or Steam Guard codes, and never log them or tokens, including in exception messages. The only secret persisted is the refresh token, through `ISessionStore`, and signing out or Steam rejecting it deletes it.
 - All Steam network access goes through `ISteamLibrary`, so everything above it stays testable without a Steam account. Surface its failures as `SteamLibraryException` with a message fit to show the user.

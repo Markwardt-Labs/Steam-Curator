@@ -1,5 +1,7 @@
 global using System.ComponentModel;
 global using System.Globalization;
+global using System.Security.Cryptography;
+global using System.Text.Json;
 global using System.Runtime.CompilerServices;
 global using Avalonia;
 global using Avalonia.Controls;

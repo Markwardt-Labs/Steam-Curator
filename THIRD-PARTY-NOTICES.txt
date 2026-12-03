@@ -3897,7 +3897,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-.NET runtime 10.0 (bundled in the executable) and System.IO.Hashing 10.0.12 (MIT)
+.NET runtime 10.0 (bundled in the executable), System.IO.Hashing 10.0.12 and
+System.Security.Cryptography.ProtectedData 10.0.15 (MIT)
 ================================================================================
 
 The MIT License (MIT)

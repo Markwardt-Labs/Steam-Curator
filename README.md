@@ -7,8 +7,8 @@
 
 SteamCurator is a C#/.NET 10 desktop app that signs in to a Steam account and lists the games it owns, with
 playtime and last played date. It is built on [Avalonia](https://avaloniaui.net) and
-[SteamKit2](https://github.com/SteamRE/SteamKit). Your password and sign in are never saved. It is not
-affiliated with Valve. Licenses of redistributed components are in
+[SteamKit2](https://github.com/SteamRE/SteamKit). It keeps you signed in until you sign out, without ever
+saving your password. It is not affiliated with Valve. Licenses of redistributed components are in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ## Requirements

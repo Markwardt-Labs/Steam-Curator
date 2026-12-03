@@ -3,8 +3,20 @@ namespace Markwardt.SteamCurator;
 /// <summary>A failure to load the library, with a message that can be shown to the user.</summary>
 /// <param name="message">The user facing message.</param>
 /// <param name="inner">The underlying failure, if any.</param>
-internal sealed class SteamLibraryException(string message, Exception? inner = null) : Exception(message, inner)
+/// <param name="isSessionRejected">Whether a saved session was refused and will not work again.</param>
+internal sealed class SteamLibraryException(string message, Exception? inner = null, bool isSessionRejected = false) : Exception(message, inner)
 {
+    /// <summary>Gets whether a saved session was refused and will not work again.</summary>
+    public bool IsSessionRejected => isSessionRejected;
+
+    /// <summary>Creates an exception describing Steam's refusal to log on with a saved session.</summary>
+    /// <param name="result">The result Steam returned.</param>
+    /// <returns>The exception, marked as rejected only for results that retrying cannot change.</returns>
+    public static SteamLibraryException FromSessionResult(EResult result)
+        => result is EResult.InvalidPassword or EResult.Expired or EResult.AccessDenied or EResult.Revoked or EResult.InvalidSignature
+            ? new("Your saved sign in is no longer valid. Sign in again.", isSessionRejected: true)
+            : FromResult(result);
+
     /// <summary>Creates an exception describing a failed Steam result.</summary>
     /// <param name="result">The result Steam returned.</param>
     /// <param name="inner">The underlying failure, if any.</param>

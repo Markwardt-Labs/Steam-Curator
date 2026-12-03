@@ -11,10 +11,17 @@ The games come from the `Player.GetOwnedGames` service call, which returns names
 Walking the account's licenses and resolving packages through PICS would also reveal DLC and tools, but takes
 many more requests and filtering to arrive at a list of games.
 
-## Nothing is persisted
+## Only the refresh token is persisted
 
-Neither the password nor the refresh token is stored, and the authentication session is not persistent. This
-costs a sign in (and Steam Guard) on every run and leaves no credential on disk to protect.
+Signing in automatically needs a credential on disk. It is the refresh token Steam issues for a persistent
+session, never the password: the token can be revoked from the account and does not reveal the password.
+
+Windows encrypts it with DPAPI. Elsewhere it is a file that only its owner can read. A desktop keyring was
+rejected for now because it needs native bindings and is not present or unlocked on every Linux system. The
+trade-off is that other programs running as the same user can read the token.
+
+A token is deleted only when Steam answers a logon with a lasting refusal. Network and service failures keep
+it, so being offline does not sign the user out.
 
 ## One connection per load
 

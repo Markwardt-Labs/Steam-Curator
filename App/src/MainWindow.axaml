@@ -19,6 +19,20 @@
                 IsVisible="{Binding !IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
         <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
                 IsVisible="{Binding IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <StackPanel Spacing="10">
+          <StackPanel.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="!IsBusy" />
+              <Binding Path="SavedAccountName" Converter="{x:Static ObjectConverters.IsNotNull}" />
+            </MultiBinding>
+          </StackPanel.IsVisible>
+          <Button Name="ResumeButton" Command="{Binding ResumeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+            <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
+            <TextBlock Text="{Binding SavedAccountName, StringFormat='Continue as {0}'}" TextTrimming="CharacterEllipsis" />
+          </Button>
+          <Button Name="ForgetButton" Content="Forget saved sign in" Command="{Binding SignOutCommand}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        </StackPanel>
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
         <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" />
 
@@ -38,7 +52,8 @@
 
         <TextBlock Name="ErrorText" Text="{Binding ErrorMessage}" Foreground="OrangeRed" TextWrapping="Wrap"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Text="Your password and sign in are not saved." FontSize="12" Opacity="0.6" HorizontalAlignment="Center" />
+        <TextBlock Text="Your password is never saved. You stay signed in until you sign out." FontSize="12" Opacity="0.6"
+                   TextWrapping="Wrap" TextAlignment="Center" />
       </StackPanel>
     </ScrollViewer>
 
@@ -48,6 +63,8 @@
         <Button Name="SignOutButton" Grid.Column="1" Content="Sign out" Command="{Binding SignOutCommand}" />
       </Grid>
       <TextBlock Name="SummaryText" DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="0,8,0,0" />
+      <TextBlock Name="WarningText" DockPanel.Dock="Top" Text="{Binding Warning}" Foreground="Orange" TextWrapping="Wrap" Margin="0,0,0,8"
+                 IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,0,24,4">
         <TextBlock Text="Name" FontWeight="Bold" />
         <TextBlock Grid.Column="1" Text="Playtime" FontWeight="Bold" HorizontalAlignment="Right" />

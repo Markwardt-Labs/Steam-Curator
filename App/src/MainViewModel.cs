@@ -21,8 +21,14 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets the current stage of the sign in.</summary>
     string? Status { get; }
 
-    /// <summary>Gets why the last sign in failed.</summary>
+    /// <summary>Gets why the last sign in or sign out failed.</summary>
     string? ErrorMessage { get; }
+
+    /// <summary>Gets a problem to show alongside the games.</summary>
+    string? Warning { get; }
+
+    /// <summary>Gets the account that can be signed in without a password, or null if none is saved.</summary>
+    string? SavedAccountName { get; }
 
     /// <summary>Gets the games that match the filter.</summary>
     IReadOnlyList<OwnedGame> Games { get; }
@@ -36,29 +42,36 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets the command that signs in and loads the games.</summary>
     IAsyncRelayCommand SignInCommand { get; }
 
+    /// <summary>Gets the command that signs in with the saved session, doing nothing if there is none.</summary>
+    IAsyncRelayCommand ResumeCommand { get; }
+
     /// <summary>Gets the command that abandons a sign in.</summary>
     IRelayCommand CancelCommand { get; }
 
-    /// <summary>Gets the command that discards the games and returns to the sign in form.</summary>
-    IRelayCommand SignOutCommand { get; }
+    /// <summary>Gets the command that forgets the saved session and returns to an empty sign in form.</summary>
+    IAsyncRelayCommand SignOutCommand { get; }
 }
 
 /// <inheritdoc cref="IMainViewModel" />
 internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
 {
     private readonly ISteamLibrary library;
+    private readonly ISessionStore store;
     private IReadOnlyList<OwnedGame> owned = [];
 
     /// <summary>Initializes a new instance of the <see cref="MainViewModel"/> class.</summary>
     /// <param name="library">Reads the owned games.</param>
     /// <param name="guard">Answers Steam Guard challenges.</param>
-    public MainViewModel(ISteamLibrary library, ISteamGuardPrompt guard)
+    /// <param name="store">Keeps the session between runs.</param>
+    public MainViewModel(ISteamLibrary library, ISteamGuardPrompt guard, ISessionStore store)
     {
         this.library = library;
+        this.store = store;
         Guard = guard;
-        SignInCommand = new AsyncRelayCommand(SignIn, () => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrEmpty(Password));
-        CancelCommand = new RelayCommand(SignInCommand.Cancel);
-        SignOutCommand = new RelayCommand(SignOut);
+        SignInCommand = new AsyncRelayCommand(SignIn, () => !IsBusy && !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrEmpty(Password));
+        ResumeCommand = new AsyncRelayCommand(Resume, () => !IsBusy);
+        CancelCommand = new RelayCommand(Cancel);
+        SignOutCommand = new AsyncRelayCommand(SignOut, () => !IsBusy);
     }
 
     /// <inheritdoc />
@@ -91,6 +104,14 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial string? Warning { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial string? SavedAccountName { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial IReadOnlyList<OwnedGame> Games { get; private set; } = [];
 
     /// <inheritdoc />
@@ -104,10 +125,13 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     public IAsyncRelayCommand SignInCommand { get; }
 
     /// <inheritdoc />
+    public IAsyncRelayCommand ResumeCommand { get; }
+
+    /// <inheritdoc />
     public IRelayCommand CancelCommand { get; }
 
     /// <inheritdoc />
-    public IRelayCommand SignOutCommand { get; }
+    public IAsyncRelayCommand SignOutCommand { get; }
 
     partial void OnUsernameChanged(string value)
         => SignInCommand.NotifyCanExecuteChanged();
@@ -118,10 +142,54 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     partial void OnFilterChanged(string value)
         => ApplyFilter();
 
-    private async Task SignIn(CancellationToken cancellation = default)
+    partial void OnIsBusyChanged(bool value)
+    {
+        SignInCommand.NotifyCanExecuteChanged();
+        ResumeCommand.NotifyCanExecuteChanged();
+        SignOutCommand.NotifyCanExecuteChanged();
+    }
+
+    private Task SignIn(CancellationToken cancellation = default)
+        => Attempt(
+            async progress =>
+            {
+                SteamSignIn result = await library.SignIn(Username.Trim(), Password, Guard, progress, cancellation);
+                Password = string.Empty;
+                Show(result.Games);
+                await Remember(result.Session);
+            },
+            cancellation);
+
+    private Task Resume(CancellationToken cancellation = default)
+        => Attempt(
+            async progress =>
+            {
+                SteamSession? session = await store.Load(cancellation);
+                SavedAccountName = session?.AccountName;
+                if (session is null)
+                {
+                    return;
+                }
+
+                Username = session.AccountName;
+                try
+                {
+                    Show(await library.Resume(session, progress, cancellation));
+                }
+                catch (SteamLibraryException exception) when (exception.IsSessionRejected)
+                {
+                    await store.Delete(cancellation);
+                    SavedAccountName = null;
+                    throw;
+                }
+            },
+            cancellation);
+
+    private async Task Attempt(Func<IProgress<string>, Task> action, CancellationToken cancellation = default)
     {
         IsBusy = true;
         ErrorMessage = null;
+        Warning = null;
         try
         {
             Progress<string> progress = new(stage =>
@@ -132,11 +200,7 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
                     Status = stage;
                 }
             });
-            owned = await library.GetOwnedGames(Username.Trim(), Password, Guard, progress, cancellation);
-            Password = string.Empty;
-            Filter = string.Empty;
-            ApplyFilter();
-            IsSignedIn = true;
+            await action(progress);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -158,10 +222,53 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
         }
     }
 
-    private void SignOut()
+    private async Task Remember(SteamSession session)
     {
+        // The games are already loaded, so failing to save only costs signing in again next time.
+        try
+        {
+            await store.Save(session);
+            SavedAccountName = session.AccountName;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            Warning = $"Your sign in could not be saved: {exception.Message}";
+        }
+    }
+
+    private void Show(IReadOnlyList<OwnedGame> games)
+    {
+        owned = games;
+        Filter = string.Empty;
+        ApplyFilter();
+        IsSignedIn = true;
+    }
+
+    private void Cancel()
+    {
+        SignInCommand.Cancel();
+        ResumeCommand.Cancel();
+    }
+
+    private async Task SignOut()
+    {
+        ErrorMessage = null;
+        try
+        {
+            await store.Delete();
+            SavedAccountName = null;
+            Username = string.Empty;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Said plainly, because the next start would otherwise sign in unexpectedly.
+            ErrorMessage = $"Your saved sign in could not be removed: {exception.Message}";
+        }
+
         owned = [];
         Filter = string.Empty;
+        Password = string.Empty;
+        Warning = null;
         ApplyFilter();
         IsSignedIn = false;
     }

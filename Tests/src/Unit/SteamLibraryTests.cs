@@ -25,9 +25,26 @@ public sealed class SteamLibraryTests
         => Assert.Equal("App 7", new SteamLibrary().Convert([new() { appid = 7 }])[0].Name);
 
     [Fact]
-    public async Task GetOwnedGamesDoesNothingWhenAlreadyCanceled()
+    public async Task SignInDoesNothingWhenAlreadyCanceled()
         => await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new SteamLibrary().GetOwnedGames("user", "password", Mock.Of<IAuthenticator>(), cancellation: new CancellationToken(true)));
+            () => new SteamLibrary().SignIn("user", "password", Mock.Of<IAuthenticator>(), cancellation: new CancellationToken(true)));
+
+    [Fact]
+    public async Task ResumeDoesNothingWhenAlreadyCanceled()
+        => await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new SteamLibrary().Resume(new() { AccountName = "user", RefreshToken = "token" }, cancellation: new CancellationToken(true)));
+
+    [Theory]
+    [InlineData(EResult.InvalidPassword, true)]
+    [InlineData(EResult.Expired, true)]
+    [InlineData(EResult.AccessDenied, true)]
+    [InlineData(EResult.Revoked, true)]
+    [InlineData(EResult.InvalidSignature, true)]
+    [InlineData(EResult.ServiceUnavailable, false)]
+    [InlineData(EResult.RateLimitExceeded, false)]
+    [InlineData(EResult.TryAnotherCM, false)]
+    public void OnlyLastingRefusalsRejectASession(EResult result, bool expected)
+        => Assert.Equal(expected, SteamLibraryException.FromSessionResult(result).IsSessionRejected);
 
     [Theory]
     [InlineData(EResult.InvalidPassword, "Incorrect account name or password.")]
