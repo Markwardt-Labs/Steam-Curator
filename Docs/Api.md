@@ -5,12 +5,12 @@ internal surface the UI is built on.
 
 ## Shape
 
-Three types talk to Steam. `ISteamLibrary` signs in over the Steam network protocol: one call takes a
-password login or a saved `SteamSession` and returns the owned and shared games, a web sign in and the account's
-country;
-no connection outlives it. `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
-wishlist and ignored games. `IImageLoader` downloads pictures. A password login also returns the session, which
-`ISessionStore` keeps between runs. Appraisals never leave the machine and are kept by `IAppraisalStore`.
+Three types talk to Steam. `ISteamLibrary` signs in over the Steam network protocol: one call turns a password
+login into a `SteamSession`, and another takes a session and returns the owned and shared games, a web sign in
+and the account's country, handing over the first of these before it is done. No connection outlives a call.
+`ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
+wishlist and ignored games. `IImageLoader` downloads pictures. `ISessionStore` keeps the session between runs
+and `ILibraryCache` a copy of the lists. Appraisals never leave the machine and are kept by `IAppraisalStore`.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. `ITagFilter` is one filter shared by
@@ -20,22 +20,27 @@ onto the UI thread.
 
 ## Flow
 
-1. At startup the view model loads the saved session. If there is one, it resumes it and skips to step 5.
+1. At startup the view model loads the saved session. If there is one, it opens the library view model with it
+   at once and skips to step 5.
 2. Otherwise the view model passes the account name, password, prompt and a progress sink to `ISteamLibrary`.
 3. The library connects, trying up to five times, then starts a persistent credentials authentication session.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
-   A rejected code is asked for again.
-5. The library logs on with the token, requests the owned games, adds any that only the account's licenses
-   show and those its family shares, requests a web access token, logs off and disconnects.
-6. The view model clears the password, resets the prompt and, after a password login, saves the session.
-   Failing to save only shows a warning. It then opens the library view model.
-7. The library view model reads the account's appraisals, shows the owned games, then reads the tag names, the
-   wishlist and ignored games, and the store information for all of them and the appraised games in batches.
+   A rejected code is asked for again. The view model then clears the password, resets the prompt, saves the
+   session, where failing only shows a warning, and opens the library view model.
+5. The library view model reads the account's appraisals and shows the cached lists, then asks `ISteamLibrary`
+   to read with the session.
+6. The library connects again, logs on with the token, requests the owned games and a web access token, and
+   hands both over. It then adds any games that only the account's licenses show and those its family shares,
+   logs off and disconnects.
+7. As soon as the first games arrive, and alongside the rest of step 6, the library view model reads the tag
+   names, the wishlist and ignored games, and the store information for all of them and the appraised games in
+   batches. When all is read it saves the cache.
 
 `IRecommendations` is the state of the recommendation screen, which reaches the library through
 `IRecommendationHost` and leaves the choosing and ranking to `IRecommender`.
 
-Refreshing repeats steps 5 and 7 from the session. The filters apply on screen to the owned, wishlisted and
+Refreshing repeats steps 5 to 7, without reading appraisals or the cache again. All of it runs asynchronously on
+the UI thread's context, so entries change between the user's actions and need no locking. The filters apply on screen to the owned, wishlisted and
 ignored games. For all games they are sent with a store search, a page at a time, and a newer search cancels
 the one before it.
 
@@ -48,5 +53,5 @@ store has accepted it, and an appraisal only once it is saved.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt
 is waiting for an answer.
 
-A resumed session that Steam refuses for good is marked by `SteamLibraryException.IsSessionRejected`, and the
+A session that Steam refuses for good is marked by `SteamLibraryException.IsSessionRejected`, and the
 view model then deletes it and signs out, whether that happens at startup or on refreshing.

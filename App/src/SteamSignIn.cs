@@ -1,12 +1,9 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The outcome of signing in to Steam.</summary>
+/// <summary>What signing in to Steam with a session read.</summary>
 internal sealed record SteamSignIn
 {
-    /// <summary>Gets the session that can sign in again.</summary>
-    public required SteamSession Session { get; init; }
-
-    /// <summary>Gets the owned and shared games, sorted by name.</summary>
+    /// <summary>Gets the owned and shared games.</summary>
     public required IReadOnlyList<OwnedGame> Games { get; init; }
 
     /// <summary>Gets why the games may be incomplete, or null if they are not.</summary>

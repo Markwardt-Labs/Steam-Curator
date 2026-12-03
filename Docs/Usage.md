@@ -20,12 +20,13 @@ press `Sign in`.
 
 ## Staying signed in
 
-After a successful sign in, the app signs in by itself each time it starts, with no password or Steam Guard
-prompt. `Sign out` ends this and deletes what was saved.
+After a successful sign in, the app goes straight to your lists each time it starts, with no password or Steam
+Guard prompt, and signs in to Steam behind them. `Sign out` ends this and deletes what was saved.
 
-If the automatic sign in fails or you cancel it, `Continue as <account>` tries again and
-`Forget saved sign in` deletes it. If Steam no longer accepts it, for example because it expired or you
-revoked it, the app deletes it and asks you to sign in again.
+If signing in fails, for example because you are offline, the lists as last read stay on screen with the reason;
+press `Refresh` to try again. If Steam no longer accepts the saved sign in, for example because it expired or
+you revoked it, the app deletes it and asks you to sign in again. Should signing out fail to delete it,
+`Continue as <account>` and `Forget saved sign in` are offered.
 
 What is saved is a sign in token, not your password. Anyone who obtains it can use your account, so do not
 copy or share it. It is kept in:
@@ -105,9 +106,20 @@ The `Wishlist` and `Ignore` buttons on each game, in the lists and on its inform
 Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
 until you change lists or filters. Games you own cannot be added to the wishlist.
 
-The buttons are disabled while refreshing, and when your wishlist and ignored games could not be read.
+The buttons are disabled until Steam has accepted the sign in, and when your wishlist and ignored games have
+never been read.
 
 ## Refreshing
 
-`Refresh` or F5 rereads your owned, wishlisted and ignored games from Steam. Use it after changing them
-elsewhere, or when an error asks for it.
+The app reads from Steam when it starts, and again when you press `Refresh` or F5. Do that after changing your
+games or lists elsewhere, or when an error asks for it.
+
+You can keep using the app meanwhile; the bottom bar says what is being read. Games appear in and leave the
+shown list as answers arrive, without moving you back to the top. Owned games come first, and the ones found
+through licenses or your Steam Family a little later. `All games` results are not searched again.
+
+So that your lists show as soon as the app starts, a copy of what was last read is kept, without any password
+or token. `Sign out` deletes it.
+
+- Linux: `~/.local/share/SteamCurator/library.json`
+- Windows: `%LOCALAPPDATA%\SteamCurator\library.json`

@@ -165,5 +165,8 @@ public sealed class RecommendationsTests
     }
 
     private Task Open()
-        => library.Open(test.Session, test.SignIn(new OwnedGame { AppId = 4, Name = "Owned one" }));
+    {
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 4, Name = "Owned one" }));
+        return library.Open(test.Session);
+    }
 }

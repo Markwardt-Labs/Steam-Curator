@@ -46,6 +46,7 @@ internal interface ITagFilter : INotifyPropertyChanged
 internal sealed partial class TagFilter : ObservableObject, ITagFilter
 {
     private Dictionary<int, ITagChoice> all = [];
+    private List<StoreTag> offered = [];
 
     /// <summary>Initializes a new instance of the <see cref="TagFilter"/> class.</summary>
     public TagFilter()
@@ -81,6 +82,13 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
     /// <inheritdoc />
     public void SetTags(IReadOnlyList<StoreTag> tags)
     {
+        // Offering the same tags again would only send the user back to the top of them.
+        if (tags.SequenceEqual(offered))
+        {
+            return;
+        }
+
+        offered = [.. tags];
         Dictionary<int, ITagChoice> replaced = [];
         foreach (StoreTag tag in tags)
         {

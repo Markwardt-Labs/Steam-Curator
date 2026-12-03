@@ -6,20 +6,16 @@ public sealed class SignInFlowTests
     public void SigningInWithASteamGuardCodeListsTheGames()
     {
         string? received = null;
-        Mock<ISteamLibrary> library = new();
+        TestLibrary lists = new();
+        Mock<ISteamLibrary> library = lists.Library;
         library
             .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .Returns(async (string _, string _, IAuthenticator authenticator, IProgress<string>? _, CancellationToken _) =>
             {
                 received = await authenticator.GetDeviceCodeAsync(false);
-                return new SteamSignIn
-                {
-                    Session = new() { AccountName = "user", RefreshToken = "token" },
-                    Games = [new() { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) }]
-                };
+                return lists.Session;
             });
-
-        TestLibrary lists = new();
+        lists.Resumes(new() { Games = [new() { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) }] });
         MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>(), lists.Create()) };
         window.Show();
 
@@ -49,15 +45,14 @@ public sealed class SignInFlowTests
         SteamSession session = new() { AccountName = "some_user_name", RefreshToken = "token" };
         Mock<ISessionStore> store = new();
         store.Setup(x => x.Load(It.IsAny<CancellationToken>())).ReturnsAsync(session);
-        Mock<ISteamLibrary> library = new();
-        library
-            .Setup(x => x.Resume(session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new SteamLibraryException("Offline."));
-        MainViewModel viewModel = new(library.Object, new SteamGuardPrompt(new UiDispatcher()), store.Object, new TestLibrary().Create());
+        store.Setup(x => x.Delete(It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("locked"));
+        MainViewModel viewModel = new(Mock.Of<ISteamLibrary>(), new SteamGuardPrompt(new UiDispatcher()), store.Object, Mock.Of<ILibraryViewModel>());
         MainWindow window = new() { DataContext = viewModel };
         window.Show();
 
+        // A sign out that cannot delete the session is what leaves it offered on the sign in screen.
         viewModel.ResumeCommand.Execute(null);
+        viewModel.SignOutCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
         Button resume = Find<Button>(window, "ResumeButton");

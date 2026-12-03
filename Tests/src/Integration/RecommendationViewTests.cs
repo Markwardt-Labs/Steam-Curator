@@ -24,7 +24,8 @@ public sealed class RecommendationViewTests
         };
         test.Library
             .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha" }));
+            .ReturnsAsync(test.Session);
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha" }));
         window = new() { DataContext = viewModel };
     }
 

@@ -19,7 +19,8 @@ public sealed class LibraryViewTests
         };
         test.Library
             .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => test.SignIn([.. Enumerable.Range(1, 80).Select(x => new OwnedGame { AppId = (uint)(x + 100), Name = $"Filler {x:00}" }), new() { AppId = 1, Name = "Alpha", LastPlayed = DateTimeOffset.UtcNow }]));
+            .ReturnsAsync(test.Session);
+        test.Resumes(test.SignIn([.. Enumerable.Range(1, 80).Select(x => new OwnedGame { AppId = (uint)(x + 100), Name = $"Filler {x:00}" }), new() { AppId = 1, Name = "Alpha", LastPlayed = DateTimeOffset.UtcNow }]));
         window = new() { DataContext = viewModel };
     }
 
@@ -103,8 +104,7 @@ public sealed class LibraryViewTests
     public void ASharedGameIsMarkedAndKeepsItsWishlistButton()
     {
         Open();
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha", IsShared = true }));
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha", IsShared = true }));
 
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
@@ -120,13 +120,43 @@ public sealed class LibraryViewTests
     public void F5Refreshes()
     {
         Open();
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
 
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ARefreshLeavesTheListUsableAndWhereItWasScrolled()
+    {
+        Open();
+        ScrollViewer scroller = Games().GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroller.Offset = new(0, 600);
+        Dispatcher.UIThread.RunJobs();
+        double offset = scroller.Offset.Y;
+        OwnedGame[] before = [.. library.Games.Select(x => x.Owned!)];
+        TaskCompletionSource<SteamSignIn> steam = test.ResumesSlowly(test.SignIn(before));
+
+        window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
+        Assert.All(
+            Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("ignore")),
+            x => Assert.True(x.IsEffectivelyEnabled));
+
+        // One game gone from the end and one new at the end, as the filler games sort by name below Alpha.
+        steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 80"), new() { AppId = 999, Name = "Zulu" }]));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Zulu", library.Games[^1].Name);
+        Assert.DoesNotContain(library.Games, x => x.Name == "Filler 80");
+        Assert.True(offset > 0);
+        // Virtualized rows can shift the offset by a rounding amount.
+        Assert.InRange(scroller.Offset.Y, offset - 5, offset + 5);
         window.Close();
     }
 

@@ -221,7 +221,9 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task WithoutAWebSignInTheOwnedGamesStillShowButNothingCanChange()
     {
-        await library.Open(test.Session, new() { Session = test.Session, Games = [Owned(1, "Alpha", 1)] });
+        test.Resumes(new() { Games = [Owned(1, "Alpha", 1)] });
+
+        await library.Open(test.Session);
 
         Assert.Equal(["Alpha"], Names());
         Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
@@ -233,8 +235,7 @@ public sealed class LibraryViewModelTests
     public async Task RefreshRereadsAllThreeLists()
     {
         await Open(Owned(1, "Alpha", 1));
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(test.SignIn(Owned(2, "Beta", 1)));
+        test.Resumes(test.SignIn(Owned(2, "Beta", 1)));
         test.Wishlist.Clear();
         test.Wishlist.Add(1);
         test.Ignored.Clear();
@@ -252,7 +253,7 @@ public sealed class LibraryViewModelTests
     public async Task AFailedRefreshKeepsWhatWasLoaded()
     {
         await Open(Owned(1, "Alpha", 1));
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamLibraryException("Offline."));
 
         await library.RefreshCommand.ExecuteAsync(null);
@@ -278,7 +279,7 @@ public sealed class LibraryViewModelTests
     public async Task ARejectedSessionIsReported()
     {
         await Open();
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamLibraryException("Expired.", isSessionRejected: true));
         string? rejected = null;
         library.SessionRejected += message => rejected = message;
@@ -300,7 +301,9 @@ public sealed class LibraryViewModelTests
         Assert.Empty(library.Summary);
         Assert.False(library.Tags.HasChosen);
         await library.RefreshCommand.ExecuteAsync(null);
-        test.Library.VerifyNoOtherCalls();
+        test.Library.Verify(
+            x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -321,7 +324,9 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task SaysWhenTheOwnedGamesMayBeIncomplete()
     {
-        await library.Open(test.Session, test.SignIn(Owned(1, "Alpha", 1)) with { Problem = "Some may be missing." });
+        test.Resumes(test.SignIn(Owned(1, "Alpha", 1)) with { Problem = "Some may be missing." });
+
+        await library.Open(test.Session);
 
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("Some may be missing.", library.ErrorMessage);
@@ -353,7 +358,9 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task AppraisalsDoNotNeedAWebSignIn()
     {
-        await library.Open(test.Session, new() { Session = test.Session, Games = [Owned(1, "Alpha", 1)] });
+        test.Resumes(new() { Games = [Owned(1, "Alpha", 1)] });
+
+        await library.Open(test.Session);
 
         Assert.True(library.Games[0].AppraiseCommand.CanExecute(Appraisal.Like));
     }
@@ -382,8 +389,7 @@ public sealed class LibraryViewModelTests
         Assert.False(library.Recommendations.FindCommand.CanExecute(null));
 
         test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<uint, Appraisal> { [1] = Appraisal.Like });
-        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(test.SignIn(Owned(1, "Alpha", 1)));
+        test.Resumes(test.SignIn(Owned(1, "Alpha", 1)));
         await library.RefreshCommand.ExecuteAsync(null);
 
         Assert.Equal("Like", library.Games[0].AppraisalText);
@@ -392,7 +398,10 @@ public sealed class LibraryViewModelTests
     }
 
     private Task Open(params OwnedGame[] games)
-        => library.Open(test.Session, test.SignIn(games));
+    {
+        test.Resumes(test.SignIn(games));
+        return library.Open(test.Session);
+    }
 
     private IEnumerable<string> Names()
         => library.Games.Select(x => x.Name);

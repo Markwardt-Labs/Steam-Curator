@@ -74,6 +74,16 @@ public sealed class TagFilterTests
         Assert.Equal("Action", filter.Name(1));
     }
 
+    [Fact]
+    public void OfferingTheSameTagsAgainLeavesTheChoicesAlone()
+    {
+        IReadOnlyList<ITagChoice> choices = filter.Choices;
+
+        filter.SetTags([new() { Id = 1, Name = "Action" }, new() { Id = 2, Name = "Puzzle" }, new() { Id = 3, Name = "Horror" }]);
+
+        Assert.Same(choices, filter.Choices);
+    }
+
     private ITagChoice Choice(string name)
         => filter.Choices.Single(x => x.Name == name);
 }

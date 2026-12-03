@@ -60,7 +60,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
 
-    /// <summary>Gets the command that rereads the owned, wishlisted and ignored games.</summary>
+    /// <summary>Gets the command that rereads the owned, wishlisted and ignored games, changing the lists as answers arrive.</summary>
     IAsyncRelayCommand RefreshCommand { get; }
 
     /// <summary>Gets the command that reads the next page of all games.</summary>
@@ -69,14 +69,17 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the command that returns from an information screen to the list.</summary>
     IRelayCommand CloseDetailsCommand { get; }
 
-    /// <summary>Starts showing an account that has just signed in.</summary>
-    /// <param name="session">The session, used to refresh.</param>
-    /// <param name="signIn">What signing in returned.</param>
+    /// <summary>Starts showing an account: what was last read of it at once, then what Steam answers as it arrives.</summary>
+    /// <param name="session">The session, used to read from Steam.</param>
     /// <returns>A task that completes when the lists are loaded.</returns>
-    Task Open(SteamSession session, SteamSignIn signIn);
+    Task Open(SteamSession session);
 
     /// <summary>Abandons all work and forgets the account.</summary>
     void Close();
+
+    /// <summary>Closes and also removes what was saved of the account's lists.</summary>
+    /// <returns>A task that completes when nothing is saved.</returns>
+    Task Forget();
 }
 
 /// <inheritdoc cref="ILibraryViewModel" />
@@ -87,22 +90,28 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly ISteamAccount account;
     private readonly IImageLoader images;
     private readonly IAppraisalStore appraisalStore;
+    private readonly ILibraryCache cache;
     private readonly TimeSpan searchDelay;
     private readonly int pageSize = 50;
     private readonly int infoBatchSize = 100;
     private readonly Dictionary<uint, IGameEntry> entries = [];
     private readonly Dictionary<uint, Appraisal> appraisals = [];
+    private readonly HashSet<uint> kept = [];
+    private readonly HashSet<uint> described = [];
+    private readonly Dictionary<uint, bool> wishlistChanges = [];
+    private readonly Dictionary<uint, bool> ignoreChanges = [];
     private bool areAppraisalsLoaded;
+    private bool isCacheRead;
+    private bool isRefreshing;
     private SteamSession? session;
-    private SteamSignIn? pending;
     private WebSignIn? web;
     private string country = "US";
     private bool areListsLoaded;
-    private bool isEditable;
+    private IReadOnlyList<StoreTag> storeTags = [];
     private CancellationTokenSource lifetime = new();
     private CancellationTokenSource search = new();
     private CancellationTokenSource details = new();
-    private ObservableCollection<IGameEntry>? allGames;
+    private List<IGameEntry>? results;
     private int nextStart;
     private int allTotal;
 
@@ -113,14 +122,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="images">Downloads pictures.</param>
     /// <param name="appraisalStore">Keeps the user's appraisals.</param>
     /// <param name="recommender">Finds recommendations.</param>
+    /// <param name="cache">Keeps the lists between runs.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
         this.account = account;
         this.images = images;
         this.appraisalStore = appraisalStore;
+        this.cache = cache;
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
@@ -129,7 +140,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         LoadMoreCommand = new RelayCommand(LoadMore);
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         Recommendations = new Recommendations(this, recommender, store, images);
-        RefreshCommand.PropertyChanged += (_, _) => Recommendations.Reconsider();
     }
 
     /// <inheritdoc />
@@ -158,7 +168,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRecommendations Recommendations { get; }
 
     /// <inheritdoc />
-    bool IRecommendationHost.CanRecommend => areAppraisalsLoaded && !RefreshCommand.IsRunning;
+    bool IRecommendationHost.CanRecommend => areAppraisalsLoaded;
 
     /// <inheritdoc />
     string IRecommendationHost.Country => country;
@@ -189,8 +199,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public partial string Summary { get; private set; } = string.Empty;
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial string? Status { get; private set; }
+    public string? Status => SearchStatus ?? RefreshStatus;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -219,12 +228,22 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     public IRelayCommand CloseDetailsCommand { get; }
 
+    // Kept apart so that a search ending does not hide that a refresh is still under way, and the other way round.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private partial string? SearchStatus { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private partial string? RefreshStatus { get; set; }
+
+    private bool IsEditable => web is not null && areListsLoaded;
+
     /// <inheritdoc />
-    public Task Open(SteamSession session, SteamSignIn signIn)
+    public Task Open(SteamSession session)
     {
         Close();
         this.session = session;
-        pending = signIn;
         return RefreshCommand.ExecuteAsync(null);
     }
 
@@ -232,10 +251,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public void Close()
     {
         session = null;
-        pending = null;
         web = null;
+        country = "US";
         areListsLoaded = false;
-        isEditable = false;
+        isCacheRead = false;
+        isRefreshing = false;
+        storeTags = [];
         lifetime.Cancel();
         lifetime = new();
         RefreshCommand.Cancel();
@@ -244,16 +265,35 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         entries.Clear();
         appraisals.Clear();
         areAppraisalsLoaded = false;
-        allGames = null;
+        kept.Clear();
+        described.Clear();
+        wishlistChanges.Clear();
+        ignoreChanges.Clear();
+        results = null;
         Games = [];
         List = GameList.Owned;
         NameFilter = string.Empty;
         Tags.Reset();
         CanLoadMore = false;
-        Status = null;
+        SearchStatus = null;
+        RefreshStatus = null;
         ErrorMessage = null;
         Summary = string.Empty;
         Recommendations.Reset();
+    }
+
+    /// <inheritdoc />
+    public async Task Forget()
+    {
+        Close();
+        try
+        {
+            await cache.Delete();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The file holds no secrets, and is only ever shown to the account it is of.
+        }
     }
 
     /// <inheritdoc />
@@ -264,14 +304,28 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public Task ToggleWishlist(IGameEntry entry)
     {
         bool target = !entry.IsWishlisted;
-        return Change(entry, (signIn, cancellation) => account.SetWishlisted(signIn, entry.AppId, target, cancellation), () => entry.IsWishlisted = target);
+        return Change(
+            entry,
+            (signIn, cancellation) => account.SetWishlisted(signIn, entry.AppId, target, cancellation),
+            () =>
+            {
+                wishlistChanges[entry.AppId] = target;
+                entry.IsWishlisted = target;
+            });
     }
 
     /// <inheritdoc />
     public Task ToggleIgnore(IGameEntry entry)
     {
         bool target = !entry.IsIgnored;
-        return Change(entry, (signIn, cancellation) => account.SetIgnored(signIn, entry.AppId, target, cancellation), () => entry.IsIgnored = target);
+        return Change(
+            entry,
+            (signIn, cancellation) => account.SetIgnored(signIn, entry.AppId, target, cancellation),
+            () =>
+            {
+                ignoreChanges[entry.AppId] = target;
+                entry.IsIgnored = target;
+            });
     }
 
     /// <inheritdoc />
@@ -358,7 +412,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private async Task Change(IGameEntry entry, Func<WebSignIn, CancellationToken, Task> request, Action apply)
     {
-        if (web is not WebSignIn signIn)
+        if (session is not SteamSession current || web is not WebSignIn signIn)
         {
             return;
         }
@@ -369,7 +423,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             // The entry only changes once the store has accepted, so it never shows a change that was not made.
             await request(signIn, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+
+            // Its row then stays until the user rebuilds the list, even while a refresh is bringing the list up to date.
+            kept.Add(entry.AppId);
             apply();
+            await Save(current, cancellation);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -389,56 +448,15 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         List<string> problems = [];
         ErrorMessage = null;
-        Status = "Refreshing...";
-
-        // A change made while the lists are being reread could be undone on screen by the older answer.
-        SetEditable(false);
+        RefreshStatus = "Refreshing...";
+        isRefreshing = true;
+        described.Clear();
         try
         {
             await ReadAppraisals(current, problems, cancellation);
-            Progress<string> progress = new(stage =>
-            {
-                if (!cancellation.IsCancellationRequested && Status is not null)
-                {
-                    Status = stage;
-                }
-            });
-            SteamSignIn signIn = pending ?? await library.Resume(current, progress, cancellation);
-            cancellation.ThrowIfCancellationRequested();
-            pending = null;
-            web = signIn.Web;
-            country = signIn.Country;
-            if (signIn.Problem is not null)
-            {
-                problems.Add(signIn.Problem);
-            }
-
-            ApplyOwned(signIn.Games);
-            ShowLocalList();
-
-            try
-            {
-                Tags.SetTags(await store.GetTags(cancellation));
-            }
-            catch (SteamStoreException exception)
-            {
-                problems.Add(exception.Message);
-            }
-
-            await ReadLists(problems, cancellation);
-            SetEditable(areListsLoaded);
-            ShowLocalList();
-            await ReadInfo(problems, cancellation);
-
-            allGames = null;
-            if (List == GameList.All)
-            {
-                StartSearch(false, TimeSpan.Zero);
-            }
-            else
-            {
-                ShowLocalList();
-            }
+            await ReadCache(current, cancellation);
+            await ReadSteam(current, problems, cancellation);
+            await Save(current, cancellation);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -459,8 +477,15 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             problems.Add($"Unexpected error: {exception.Message}");
         }
 
-        SetEditable(areListsLoaded);
-        Status = null;
+        // An abandoned refresh can still fail in other ways, and must not touch what has replaced it.
+        if (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        isRefreshing = false;
+        RefreshStatus = null;
+        Sync();
         if (problems.Count > 0)
         {
             ErrorMessage = string.Join(" ", problems.Distinct());
@@ -490,6 +515,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             {
                 entry.CanAppraise = true;
             }
+
+            Recommendations.Reconsider();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -497,53 +524,247 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
-    private async Task ReadLists(List<string> problems, CancellationToken cancellation = default)
+    // Shows what was last read, once per account, while Steam is still being asked.
+    private async Task ReadCache(SteamSession current, CancellationToken cancellation = default)
     {
-        if (web is null)
+        if (isCacheRead)
         {
-            areListsLoaded = false;
-            problems.Add("The wishlist and ignored games are unavailable: Steam did not issue a web sign in.");
             return;
         }
 
+        LibrarySnapshot? saved = await cache.Load(current.AccountName, cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        isCacheRead = true;
+        if (saved is null)
+        {
+            return;
+        }
+
+        country = saved.Country;
+        foreach (OwnedGame game in saved.Games)
+        {
+            Entry(game.AppId).Owned = game;
+        }
+
+        foreach (StoreGame game in saved.Info)
+        {
+            Entry(game.AppId).Info = game;
+        }
+
+        if (saved.Lists is AccountLists lists)
+        {
+            ShowLists([.. lists.Wishlist], [.. lists.Ignored]);
+        }
+
+        if (saved.Tags.Count > 0)
+        {
+            ShowTags(saved.Tags);
+        }
+
+        Sync();
+    }
+
+    private async Task Save(SteamSession current, CancellationToken cancellation = default)
+    {
+        LibrarySnapshot snapshot = new()
+        {
+            Account = current.AccountName,
+            Country = country,
+            Games = entries.Values.Select(x => x.Owned).OfType<OwnedGame>().ToList(),
+            Lists = areListsLoaded
+                ? new()
+                {
+                    Wishlist = entries.Values.Where(x => x.IsWishlisted).Select(x => x.AppId).ToList(),
+                    Ignored = entries.Values.Where(x => x.IsIgnored).Select(x => x.AppId).ToList()
+                }
+                : null,
+            Info = entries.Values.Where(IsTracked).Select(x => x.Info).OfType<StoreGame>().ToList(),
+            Tags = storeTags
+        };
         try
         {
-            AccountLists lists = await account.GetLists(web, cancellation);
+            await cache.Save(snapshot, cancellation);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Only a copy of what Steam has: losing it costs no more than a slower start.
+        }
+    }
+
+    // The games Steam reports first are shown, and the store read about them, while the slower lookups carry on.
+    private async Task ReadSteam(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        Progress<string> progress = new(stage =>
+        {
+            // Reports are posted, so one can arrive after the refresh has already ended.
+            if (!cancellation.IsCancellationRequested && isRefreshing)
+            {
+                RefreshStatus = stage;
+            }
+        });
+        Task? reading = null;
+        try
+        {
+            SteamSignIn signIn = await library.Resume(
+                current,
+                progress,
+                early =>
+                {
+                    if (!cancellation.IsCancellationRequested)
+                    {
+                        Receive(early, false);
+                        reading = ReadStore(problems, cancellation);
+                    }
+                },
+                cancellation);
             cancellation.ThrowIfCancellationRequested();
-            foreach (IGameEntry entry in entries.Values)
+            if (signIn.Problem is not null)
             {
-                entry.IsWishlisted = false;
-                entry.IsIgnored = false;
+                problems.Add(signIn.Problem);
             }
 
-            foreach (uint appId in lists.Wishlist)
+            Receive(signIn, signIn.Problem is null);
+            reading ??= ReadStore(problems, cancellation);
+        }
+        finally
+        {
+            if (reading is not null)
             {
-                Entry(appId).IsWishlisted = true;
+                await reading;
             }
+        }
 
-            foreach (uint appId in lists.Ignored)
+        // The slower lookups may have found games after the information was read.
+        await ReadInfo(problems, cancellation);
+    }
+
+    // Games are only removed when all of the library was read, or a failed lookup would drop the games it finds.
+    private void Receive(SteamSignIn signIn, bool isComplete)
+    {
+        web = signIn.Web ?? web;
+        country = signIn.Country;
+        foreach (OwnedGame game in signIn.Games)
+        {
+            Entry(game.AppId).Owned = game;
+        }
+
+        if (isComplete)
+        {
+            HashSet<uint> held = [.. signIn.Games.Select(x => x.AppId)];
+            foreach (IGameEntry entry in entries.Values.Where(x => !held.Contains(x.AppId)))
             {
-                Entry(appId).IsIgnored = true;
+                entry.Owned = null;
             }
+        }
 
-            areListsLoaded = true;
+        SetEditable();
+        Sync();
+    }
+
+    private async Task ReadStore(List<string> problems, CancellationToken cancellation = default)
+    {
+        await ReadTags(problems, cancellation);
+        await ReadLists(problems, cancellation);
+        await ReadInfo(problems, cancellation);
+    }
+
+    private async Task ReadTags(List<string> problems, CancellationToken cancellation = default)
+    {
+        try
+        {
+            IReadOnlyList<StoreTag> tags = await store.GetTags(cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            ShowTags(tags);
         }
         catch (SteamStoreException exception)
         {
-            areListsLoaded = false;
             problems.Add(exception.Message);
         }
     }
 
+    private void ShowTags(IReadOnlyList<StoreTag> tags)
+    {
+        storeTags = tags;
+        Tags.SetTags(tags);
+        foreach (IGameEntry entry in entries.Values)
+        {
+            entry.RefreshTags();
+        }
+    }
+
+    private async Task ReadLists(List<string> problems, CancellationToken cancellation = default)
+    {
+        if (web is null)
+        {
+            problems.Add("The wishlist and ignored games are unavailable: Steam did not issue a web sign in.");
+            return;
+        }
+
+        // The answer may predate changes made while waiting for it, so those are noted and applied over it.
+        wishlistChanges.Clear();
+        ignoreChanges.Clear();
+        try
+        {
+            AccountLists lists = await account.GetLists(web, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            ShowLists(Overlay(lists.Wishlist, wishlistChanges), Overlay(lists.Ignored, ignoreChanges));
+            Sync();
+        }
+        catch (SteamStoreException exception)
+        {
+            problems.Add(exception.Message);
+        }
+    }
+
+    private HashSet<uint> Overlay(IReadOnlyList<uint> read, Dictionary<uint, bool> changes)
+    {
+        HashSet<uint> listed = [.. read];
+        foreach ((uint appId, bool isListed) in changes)
+        {
+            if (isListed)
+            {
+                listed.Add(appId);
+            }
+            else
+            {
+                listed.Remove(appId);
+            }
+        }
+
+        return listed;
+    }
+
+    private void ShowLists(HashSet<uint> wishlist, HashSet<uint> ignored)
+    {
+        foreach (uint appId in wishlist.Union(ignored))
+        {
+            Entry(appId);
+        }
+
+        foreach (IGameEntry entry in entries.Values)
+        {
+            entry.IsWishlisted = wishlist.Contains(entry.AppId);
+            entry.IsIgnored = ignored.Contains(entry.AppId);
+        }
+
+        areListsLoaded = true;
+        SetEditable();
+    }
+
     private async Task ReadInfo(List<string> problems, CancellationToken cancellation = default)
     {
-        uint[] appIds = entries.Values.Where(x => x.IsOwned || x.IsWishlisted || x.IsIgnored || x.Appraisal is not null).Select(x => x.AppId).ToArray();
+        // Games without even a name go first, since lists leave them out until they have been asked about.
+        uint[] appIds = entries.Values
+            .Where(x => IsTracked(x) && !described.Contains(x.AppId))
+            .OrderBy(x => x.Info is not null || x.Owned is not null)
+            .Select(x => x.AppId)
+            .ToArray();
         int done = 0;
         try
         {
             foreach (uint[] batch in appIds.Chunk(infoBatchSize))
             {
-                Status = $"Loading game information, {done} of {appIds.Length}...";
+                RefreshStatus = $"Loading game information, {done} of {appIds.Length}...";
                 IReadOnlyList<StoreGame> games = await store.GetGames(batch, country, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 foreach (StoreGame game in games)
@@ -551,19 +772,27 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     Entry(game.AppId).Info = game;
                 }
 
+                described.UnionWith(batch);
                 done += batch.Length;
+                Sync();
+            }
+
+            if (appIds.Length > 0)
+            {
+                // Slower lookups may still be under way, so the status must not stay on the last batch.
+                RefreshStatus = "Refreshing...";
             }
         }
         catch (SteamStoreException exception)
         {
+            // The rest are not asked about again until the next refresh, and are listed with what is known of them.
+            described.UnionWith(appIds);
             problems.Add(exception.Message);
         }
-
-        foreach (IGameEntry entry in entries.Values)
-        {
-            entry.RefreshTags();
-        }
     }
+
+    private bool IsTracked(IGameEntry entry)
+        => entry.IsOwned || entry.IsWishlisted || entry.IsIgnored || entry.Appraisal is not null;
 
     private IGameEntry Entry(uint appId)
     {
@@ -571,7 +800,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             entry = new GameEntry(appId, this)
             {
-                CanEdit = isEditable,
+                CanEdit = IsEditable,
                 CanAppraise = areAppraisalsLoaded,
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null
             };
@@ -581,25 +810,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         return entry;
     }
 
-    private void ApplyOwned(IReadOnlyList<OwnedGame> games)
+    private void SetEditable()
     {
         foreach (IGameEntry entry in entries.Values)
         {
-            entry.Owned = null;
-        }
-
-        foreach (OwnedGame game in games)
-        {
-            Entry(game.AppId).Owned = game;
-        }
-    }
-
-    private void SetEditable(bool value)
-    {
-        isEditable = value;
-        foreach (IGameEntry entry in entries.Values)
-        {
-            entry.CanEdit = value;
+            entry.CanEdit = IsEditable;
         }
     }
 
@@ -615,7 +830,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (!Searching.IsCompleted)
         {
             search.Cancel();
-            Status = null;
+            SearchStatus = null;
         }
 
         CanLoadMore = false;
@@ -627,17 +842,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
         else if (list != GameList.All)
         {
-            ShowLocalList();
+            Rebuild();
         }
-        else if (allGames is not null)
+        else if (results is not null)
         {
-            // Returning to results that still fit the filters, less what has been ignored since.
-            foreach (IGameEntry ignored in allGames.Where(x => x.IsIgnored).ToList())
-            {
-                allGames.Remove(ignored);
-            }
-
-            Games = allGames;
+            // Returning to results that still fit the filters, less what is ignored by now.
+            kept.Clear();
+            Games = new(results.Where(x => !x.IsIgnored));
             CanLoadMore = nextStart < allTotal;
             SummarizeAll();
         }
@@ -655,7 +866,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         // Results found with other filters are stale.
-        allGames = null;
+        results = null;
         Recommendations.MarkStale();
         if (List == GameList.All)
         {
@@ -663,36 +874,115 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
         else
         {
-            ShowLocalList();
+            Rebuild();
         }
     }
 
-    private void ShowLocalList()
+    // For what the user asks to see: a new list, without the rows that were kept in the last one.
+    private void Rebuild()
     {
+        kept.Clear();
         if (List is GameList.All or GameList.Recommended)
         {
             return;
         }
 
+        (List<IGameEntry> shown, int total) = Arrange([]);
+        Games = new(shown);
+        Summarize(shown.Count, total);
+    }
+
+    // For what arrives by itself: the shown list is changed in place, so that the user keeps their place in it.
+    private void Sync()
+    {
+        if (List == GameList.Recommended)
+        {
+            return;
+        }
+
+        HashSet<IGameEntry> staying = [.. Games.Where(x => kept.Contains(x.AppId))];
+        if (List != GameList.All)
+        {
+            (List<IGameEntry> shown, int total) = Arrange(staying);
+            Update(shown);
+            Summarize(shown.Count, total);
+        }
+        else if (results is not null)
+        {
+            Update(results.Where(x => !x.IsIgnored || staying.Contains(x)).ToList());
+            SummarizeAll();
+        }
+    }
+
+    private (List<IGameEntry> Shown, int Total) Arrange(HashSet<IGameEntry> staying)
+    {
         List<IGameEntry> members = entries.Values
-            .Where(x => List switch
+            .Where(x => staying.Contains(x) || (List switch
             {
                 GameList.Owned => x.IsOwned,
                 GameList.Wishlist => x.IsWishlisted,
                 _ => x.IsIgnored
-            })
+            }
+            && (!isRefreshing || x.Info is not null || x.Owned is not null || described.Contains(x.AppId))))
             .ToList();
         string name = NameFilter.Trim();
-        IEnumerable<IGameEntry> matches = members.Where(x => x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Tags.Matches(x.Info?.TagIds ?? []));
+        IEnumerable<IGameEntry> matches = members.Where(x => staying.Contains(x)
+            || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Tags.Matches(x.Info?.TagIds ?? [])));
         IOrderedEnumerable<IGameEntry> ordered = List switch
         {
             GameList.Owned => matches.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue),
             GameList.Wishlist => matches.OrderByDescending(x => x.Info?.RatingScore ?? -1),
             _ => matches.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
         };
-        Games = new(ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase));
-        string noun = members.Count == 1 ? "game" : "games";
-        Summary = Games.Count == members.Count ? $"{members.Count} {noun}" : $"{Games.Count} of {members.Count} {noun}";
+        return (ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), members.Count);
+    }
+
+    private void Update(List<IGameEntry> wanted)
+    {
+        // Nothing to keep a place in, and filling a new list is far cheaper than adding games one at a time.
+        if (Games.Count == 0)
+        {
+            if (wanted.Count > 0)
+            {
+                Games = new(wanted);
+            }
+
+            return;
+        }
+
+        HashSet<IGameEntry> remaining = [.. wanted];
+        for (int index = Games.Count - 1; index >= 0; index--)
+        {
+            if (!remaining.Contains(Games[index]))
+            {
+                Games.RemoveAt(index);
+            }
+        }
+
+        HashSet<IGameEntry> present = [.. Games];
+        for (int index = 0; index < wanted.Count; index++)
+        {
+            IGameEntry entry = wanted[index];
+            if (index < Games.Count && Games[index] == entry)
+            {
+                continue;
+            }
+
+            if (present.Contains(entry))
+            {
+                Games.Move(Games.IndexOf(entry), index);
+            }
+            else
+            {
+                Games.Insert(index, entry);
+            }
+        }
+    }
+
+    private void Summarize(int shown, int total)
+    {
+        string noun = total == 1 ? "game" : "games";
+        Summary = shown == total ? $"{total} {noun}" : $"{shown} of {total} {noun}";
     }
 
     private void LoadMore()
@@ -711,7 +1001,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CanLoadMore = false;
         if (!isNextPage)
         {
-            allGames = null;
+            results = null;
+            kept.Clear();
             nextStart = 0;
             allTotal = 0;
             Games = [];
@@ -723,21 +1014,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private async Task Search(TimeSpan delay, CancellationToken cancellation = default)
     {
-        Status = "Searching the store...";
-        ObservableCollection<IGameEntry> results = Games;
+        SearchStatus = "Searching the store...";
         try
         {
             await Task.Delay(delay, cancellation);
             StoreSearchPage page = await store.Search(NameFilter.Trim(), Tags.Included, Tags.Excluded, nextStart, pageSize, country, cancellation);
             Dictionary<uint, StoreGame> info = (await store.GetGames(page.AppIds, country, cancellation)).ToDictionary(x => x.AppId);
             cancellation.ThrowIfCancellationRequested();
+            results ??= [];
             foreach (uint appId in page.AppIds)
             {
                 IGameEntry entry = Entry(appId);
                 entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
 
                 // The store can repeat a game on a later page when ratings move between requests.
-                if (!entry.IsIgnored && !results.Contains(entry))
+                if (!results.Contains(entry))
                 {
                     results.Add(entry);
                 }
@@ -745,9 +1036,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
             nextStart += pageSize;
             allTotal = page.Total;
-            allGames = results;
             CanLoadMore = nextStart < allTotal;
-            SummarizeAll();
+            Sync();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -762,7 +1052,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             CanLoadMore = true;
         }
 
-        Status = null;
+        SearchStatus = null;
     }
 
     private void SummarizeAll()

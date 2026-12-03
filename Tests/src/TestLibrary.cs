@@ -46,6 +46,9 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked appraisal file.</summary>
     public Mock<IAppraisalStore> AppraisalStore { get; } = new();
 
+    /// <summary>Gets the mocked lists kept between runs, which hold nothing unless set up.</summary>
+    public Mock<ILibraryCache> Cache { get; } = new();
+
     /// <summary>Gets the saved appraisals.</summary>
     public Dictionary<uint, Appraisal> Appraisals { get; } = [];
 
@@ -61,7 +64,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, TimeSpan.Zero);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>
@@ -72,11 +75,36 @@ internal sealed class TestLibrary
     public void Add(uint appId, string name, int percent = 80, int reviews = 100, params int[] tags)
         => catalog[appId] = new() { AppId = appId, Name = name, ReviewPercent = percent, ReviewCount = reviews, TagIds = tags };
 
-    /// <summary>Builds what signing in returns.</summary>
+    /// <summary>Builds what reading from Steam returns.</summary>
     /// <param name="games">The owned games.</param>
     /// <returns>The result.</returns>
     public SteamSignIn SignIn(params OwnedGame[] games)
-        => new() { Session = Session, Games = games, Web = Web, Country = "CA" };
+        => new() { Games = games, Web = Web, Country = "CA" };
+
+    /// <summary>Sets what reading from Steam returns, without any early result.</summary>
+    /// <param name="signIn">The result.</param>
+    public void Resumes(SteamSignIn signIn)
+        => Library.Setup(x => x.Resume(Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(signIn);
+
+    /// <summary>Makes reading from Steam hand over an early result and then wait to be completed.</summary>
+    /// <param name="early">The early result, or null for none.</param>
+    /// <returns>Completes the reading.</returns>
+    public TaskCompletionSource<SteamSignIn> ResumesSlowly(SteamSignIn? early = null)
+    {
+        TaskCompletionSource<SteamSignIn> result = new();
+        Library.Setup(x => x.Resume(Session, It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()))
+            .Returns((SteamSession _, IProgress<string>? _, Action<SteamSignIn>? report, CancellationToken cancellation) =>
+            {
+                if (early is not null)
+                {
+                    report?.Invoke(early);
+                }
+
+                return result.Task.WaitAsync(cancellation);
+            });
+        return result;
+    }
 
     /// <summary>Sets what the store search finds.</summary>
     /// <param name="total">The number of matches.</param>

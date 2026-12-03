@@ -51,6 +51,26 @@ dozen games, so it runs when the user asks and earlier results are marked as out
 Removing a row as soon as its button is pressed would move another game under the pointer and take away the way
 to undo.
 
+## Refreshing changes lists in place
+
+What the user asks for, another list or filter, builds a new list. What arrives by itself is applied to the shown
+one as insertions, moves and removals, which keeps the scroll position. Replacing it, or disabling controls until
+a refresh ends, was rejected: reading a large library takes long enough to be in the way.
+
+Three things follow from acting on partial answers:
+
+- Games are removed from the library only when every source of it was read, since a shared or license only game
+  is not known until late.
+- A wishlist or ignore change made while those lists are being read is applied over the answer, which may predate
+  it.
+- A game known only by its id is left out until the store has been asked about it.
+
+## A copy of the lists on disk
+
+Without one there would be nothing to show or use until Steam answered. It is one JSON file for the last account,
+holding games, lists, store information and tags but no secrets, and Steam's answers replace it. A file that
+cannot be read, or belongs to another account, is ignored.
+
 ## Only the refresh token is persisted
 
 Signing in automatically needs a credential on disk. It is the refresh token Steam issues for a persistent
@@ -76,10 +96,10 @@ The colors and control looks imitate Steam without using Valve's logo, fonts or 
 project's to redistribute. The theme overrides Fluent's brushes where it can, so controls keep their states,
 and styles control parts only for looks that Fluent has no brush for.
 
-## One connection per load
+## One connection per call
 
-Each load, including a refresh, creates a client and tears it down afterwards, so there is no reconnect or session state to
-manage. Only establishing the connection is retried, since some Steam servers refuse or drop it and no
+Each call, including a refresh, creates a client and tears it down afterwards, so there is no reconnect or session
+state to manage. A password sign in therefore connects twice, which keeps signing in separate from reading. Only establishing the connection is retried, since some Steam servers refuse or drop it and no
 credentials have been sent at that point.
 
 ## Separate logon id

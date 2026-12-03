@@ -36,7 +36,7 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets the command that signs in.</summary>
     IAsyncRelayCommand SignInCommand { get; }
 
-    /// <summary>Gets the command that signs in with the saved session, doing nothing if there is none.</summary>
+    /// <summary>Gets the command that shows the saved session's account, doing nothing if there is none.</summary>
     IAsyncRelayCommand ResumeCommand { get; }
 
     /// <summary>Gets the command that abandons a sign in.</summary>
@@ -137,17 +137,18 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
         => Attempt(
             async progress =>
             {
-                SteamSignIn result = await library.SignIn(Username.Trim(), Password, Guard, progress, cancellation);
+                SteamSession session = await library.SignIn(Username.Trim(), Password, Guard, progress, cancellation);
                 Password = string.Empty;
                 IsSignedIn = true;
-                await Remember(result.Session);
-                Show(result.Session, result);
+                await Remember(session);
+                Show(session);
             },
             cancellation);
 
+    // The lists are shown at once: signing in to Steam happens behind them, as part of loading them.
     private Task Resume(CancellationToken cancellation = default)
         => Attempt(
-            async progress =>
+            async _ =>
             {
                 SteamSession? session = await store.Load(cancellation);
                 SavedAccountName = session?.AccountName;
@@ -157,18 +158,8 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
                 }
 
                 Username = session.AccountName;
-                try
-                {
-                    SteamSignIn result = await library.Resume(session, progress, cancellation);
-                    IsSignedIn = true;
-                    Show(session, result);
-                }
-                catch (SteamLibraryException exception) when (exception.IsSessionRejected)
-                {
-                    await store.Delete(cancellation);
-                    SavedAccountName = null;
-                    throw;
-                }
+                IsSignedIn = true;
+                Show(session);
             },
             cancellation);
 
@@ -211,7 +202,7 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
 
     private async Task Remember(SteamSession session)
     {
-        // The games are already loaded, so failing to save only costs signing in again next time.
+        // The sign in succeeded, so failing to save only costs signing in again next time.
         try
         {
             await store.Save(session);
@@ -224,8 +215,8 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     }
 
     // Not awaited: the lists load behind their own screen, which reports its own progress and failures.
-    private void Show(SteamSession session, SteamSignIn signIn)
-        => _ = Library.Open(session, signIn);
+    private void Show(SteamSession session)
+        => _ = Library.Open(session);
 
     private async void OnSessionRejected(string message)
     {
@@ -254,9 +245,10 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
             ErrorMessage = $"Your saved sign in could not be removed: {exception.Message}";
         }
 
-        Library.Close();
+        Task forgetting = Library.Forget();
         Password = string.Empty;
         Warning = null;
         IsSignedIn = false;
+        await forgetting;
     }
 }
