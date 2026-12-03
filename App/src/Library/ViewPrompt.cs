@@ -6,7 +6,7 @@ internal interface IViewPrompt : INotifyPropertyChanged
     /// <summary>Gets the heading.</summary>
     string Title { get; }
 
-    /// <summary>Gets what is asked.</summary>
+    /// <summary>Gets what is asked, empty where the heading and the name field say enough.</summary>
     string Message { get; }
 
     /// <summary>Gets whether a name is asked for rather than only a confirmation.</summary>

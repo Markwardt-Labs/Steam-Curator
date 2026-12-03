@@ -97,7 +97,7 @@ public sealed class RangeFilteringTests
 
         Assert.Equal(["Beta", "Alpha"], Names());
         Assert.Equal("2 games", library.Summary);
-        Assert.Equal("All games, highest rated first", library.Title);
+        Assert.Equal("All games", library.Title);
         Press(library.Price, "Under $10");
         Press(library.Rating, "80%+");
         Assert.Equal(["Beta"], Names());
@@ -173,7 +173,6 @@ public sealed class RangeFilteringTests
         Press(library.Release, "This week");
         await library.Searching;
 
-        Assert.Equal("All games, newest first", library.Title);
         Assert.Equal(["Beta"], Names());
         Assert.Equal([StoreSearchOrder.Newest, StoreSearchOrder.Newest], queries.Select(x => x.Order));
         Assert.Equal("1 game", library.Summary);
@@ -190,7 +189,6 @@ public sealed class RangeFilteringTests
         Press(library.Release, "Upcoming");
         await library.Searching;
 
-        Assert.Equal("All games, soonest first", library.Title);
         Assert.Equal(["Delta"], Names());
         Assert.Equal(StoreSearchOrder.Upcoming, queries[^1].Order);
     }

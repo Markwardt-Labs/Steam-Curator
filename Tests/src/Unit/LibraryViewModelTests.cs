@@ -24,7 +24,7 @@ public sealed class LibraryViewModelTests
 
         Assert.Equal(["Beta", "Alpha", "Never"], Names());
         Assert.Equal("3 games", library.Summary);
-        Assert.Equal("Your games, most recently played first", library.Title);
+        Assert.Equal("Your games", library.Title);
         Assert.Null(library.Status);
         Assert.Null(library.ErrorMessage);
     }
@@ -38,7 +38,7 @@ public sealed class LibraryViewModelTests
         library.Show(GameOwnership.Wishlisted);
 
         Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
-        Assert.Equal("Your wishlist, highest rated first", library.Title);
+        Assert.Equal("Your wishlist", library.Title);
     }
 
     [Fact]

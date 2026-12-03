@@ -17,10 +17,10 @@
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
         <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
-                ToolTip.Tip="Only games with this" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
+                ToolTip.Tip="Include" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
                 Command="{Binding IncludeCommand}" />
         <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
-                ToolTip.Tip="Hide games with this" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
+                ToolTip.Tip="Exclude" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
                 Command="{Binding ExcludeCommand}" />
       </Grid>
     </DataTemplate>
@@ -45,17 +45,13 @@
                        IsVisible="{Binding Ownership.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
         </Expander.Header>
-        <StackPanel Spacing="6">
-          <ItemsControl Name="OwnershipList" ItemsSource="{Binding Ownership.Choices}" ItemTemplate="{StaticResource FilterChoice}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Spacing="4" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-          </ItemsControl>
-          <!-- Said here because tags and types, chosen the same way, must all be had. -->
-          <TextBlock Classes="bound" Text="+ shows games that are any of those chosen" TextWrapping="Wrap" />
-        </StackPanel>
+        <ItemsControl Name="OwnershipList" ItemsSource="{Binding Ownership.Choices}" ItemTemplate="{StaticResource FilterChoice}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
       </Expander>
 
       <Expander Name="TypeSection" Classes="filter">

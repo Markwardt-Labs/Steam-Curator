@@ -224,15 +224,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         GameList.Ignored => "Ignored games",
         _ => Ownership.Included switch
         {
-            GameOwnership.None => (Appraisals.IsActive ? StoreSearchOrder.Rating : Release.Value.SearchOrder(Today)) switch
-            {
-                StoreSearchOrder.Newest => "All games, newest first",
-                StoreSearchOrder.Upcoming => "All games, soonest first",
-                _ => "All games, highest rated first"
-            },
-            GameOwnership.Wishlisted => "Your wishlist, highest rated first",
-            _ when IsByLastPlayed => "Your games, most recently played first",
-            _ => "Your games and wishlist, highest rated first"
+            GameOwnership.None => "All games",
+            GameOwnership.Wishlisted => "Your wishlist",
+            _ when Ownership.Included.HasFlag(GameOwnership.Wishlisted) => "Your games and wishlist",
+            _ => "Your games"
         }
     };
 

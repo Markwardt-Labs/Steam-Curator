@@ -73,7 +73,7 @@ public sealed class RecommendationsTests
 
         // The appraised seed has to pass the filters as well.
         await recommendations.FindCommand.ExecuteAsync(null);
-        Assert.Contains("No game you appraised", recommendations.Message);
+        Assert.Contains("No game appraised", recommendations.Message);
 
         library.NameFilter = string.Empty;
         Assert.True(recommendations.IsStale);
@@ -170,7 +170,7 @@ public sealed class RecommendationsTests
         Assert.Empty(recommendations.Page.Cards);
         Assert.Empty(recommendations.Summary);
         Assert.False(recommendations.Pager.IsNeeded);
-        Assert.NotEmpty(recommendations.Message);
+        Assert.Empty(recommendations.Message);
         Assert.False(recommendations.FindCommand.CanExecute(null));
     }
 

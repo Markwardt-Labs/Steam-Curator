@@ -33,7 +33,7 @@ public sealed class LibraryViewTests
         test.Defaults = new();
         test.Found(1, 2);
         Open();
-        Assert.Equal("All games, highest rated first", Find<TextBlock>("TitleText").Text);
+        Assert.Equal("All games", Find<TextBlock>("TitleText").Text);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
         Assert.False(Find<Button>("ListBackButton").IsEffectivelyVisible);
 
@@ -42,15 +42,15 @@ public sealed class LibraryViewTests
         Assert.Equal(["Owned", "Shared", "Wishlisted"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Click(Ownership("include", "Wishlisted"));
-        Assert.Equal("Your wishlist, highest rated first", Find<TextBlock>("TitleText").Text);
+        Assert.Equal("Your wishlist", Find<TextBlock>("TitleText").Text);
         Assert.Contains(Texts(Games()), x => x == "Beta");
 
         Click(Ownership("include", "Owned"));
-        Assert.Equal("Your games and wishlist, highest rated first", Find<TextBlock>("TitleText").Text);
+        Assert.Equal("Your games and wishlist", Find<TextBlock>("TitleText").Text);
         Assert.Equal(82, library.Games.Count);
 
         Click(Ownership("include", "Wishlisted"));
-        Assert.Equal("Your games, most recently played first", Find<TextBlock>("TitleText").Text);
+        Assert.Equal("Your games", Find<TextBlock>("TitleText").Text);
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
         Click(Find<Button>("ClearFiltersButton"));

@@ -59,7 +59,7 @@ The app starts on the whole store. To start on your library, save `+` on `Owned`
 view.
 
 `Ignored`, in the menu under your account name, lists the games you have ignored, by name. The other filters apply
-to them, but `Ownership` does not. `Back to games` returns from there.
+to them, but `Ownership` does not. `Back` returns from there.
 
 Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. The store uses its own review
@@ -174,8 +174,7 @@ it, then refresh.
 ## Game information
 
 Click a game's card to see its banner, rating, tags, videos and screenshots, description, release date,
-developer, publisher and price, and a link to its store page. `Back to list` returns to the page and place you were
-at.
+developer, publisher and price, and a link to its store page. `Back` returns to the page and place you were at.
 
 ## Videos and screenshots
 
@@ -219,7 +218,7 @@ refresh.
 
 Press `Recommend` in the title bar, choose any filters and name text as for the games, and press
 `Find recommendations`. Games like your highest appraised ones are shown as cards, best matches first, each naming
-the games it is similar to, in pages like the games. Press `Recommend` again or `Back to games` to return.
+the games it is similar to, in pages like the games. Press `Recommend` again or `Back` to return.
 
 - Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
   only games that pass them are suggested.

@@ -46,7 +46,7 @@
               <TextBlock Classes="heading" Text="SIGN IN" Margin="0,0,0,8" />
 
               <StackPanel Spacing="4">
-                <TextBlock Classes="label accent" Text="SIGN IN WITH ACCOUNT NAME" />
+                <TextBlock Classes="label accent" Text="ACCOUNT NAME" />
                 <TextBox Name="UsernameBox" AutomationProperties.Name="Account name" Text="{Binding Username}" IsEnabled="{Binding !IsBusy}" />
               </StackPanel>
               <StackPanel Spacing="4">
@@ -101,7 +101,7 @@
 
               <TextBlock Name="ErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                          TextAlignment="Center" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <TextBlock Text="Your password is never saved. You stay signed in until you sign out." FontSize="11"
+              <TextBlock Text="Your password is never saved." FontSize="11"
                          Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" />
             </StackPanel>
           </ScrollViewer>

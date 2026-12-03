@@ -10,7 +10,8 @@
             BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" KeyboardNavigation.TabNavigation="Cycle">
       <StackPanel Spacing="12">
         <TextBlock Name="PromptTitle" Text="{Binding Title}" FontSize="16" Foreground="White" />
-        <TextBlock Name="PromptMessage" Text="{Binding Message}" TextWrapping="Wrap" />
+        <TextBlock Name="PromptMessage" Text="{Binding Message}" TextWrapping="Wrap"
+                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBox Name="PromptNameBox" AutomationProperties.Name="View name" PlaceholderText="Name" MaxLength="40" Text="{Binding Name}"
                  IsVisible="{Binding IsNameAsked}" />
         <TextBlock Name="PromptErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"

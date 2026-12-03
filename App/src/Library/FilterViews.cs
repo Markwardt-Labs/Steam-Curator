@@ -193,7 +193,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     private void AskSaveAs()
         => Ask(
             "Save as new view",
-            "Name the view that keeps the current filters.",
+            string.Empty,
             "Save",
             string.Empty,
             name => Refuse(name, null) is string refusal
@@ -205,7 +205,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         string target = Name;
         Ask(
             "Save view",
-            $"Save the current filters to “{target}”? This replaces what it filters by now.",
+            $"Save the current filters to “{target}”?",
             "Save",
             null,
             _ => Keep(Replace(target, x => x with { Filters = FilterSet.From(host) }), target));
@@ -216,7 +216,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         string target = Name;
         Ask(
             "Rename view",
-            $"Give “{target}” a new name.",
+            string.Empty,
             "Rename",
             target,
             name => Refuse(name, target) is string refusal
@@ -229,7 +229,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         string target = Name;
         Ask(
             "Delete view",
-            $"Delete the view “{target}”? This cannot be undone.",
+            $"Delete “{target}”?",
             "Delete",
             null,
             // The games are then filtered by Default, so that what is shown is what the selected view says.

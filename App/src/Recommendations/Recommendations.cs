@@ -45,7 +45,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 {
     private readonly IRecommendationHost host;
     private readonly IRecommender recommender;
-    private readonly string introduction = "Set any filters, then press Find recommendations to see unappraised games like the ones you appraised highest.";
     private IReadOnlyList<Recommendation> ranked = [];
     private CancellationTokenSource search = new();
     private int seen;
@@ -62,7 +61,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         this.recommender = recommender;
         Page = new CardPage(store, images);
         Pager = new Pager(Turn);
-        Message = introduction;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
     }
 
@@ -82,7 +80,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial string Message { get; private set; }
+    public partial string Message { get; private set; } = string.Empty;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -113,7 +111,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Clear();
         hasSearched = false;
         IsSearching = false;
-        Message = introduction;
         Reconsider();
     }
 
@@ -160,11 +157,11 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             ErrorMessage = result.Problem;
             if (result.SeedCount == 0)
             {
-                Message = "No game you appraised Like, Love or Favorite passes these filters. Appraise some games, or loosen the filters.";
+                Message = "No game appraised Like or higher passes these filters.";
             }
             else if (ranked.Count == 0)
             {
-                Message = "No unappraised game similar to your highest appraised ones passes these filters.";
+                Message = "No similar games pass these filters.";
             }
             else
             {
