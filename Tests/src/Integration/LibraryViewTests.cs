@@ -100,6 +100,23 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void ASharedGameIsMarkedAndKeepsItsWishlistButton()
+    {
+        Open();
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(test.SignIn(new OwnedGame { AppId = 1, Name = "Alpha", IsShared = true }));
+
+        window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        TextBlock mark = Games().GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "SHARED");
+        Assert.True(mark.IsEffectivelyVisible);
+        Assert.True(mark.Bounds.Width > 0);
+        Assert.True(Games().GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("wishlist")).IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void F5Refreshes()
     {
         Open();

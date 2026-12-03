@@ -30,10 +30,16 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
-    /// <summary>Gets whether the account owns the game.</summary>
+    /// <summary>Gets whether the game is in the account's library, owned or shared.</summary>
     bool IsOwned { get; }
 
-    /// <summary>Gets whether a wishlist button applies: Steam does not wishlist owned games.</summary>
+    /// <summary>Gets whether the game is only shared with the account.</summary>
+    bool IsShared { get; }
+
+    /// <summary>Gets how the game is in the library, for a game that is.</summary>
+    string OwnershipText { get; }
+
+    /// <summary>Gets whether a wishlist button applies: Steam does not wishlist owned games, but does shared ones.</summary>
     bool CanWishlist { get; }
 
     /// <summary>Gets Steam's wording for the reviews.</summary>
@@ -138,7 +144,13 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public bool IsOwned => Owned is not null;
 
     /// <inheritdoc />
-    public bool CanWishlist => !IsOwned || IsWishlisted;
+    public bool IsShared => Owned?.IsShared == true;
+
+    /// <inheritdoc />
+    public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";
+
+    /// <inheritdoc />
+    public bool CanWishlist => !IsOwned || IsShared || IsWishlisted;
 
     /// <inheritdoc />
     public string RatingLabel => Info?.ReviewLabel ?? string.Empty;

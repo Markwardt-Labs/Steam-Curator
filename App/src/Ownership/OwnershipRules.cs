@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>Decides which games an account's licenses make its own.</summary>
+/// <summary>Decides which games belong in an account's library.</summary>
 internal interface IOwnershipRules
 {
     /// <summary>Picks the licenses that give the account something of its own.</summary>
@@ -19,12 +19,22 @@ internal interface IOwnershipRules
     /// <returns>The name, or null if it is not a game or the information does not say.</returns>
     string? GameName(KeyValue app);
 
-    /// <summary>Adds the licensed games that Steam's list of owned games left out.</summary>
+    /// <summary>Picks, from a family's shared library, the games that can be played.</summary>
+    /// <param name="apps">Steam's list of the library.</param>
+    /// <returns>The names of the games by application id.</returns>
+    IReadOnlyDictionary<uint, string> Shared(IEnumerable<CFamilyGroups_GetSharedLibraryApps_Response.SharedApp> apps);
+
+    /// <summary>Adds to Steam's list of owned games those it left out and those shared with the account.</summary>
     /// <param name="reported">The games Steam listed.</param>
-    /// <param name="missing">The names of the licensed games it did not list.</param>
+    /// <param name="licensed">The names of the licensed games it did not list.</param>
+    /// <param name="shared">The names of the games shared with the account. One it also owns counts as owned.</param>
     /// <param name="times">The account's playtime records.</param>
     /// <returns>All the games, sorted by name.</returns>
-    IReadOnlyList<OwnedGame> Merge(IReadOnlyList<OwnedGame> reported, IReadOnlyDictionary<uint, string> missing, IEnumerable<CPlayer_GetLastPlayedTimes_Response.Game> times);
+    IReadOnlyList<OwnedGame> Merge(
+        IReadOnlyList<OwnedGame> reported,
+        IReadOnlyDictionary<uint, string> licensed,
+        IReadOnlyDictionary<uint, string> shared,
+        IEnumerable<CPlayer_GetLastPlayedTimes_Response.Game> times);
 }
 
 /// <inheritdoc />
@@ -60,22 +70,38 @@ internal sealed class OwnershipRules : IOwnershipRules
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<OwnedGame> Merge(IReadOnlyList<OwnedGame> reported, IReadOnlyDictionary<uint, string> missing, IEnumerable<CPlayer_GetLastPlayedTimes_Response.Game> times)
+    public IReadOnlyDictionary<uint, string> Shared(IEnumerable<CFamilyGroups_GetSharedLibraryApps_Response.SharedApp> apps)
+        => apps
+            .Where(x => x.exclude_reason == ESharedLibraryExcludeReason.k_ESharedLibrary_Included && x.app_type == EProtoAppType.k_EAppTypeGame && x.appid != 0)
+            .DistinctBy(x => x.appid)
+            .ToDictionary(x => x.appid, x => string.IsNullOrWhiteSpace(x.name) ? $"App {x.appid}" : x.name);
+
+    /// <inheritdoc />
+    public IReadOnlyList<OwnedGame> Merge(
+        IReadOnlyList<OwnedGame> reported,
+        IReadOnlyDictionary<uint, string> licensed,
+        IReadOnlyDictionary<uint, string> shared,
+        IEnumerable<CPlayer_GetLastPlayedTimes_Response.Game> times)
     {
         Dictionary<uint, CPlayer_GetLastPlayedTimes_Response.Game> played = times.DistinctBy(x => x.appid).ToDictionary(x => (uint)x.appid);
         HashSet<uint> listed = reported.Select(x => x.AppId).ToHashSet();
-        return reported
-            .Concat(missing.Where(x => !listed.Contains(x.Key)).Select(x =>
+
+        OwnedGame Added(uint appId, string name, bool isShared)
+        {
+            CPlayer_GetLastPlayedTimes_Response.Game? record = played.GetValueOrDefault(appId);
+            return new()
             {
-                CPlayer_GetLastPlayedTimes_Response.Game? record = played.GetValueOrDefault(x.Key);
-                return new OwnedGame
-                {
-                    AppId = x.Key,
-                    Name = x.Value,
-                    Playtime = TimeSpan.FromMinutes(record?.playtime_forever ?? 0),
-                    LastPlayed = record is null || record.last_playtime == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(record.last_playtime)
-                };
-            }))
+                AppId = appId,
+                Name = name,
+                IsShared = isShared,
+                Playtime = TimeSpan.FromMinutes(record?.playtime_forever ?? 0),
+                LastPlayed = record is null || record.last_playtime == 0 ? null : DateTimeOffset.FromUnixTimeSeconds(record.last_playtime)
+            };
+        }
+
+        return reported
+            .Concat(licensed.Where(x => !listed.Contains(x.Key)).Select(x => Added(x.Key, x.Value, false)))
+            .Concat(shared.Where(x => !listed.Contains(x.Key) && !licensed.ContainsKey(x.Key)).Select(x => Added(x.Key, x.Value, true)))
             .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

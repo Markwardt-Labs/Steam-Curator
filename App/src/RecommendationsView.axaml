@@ -58,7 +58,7 @@
                           <Run Text=" " />
                           <Run Text="{Binding Entry.RatingText}" />
                         </TextBlock>
-                        <TextBlock Text="IN YOUR LIBRARY" Classes="label accent" IsVisible="{Binding Entry.IsOwned}" />
+                        <TextBlock Text="{Binding Entry.OwnershipText}" Classes="label accent" IsVisible="{Binding Entry.IsOwned}" />
                         <TextBlock Text="{Binding TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" />
                         <ItemsControl ItemsSource="{Binding Screenshots}" Margin="0,4,0,0">

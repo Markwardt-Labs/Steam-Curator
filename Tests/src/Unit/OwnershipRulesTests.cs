@@ -62,7 +62,7 @@ public sealed class OwnershipRulesTests
         OwnedGame[] reported = [new() { AppId = 2, Name = "Beta", Playtime = TimeSpan.FromMinutes(5) }];
         Dictionary<uint, string> missing = new() { [2] = "Renamed", [3] = "Gamma", [1] = "alpha" };
 
-        IReadOnlyList<OwnedGame> games = rules.Merge(reported, missing, [new() { appid = 1, playtime_forever = 90, last_playtime = 86400 }]);
+        IReadOnlyList<OwnedGame> games = rules.Merge(reported, missing, new Dictionary<uint, string>(), [new() { appid = 1, playtime_forever = 90, last_playtime = 86400 }]);
 
         Assert.Equal(["alpha", "Beta", "Gamma"], games.Select(x => x.Name));
         Assert.Equal(TimeSpan.FromMinutes(90), games[0].Playtime);
@@ -71,6 +71,41 @@ public sealed class OwnershipRulesTests
         Assert.Equal(TimeSpan.Zero, games[2].Playtime);
         Assert.Null(games[2].LastPlayed);
     }
+
+    [Fact]
+    public void OnlySharedGamesThatCanBePlayedCount()
+    {
+        IReadOnlyDictionary<uint, string> shared = rules.Shared(
+        [
+            App(1, "Playable"),
+            App(2, "Excluded", reason: ESharedLibraryExcludeReason.k_ESharedLibrary_LicensePrivate),
+            App(3, "Soundtrack", type: EProtoAppType.k_EAppTypeMusicAlbum),
+            App(4, ""),
+            App(1, "Playable twice")
+        ]);
+
+        Assert.Equal(new Dictionary<uint, string> { [1] = "Playable", [4] = "App 4" }, shared);
+    }
+
+    [Fact]
+    public void SharedGamesAreMarkedUnlessAlsoOwned()
+    {
+        OwnedGame[] reported = [new() { AppId = 1, Name = "Reported" }];
+        Dictionary<uint, string> licensed = new() { [2] = "Licensed" };
+        Dictionary<uint, string> shared = new() { [1] = "Reported", [2] = "Licensed", [3] = "Shared" };
+
+        IReadOnlyList<OwnedGame> games = rules.Merge(reported, licensed, shared, [new() { appid = 3, playtime_forever = 30 }]);
+
+        Assert.Equal([("Licensed", false), ("Reported", false), ("Shared", true)], games.Select(x => (x.Name, x.IsShared)));
+        Assert.Equal(TimeSpan.FromMinutes(30), games[2].Playtime);
+    }
+
+    private CFamilyGroups_GetSharedLibraryApps_Response.SharedApp App(
+        uint appId,
+        string name,
+        ESharedLibraryExcludeReason reason = ESharedLibraryExcludeReason.k_ESharedLibrary_Included,
+        EProtoAppType type = EProtoAppType.k_EAppTypeGame)
+        => new() { appid = appId, name = name, exclude_reason = reason, app_type = type };
 
     private PackageLicense License(uint package, uint owner = 7, ELicenseFlags flags = ELicenseFlags.None)
         => new() { PackageId = package, OwnerAccountId = owner, Flags = flags };

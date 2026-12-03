@@ -42,7 +42,7 @@ The header switches between three lists and the recommendations:
 
 | List | Shows | Order |
 | --- | --- | --- |
-| `Library` | Games you own | Most recently played first, never played last |
+| `Library` | Games you own or have shared with you | Most recently played first, never played last |
 | `Wishlist` | Games you have wishlisted | Highest rated first |
 | `All games` | Every game on the store except ignored ones | Highest rated first |
 
@@ -52,9 +52,10 @@ Ratings are the share of positive user reviews. The wishlist ranks them with the
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. `All games` uses the
 store's own review ranking.
 
-Your own list contains the games your account holds a license for, including free games you have added to your
-library, played or not. DLC, demos, tools and games borrowed through Family Sharing or a Steam Family are not
-listed.
+Your library contains the games your account holds a license for, including free games you have added to it,
+played or not, and the games your Steam Family shares with you. Shared games are marked `SHARED`, show your own
+playtime, and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools
+are not listed.
 
 ## Filtering
 
@@ -94,7 +95,7 @@ description and screenshots. Click a card for its full information. `Load more` 
 - The filters apply to both sides: only your appraised games that pass them are compared against, and only games
   that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
-- Games you have appraised or ignored are never suggested. Games you own or have wishlisted can be.
+- Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be.
 - Only released games are suggested.
 - After changing filters or appraisals, press `Find recommendations` again.
 
@@ -102,7 +103,7 @@ description and screenshots. Click a card for its full information. `Load more` 
 
 The `Wishlist` and `Ignore` buttons on each game, in the lists and on its information screen, change your
 Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
-until you change lists or filters. Owned games cannot be added to the wishlist.
+until you change lists or filters. Games you own cannot be added to the wishlist.
 
 The buttons are disabled while refreshing, and when your wishlist and ignored games could not be read.
 

@@ -85,7 +85,11 @@
                       <Button Classes="row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
                         <Grid ColumnDefinitions="*,150,90">
                           <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Name}" FontSize="14" Foreground="White" TextTrimming="CharacterEllipsis" />
+                            <DockPanel>
+                              <TextBlock DockPanel.Dock="Right" Classes="label accent" Text="SHARED" Margin="6,0,0,0" VerticalAlignment="Center"
+                                         ToolTip.Tip="Shared with you through your Steam Family" IsVisible="{Binding IsShared}" />
+                              <TextBlock Text="{Binding Name}" FontSize="14" Foreground="White" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
                             <TextBlock Text="{Binding TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
                           </StackPanel>
                           <StackPanel Grid.Column="1" VerticalAlignment="Center">

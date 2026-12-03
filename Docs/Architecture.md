@@ -5,16 +5,21 @@
 SteamKit2 signs in as a Steam client would, so a user needs only their login. The Web API alternative needs
 an API key and a public or own profile id. The trade-off is that the app handles the user's password.
 
-## Owned games from two sources
+## Library from three sources
 
 The `Player.GetOwnedGames` service call returns names and playtime directly, but leaves out some games the
 account owns. So the account's licenses are also resolved to applications through PICS, and any game found
 only that way is added, with its playtime from `Player.ClientGetLastPlayedTimes`. Only applications the first
 call did not name are read about, which keeps the extra requests to mostly DLC and tools.
 
-A license counts only if it is the account's own and in force, which leaves out shared, expired, cancelled and
+A license counts only if it is the account's own and in force, which leaves out borrowed, expired, cancelled and
 free weekend ones, and the package every account holds. Of its applications only those typed as games are added.
-If the licenses cannot be checked, the first list is shown with a warning that it may be incomplete.
+
+Shared games come from the `FamilyGroups` service, which is asked for the account's family and then for what the
+others in it share. Only games it does not mark as excluded from sharing are added. Borrowed licenses were not
+used for this, since they would not say which games can actually be played.
+
+A source that fails costs only its own games: the rest are shown with a warning.
 
 ## Store requests for what SteamKit2 lacks
 

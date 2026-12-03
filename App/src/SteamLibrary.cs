@@ -1,24 +1,24 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>Reads the games owned by a Steam account.</summary>
+/// <summary>Reads the games a Steam account owns or has shared with it.</summary>
 internal interface ISteamLibrary
 {
-    /// <summary>Signs in to Steam with a password, reads the owned games and disconnects.</summary>
+    /// <summary>Signs in to Steam with a password, reads the owned and shared games and disconnects.</summary>
     /// <param name="username">The account name.</param>
     /// <param name="password">The account password. It is never stored.</param>
     /// <param name="authenticator">Answers Steam Guard challenges.</param>
     /// <param name="progress">Receives a description of each stage.</param>
     /// <param name="cancellation">Abandons the sign in.</param>
-    /// <returns>The owned games, the web sign in and the session that can sign in again.</returns>
+    /// <returns>The games, the web sign in and the session that can sign in again.</returns>
     /// <exception cref="SteamLibraryException">Steam could not be reached or refused a request.</exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
     Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default);
 
-    /// <summary>Signs in to Steam with a saved session, reads the owned games and disconnects.</summary>
+    /// <summary>Signs in to Steam with a saved session, reads the owned and shared games and disconnects.</summary>
     /// <param name="session">The session from an earlier sign in.</param>
     /// <param name="progress">Receives a description of each stage.</param>
     /// <param name="cancellation">Abandons the sign in.</param>
-    /// <returns>The owned games and the web sign in.</returns>
+    /// <returns>The games and the web sign in.</returns>
     /// <exception cref="SteamLibraryException">
     /// Steam could not be reached or refused a request. <see cref="SteamLibraryException.IsSessionRejected"/> tells
     /// whether the session is no longer usable.
@@ -34,6 +34,7 @@ internal sealed class SteamLibrary : ISteamLibrary
     private readonly int connectionAttempts = 5;
     private readonly IOwnershipRules ownership = new OwnershipRules();
     private readonly ILicensedGames licensedGames = new LicensedGames(new OwnershipRules());
+    private readonly ISharedGames sharedGames = new SharedGames(new OwnershipRules());
 
     /// <inheritdoc />
     public Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default)
@@ -185,13 +186,13 @@ internal sealed class SteamLibrary : ISteamLibrary
                 throw SteamLibraryException.FromResult(response.Result);
             }
 
-            progress?.Report("Checking your licenses...");
-            (IReadOnlyList<OwnedGame> games, string? problem) = await AddLicensed(
+            progress?.Report("Checking your licenses and shared games...");
+            (IReadOnlyList<OwnedGame> games, string? problem) = await Complete(
                 Convert(response.Body.games),
                 licenses.Task,
-                logon.ClientSteamID!.AccountID,
+                logon.ClientSteamID!,
                 apps,
-                player,
+                messages,
                 session.Token);
 
             WebSignIn? web = await SignInToWeb(client, logon.ClientSteamID!, saved.RefreshToken, session.Token);
@@ -225,45 +226,67 @@ internal sealed class SteamLibrary : ISteamLibrary
         }
     }
 
-    // Steam's list of owned games leaves some out, so the licenses are checked for any it did not name.
-    private async Task<(IReadOnlyList<OwnedGame> Games, string? Problem)> AddLicensed(
+    // Steam's list of owned games leaves some out and has none that are only shared, so both are looked up as well.
+    // Each lookup that fails costs only its own games.
+    private async Task<(IReadOnlyList<OwnedGame> Games, string? Problem)> Complete(
         IReadOnlyList<OwnedGame> reported,
         Task<IReadOnlyList<PackageLicense>> licenses,
-        uint accountId,
+        SteamID steamId,
         SteamApps apps,
-        Player player,
+        SteamUnifiedMessages messages,
         CancellationToken cancellation = default)
     {
-        IReadOnlyDictionary<uint, string> missing;
+        List<string> problems = [];
+        IReadOnlyDictionary<uint, string> none = new Dictionary<uint, string>();
+        IReadOnlyDictionary<uint, string> licensed = await Attempt(
+            async () => await licensedGames.Read(
+                apps,
+                ownership.Held(await licenses.WaitAsync(timeout, cancellation), steamId.AccountID),
+                reported.Select(x => x.AppId).ToHashSet(),
+                cancellation),
+            none,
+            "Some owned games may be missing, because your licenses could not be checked.",
+            problems,
+            cancellation);
+        IReadOnlyDictionary<uint, string> shared = await Attempt(
+            () => sharedGames.Read(messages, steamId.ConvertToUInt64(), cancellation),
+            none,
+            "Shared games are missing, because your Steam Family could not be read.",
+            problems,
+            cancellation);
+        IReadOnlyList<CPlayer_GetLastPlayedTimes_Response.Game> times = licensed.Count + shared.Count == 0
+            ? []
+            : await Attempt(
+                () => ReadPlayTimes(messages.CreateService<Player>(), cancellation),
+                [],
+                "The playtime of some games could not be read.",
+                problems,
+                cancellation);
+
+        return (
+            ownership.Merge(reported, licensed, shared, times),
+            problems.Count == 0 ? null : $"{string.Join(" ", problems)} Press Refresh to try again.");
+    }
+
+    private async Task<T> Attempt<T>(Func<Task<T>> read, T fallback, string problem, List<string> problems, CancellationToken cancellation = default)
+    {
         try
         {
-            IReadOnlyList<PackageLicense> held = ownership.Held(await licenses.WaitAsync(timeout, cancellation), accountId);
-            missing = await licensedGames.Read(apps, held, reported.Select(x => x.AppId).ToHashSet(), cancellation);
+            return await read();
         }
-        catch (Exception) when (!cancellation.IsCancellationRequested)
+        catch (Exception exception) when (!cancellation.IsCancellationRequested)
         {
-            return (reported, "Some owned games may be missing, because your licenses could not be checked. Press Refresh to try again.");
+            // Steam's own reason helps to tell a refusal from a passing failure.
+            problems.Add(exception is SteamLibraryException ? $"{problem} {exception.Message}" : problem);
+            return fallback;
         }
+    }
 
-        if (missing.Count == 0)
-        {
-            return (reported, null);
-        }
-
-        try
-        {
-            SteamUnifiedMessages.ServiceMethodResponse<CPlayer_GetLastPlayedTimes_Response> times =
-                await player.ClientGetLastPlayedTimes(new CPlayer_GetLastPlayedTimes_Request { min_last_played = 0 }).ToTask().WaitAsync(cancellation);
-            if (times.Result == EResult.OK)
-            {
-                return (ownership.Merge(reported, missing, times.Body.games), null);
-            }
-        }
-        catch (Exception) when (!cancellation.IsCancellationRequested)
-        {
-        }
-
-        return (ownership.Merge(reported, missing, []), "The playtime of some games could not be read. Press Refresh to try again.");
+    private async Task<IReadOnlyList<CPlayer_GetLastPlayedTimes_Response.Game>> ReadPlayTimes(Player player, CancellationToken cancellation = default)
+    {
+        SteamUnifiedMessages.ServiceMethodResponse<CPlayer_GetLastPlayedTimes_Response> response =
+            await player.ClientGetLastPlayedTimes(new CPlayer_GetLastPlayedTimes_Request { min_last_played = 0 }).ToTask().WaitAsync(cancellation);
+        return response.Result == EResult.OK ? response.Body.games : throw new SteamLibraryException($"Steam returned an error: {response.Result}.");
     }
 
     private async Task<WebSignIn?> SignInToWeb(SteamClient client, SteamID steamId, string refreshToken, CancellationToken cancellation = default)

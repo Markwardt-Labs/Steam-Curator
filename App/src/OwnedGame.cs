@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A game owned by the signed in account.</summary>
+/// <summary>A game in the signed in account's library: one it owns or one shared with it.</summary>
 internal sealed record OwnedGame
 {
     /// <summary>Gets the Steam application id.</summary>
@@ -8,6 +8,9 @@ internal sealed record OwnedGame
 
     /// <summary>Gets the game's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>Gets whether the game is only shared with the account, through its Steam Family.</summary>
+    public bool IsShared { get; init; }
 
     /// <summary>Gets the total time the account has played the game.</summary>
     public TimeSpan Playtime { get; init; }

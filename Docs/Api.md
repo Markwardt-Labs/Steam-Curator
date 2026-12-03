@@ -6,7 +6,8 @@ internal surface the UI is built on.
 ## Shape
 
 Three types talk to Steam. `ISteamLibrary` signs in over the Steam network protocol: one call takes a
-password login or a saved `SteamSession` and returns the owned games, a web sign in and the account's country;
+password login or a saved `SteamSession` and returns the owned and shared games, a web sign in and the account's
+country;
 no connection outlives it. `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
 wishlist and ignored games. `IImageLoader` downloads pictures. A password login also returns the session, which
 `ISessionStore` keeps between runs. Appraisals never leave the machine and are kept by `IAppraisalStore`.
@@ -25,7 +26,7 @@ onto the UI thread.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
    A rejected code is asked for again.
 5. The library logs on with the token, requests the owned games, adds any that only the account's licenses
-   show, requests a web access token, logs off and disconnects.
+   show and those its family shares, requests a web access token, logs off and disconnects.
 6. The view model clears the password, resets the prompt and, after a password login, saves the session.
    Failing to save only shows a warning. It then opens the library view model.
 7. The library view model reads the account's appraisals, shows the owned games, then reads the tag names, the

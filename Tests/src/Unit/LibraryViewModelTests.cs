@@ -206,6 +206,19 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task SharedGamesAreListedAndCanStillBeWishlisted()
+    {
+        await Open(Owned(1, "Alpha", 2) with { IsShared = true }, Owned(2, "Beta", 1));
+
+        Assert.Equal(["Alpha", "Beta"], Names());
+        Assert.True(library.Games[0].IsShared);
+        Assert.True(library.Games[0].CanWishlist);
+        Assert.Equal("SHARED WITH YOU", library.Games[0].OwnershipText);
+        Assert.False(library.Games[1].CanWishlist);
+        Assert.Equal("IN YOUR LIBRARY", library.Games[1].OwnershipText);
+    }
+
+    [Fact]
     public async Task WithoutAWebSignInTheOwnedGamesStillShowButNothingCanChange()
     {
         await library.Open(test.Session, new() { Session = test.Session, Games = [Owned(1, "Alpha", 1)] });
