@@ -32,6 +32,8 @@ internal sealed class SteamLibrary : ISteamLibrary
 {
     private readonly TimeSpan timeout = TimeSpan.FromSeconds(30);
     private readonly int connectionAttempts = 5;
+    private readonly IOwnershipRules ownership = new OwnershipRules();
+    private readonly ILicensedGames licensedGames = new LicensedGames(new OwnershipRules());
 
     /// <inheritdoc />
     public Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default)
@@ -87,10 +89,14 @@ internal sealed class SteamLibrary : ISteamLibrary
         CallbackManager callbacks = new(client);
         SteamUser user = client.GetHandler<SteamUser>()!;
         SteamUnifiedMessages messages = client.GetHandler<SteamUnifiedMessages>()!;
+        SteamApps apps = client.GetHandler<SteamApps>()!;
 
         // True once the current attempt connects, false if it is dropped first.
         TaskCompletionSource<bool> connection = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<SteamUser.LoggedOnCallback> loggedOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Steam sends this unasked after a logon.
+        TaskCompletionSource<IReadOnlyList<PackageLicense>> licenses = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // Canceled by the caller or by losing the connection, so that no wait below outlives either.
         using CancellationTokenSource session = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -104,6 +110,15 @@ internal sealed class SteamLibrary : ISteamLibrary
             }
         });
         using IDisposable onLoggedOn = callbacks.Subscribe<SteamUser.LoggedOnCallback>(callback => loggedOn.TrySetResult(callback));
+        using IDisposable onLicenses = callbacks.Subscribe<SteamApps.LicenseListCallback>(callback =>
+        {
+            if (callback.Result == EResult.OK)
+            {
+                licenses.TrySetResult(callback.LicenseList
+                    .Select(x => new PackageLicense { PackageId = x.PackageID, OwnerAccountId = x.OwnerAccountID, Flags = x.LicenseFlags, AccessToken = x.AccessToken })
+                    .ToList());
+            }
+        });
         using IDisposable onLoggedOff = callbacks.Subscribe<SteamUser.LoggedOffCallback>(_ => session.Cancel());
 
         Task pump = Pump(callbacks, pumping.Token);
@@ -170,12 +185,22 @@ internal sealed class SteamLibrary : ISteamLibrary
                 throw SteamLibraryException.FromResult(response.Result);
             }
 
+            progress?.Report("Checking your licenses...");
+            (IReadOnlyList<OwnedGame> games, string? problem) = await AddLicensed(
+                Convert(response.Body.games),
+                licenses.Task,
+                logon.ClientSteamID!.AccountID,
+                apps,
+                player,
+                session.Token);
+
             WebSignIn? web = await SignInToWeb(client, logon.ClientSteamID!, saved.RefreshToken, session.Token);
             user.LogOff();
             return new()
             {
                 Session = saved,
-                Games = Convert(response.Body.games),
+                Games = games,
+                Problem = problem,
                 Web = web,
                 Country = string.IsNullOrEmpty(logon.IPCountryCode) ? "US" : logon.IPCountryCode
             };
@@ -198,6 +223,47 @@ internal sealed class SteamLibrary : ISteamLibrary
             await pumping.CancelAsync();
             await pump.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
+    }
+
+    // Steam's list of owned games leaves some out, so the licenses are checked for any it did not name.
+    private async Task<(IReadOnlyList<OwnedGame> Games, string? Problem)> AddLicensed(
+        IReadOnlyList<OwnedGame> reported,
+        Task<IReadOnlyList<PackageLicense>> licenses,
+        uint accountId,
+        SteamApps apps,
+        Player player,
+        CancellationToken cancellation = default)
+    {
+        IReadOnlyDictionary<uint, string> missing;
+        try
+        {
+            IReadOnlyList<PackageLicense> held = ownership.Held(await licenses.WaitAsync(timeout, cancellation), accountId);
+            missing = await licensedGames.Read(apps, held, reported.Select(x => x.AppId).ToHashSet(), cancellation);
+        }
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+            return (reported, "Some owned games may be missing, because your licenses could not be checked. Press Refresh to try again.");
+        }
+
+        if (missing.Count == 0)
+        {
+            return (reported, null);
+        }
+
+        try
+        {
+            SteamUnifiedMessages.ServiceMethodResponse<CPlayer_GetLastPlayedTimes_Response> times =
+                await player.ClientGetLastPlayedTimes(new CPlayer_GetLastPlayedTimes_Request { min_last_played = 0 }).ToTask().WaitAsync(cancellation);
+            if (times.Result == EResult.OK)
+            {
+                return (ownership.Merge(reported, missing, times.Body.games), null);
+            }
+        }
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+        }
+
+        return (ownership.Merge(reported, missing, []), "The playtime of some games could not be read. Press Refresh to try again.");
     }
 
     private async Task<WebSignIn?> SignInToWeb(SteamClient client, SteamID steamId, string refreshToken, CancellationToken cancellation = default)

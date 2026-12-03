@@ -52,8 +52,9 @@ Ratings are the share of positive user reviews. The wishlist ranks them with the
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. `All games` uses the
 store's own review ranking.
 
-Your own list contains free games you have played. DLC, tools and games borrowed through Family Sharing are
-not listed.
+Your own list contains the games your account holds a license for, including free games you have added to your
+library, played or not. DLC, demos, tools and games borrowed through Family Sharing or a Steam Family are not
+listed.
 
 ## Filtering
 

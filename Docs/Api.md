@@ -24,8 +24,8 @@ onto the UI thread.
 3. The library connects, trying up to five times, then starts a persistent credentials authentication session.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
    A rejected code is asked for again.
-5. The library logs on with the token, requests the owned games and a web access token, logs off and
-   disconnects.
+5. The library logs on with the token, requests the owned games, adds any that only the account's licenses
+   show, requests a web access token, logs off and disconnects.
 6. The view model clears the password, resets the prompt and, after a password login, saves the session.
    Failing to save only shows a warning. It then opens the library view model.
 7. The library view model reads the account's appraisals, shows the owned games, then reads the tag names, the

@@ -408,6 +408,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             pending = null;
             web = signIn.Web;
             country = signIn.Country;
+            if (signIn.Problem is not null)
+            {
+                problems.Add(signIn.Problem);
+            }
+
             ApplyOwned(signIn.Games);
             ShowLocalList();
 

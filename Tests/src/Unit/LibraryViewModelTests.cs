@@ -306,6 +306,15 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task SaysWhenTheOwnedGamesMayBeIncomplete()
+    {
+        await library.Open(test.Session, test.SignIn(Owned(1, "Alpha", 1)) with { Problem = "Some may be missing." });
+
+        Assert.Equal(["Alpha"], Names());
+        Assert.Equal("Some may be missing.", library.ErrorMessage);
+    }
+
+    [Fact]
     public async Task SavedAppraisalsAreShownAndChangesAreSaved()
     {
         test.Appraisals[1] = Appraisal.Love;
