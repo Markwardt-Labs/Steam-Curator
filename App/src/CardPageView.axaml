@@ -21,7 +21,43 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="app:IGameCard">
-            <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
+            <Border Name="Card" Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
+              <!-- On the whole card, so that a right click anywhere on it, its buttons included, opens the menu. -->
+              <Border.ContextFlyout>
+                <MenuFlyout>
+                  <MenuItem Header="Favorite" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Favorite}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Love" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Love}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Love}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Like" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Like}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Like}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Dislike" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Dislike}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Dislike}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Hate" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Hate}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Hate}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="No appraisal" Command="{Binding Entry.AppraiseCommand}" />
+                  <Separator />
+                  <MenuItem Header="{Binding Entry.WishlistActionText}" Command="{Binding Entry.ToggleWishlistCommand}"
+                            IsVisible="{Binding Entry.CanWishlist}" />
+                  <MenuItem Header="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
+                </MenuFlyout>
+              </Border.ContextFlyout>
+
               <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Margin="10,4,10,10" Spacing="6">
                   <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"

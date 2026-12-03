@@ -230,6 +230,72 @@ public sealed class LibraryViewTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void RightClickingACardOffersAppraisalWishlistAndIgnore()
+    {
+        Open();
+        Click(Find<Button>("WishlistTab"));
+
+        MenuFlyout menu = RightClick(Cards().Single());
+
+        Assert.True(menu.IsOpen);
+        Assert.Null(library.Details);
+        List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(
+            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist", "Ignore"],
+            items.Select(x => x.Header));
+        Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
+
+        Choose(items[1]);
+        Choose(items[6]);
+        Choose(items[7]);
+
+        test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
+        test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
+        test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
+        Assert.Equal("Add to wishlist", items[6].Header);
+        Assert.Equal("Unignore", items[7].Header);
+
+        // Only the appraisal the game has is ticked.
+        Assert.Equal(["Love"], items.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Choose(items[5]);
+        Assert.DoesNotContain(items, x => x.Icon is TextBlock { IsVisible: true });
+        menu.Hide();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheMenuOpensFromACardsButtonsTooAndOffersNoWishlistForAnOwnedGame()
+    {
+        Open();
+        Button ignore = Games().GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("ignore"));
+
+        MenuFlyout menu = RightClick(ignore);
+
+        Assert.True(menu.IsOpen);
+        Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Add to wishlist")).IsVisible);
+        test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        menu.Hide();
+        window.Close();
+    }
+
+    private MenuFlyout RightClick(Control control)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Point center = control.TranslatePoint(new(control.Bounds.Width / 2, Math.Min(control.Bounds.Height / 2, 40)), window)!.Value;
+        window.MouseDown(center, MouseButton.Right);
+        window.MouseUp(center, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Border card = control.GetVisualAncestors().OfType<Border>().First(x => x.Name == "Card");
+        return Assert.IsType<MenuFlyout>(card.ContextFlyout);
+    }
+
+    private void Choose(MenuItem item)
+    {
+        item.Command!.Execute(item.CommandParameter);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private void Open()
     {
         window.Show();

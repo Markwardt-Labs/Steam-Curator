@@ -57,6 +57,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the label of the wishlist button.</summary>
     string WishlistText { get; }
 
+    /// <summary>Gets what choosing to change the wishlist from a menu does.</summary>
+    string WishlistActionText { get; }
+
     /// <summary>Gets the label of the ignore button.</summary>
     string IgnoreText { get; }
 
@@ -170,6 +173,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string WishlistText => IsWishlisted ? "♥ Wishlisted" : "♡ Wishlist";
 
     /// <inheritdoc />
+    public string WishlistActionText => IsWishlisted ? "Remove from wishlist" : "Add to wishlist";
+
+    /// <inheritdoc />
     public string IgnoreText => IsIgnored ? "Unignore" : "Ignore";
 
     /// <inheritdoc />
@@ -206,6 +212,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     partial void OnIsWishlistedChanged(bool value)
     {
         OnPropertyChanged(nameof(WishlistText));
+        OnPropertyChanged(nameof(WishlistActionText));
         OnPropertyChanged(nameof(CanWishlist));
     }
 

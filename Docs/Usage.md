@@ -41,7 +41,8 @@ Steam account's security settings.
 
 The header switches between three lists and the recommendations. Each is a grid of cards showing a game's
 banner, title, rating, tags, description and screenshots, with how long you have played it and when you last did
-if it is in your library. Click a card for the game's full information.
+if it is in your library. Click a card for the game's full information, or right click it to appraise, wishlist
+or ignore the game.
 
 | List | Shows | Order |
 | --- | --- | --- |
@@ -87,7 +88,7 @@ screenshots, and a link to its store page. `Back to list` returns to the page an
 
 ## Appraisals
 
-Use the appraisal button on a game's card or information screen, to mark it
+Use the appraisal button on a game's card or information screen, or the card's right click menu,, to mark it
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
@@ -115,7 +116,8 @@ pages like the lists.
 
 ## Wishlist and ignored games
 
-The `Wishlist` and `Ignore` buttons on each game's card and information screen change your
+The `Wishlist` and `Ignore` buttons on each game's card and information screen, and the same choices in the
+card's right click menu, change your
 Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
 until you change lists or filters. Games you own cannot be added to the wishlist.
 
