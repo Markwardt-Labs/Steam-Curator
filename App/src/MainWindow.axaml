@@ -5,82 +5,151 @@
         x:ClassModifier="internal"
         x:DataType="app:IMainViewModel"
         Title="Steam Curator"
-        Width="720"
-        Height="600"
-        MinWidth="480"
+        WindowDecorations="None"
+        Width="900"
+        Height="640"
+        MinWidth="560"
         MinHeight="480">
+  <Window.Styles>
+    <!-- A maximized window has nothing to resize and no edge to outline. -->
+    <Style Selector="Border#Frame">
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Window[WindowState=Maximized] Border#Frame">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Window[WindowState=Maximized] :is(app|ResizeGrips)">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector=":is(app|TitleBar) Path#RestoreIcon">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window[WindowState=Maximized] :is(app|TitleBar) Path#RestoreIcon">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Window[WindowState=Maximized] :is(app|TitleBar) Path#MaximizeIcon">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </Window.Styles>
+
   <Panel>
-    <ScrollViewer IsVisible="{Binding !IsSignedIn}">
-      <StackPanel Width="340" Margin="16" Spacing="10" VerticalAlignment="Center">
-        <TextBlock Text="Sign in to Steam" FontSize="24" HorizontalAlignment="Center" />
-        <TextBox Name="UsernameBox" PlaceholderText="Account name" Text="{Binding Username}" IsEnabled="{Binding !IsBusy}" />
-        <TextBox Name="PasswordBox" PlaceholderText="Password" PasswordChar="*" Text="{Binding Password}" IsEnabled="{Binding !IsBusy}" />
-        <Button Name="SignInButton" Content="Sign in" IsDefault="True" Command="{Binding SignInCommand}"
-                IsVisible="{Binding !IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-        <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
-                IsVisible="{Binding IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-        <StackPanel Spacing="10">
-          <StackPanel.IsVisible>
-            <MultiBinding Converter="{x:Static BoolConverters.And}">
-              <Binding Path="!IsBusy" />
-              <Binding Path="SavedAccountName" Converter="{x:Static ObjectConverters.IsNotNull}" />
-            </MultiBinding>
-          </StackPanel.IsVisible>
-          <Button Name="ResumeButton" Command="{Binding ResumeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
-            <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
-            <TextBlock Text="{Binding SavedAccountName, StringFormat='Continue as {0}'}" TextTrimming="CharacterEllipsis" />
-          </Button>
-          <Button Name="ForgetButton" Content="Forget saved sign in" Command="{Binding SignOutCommand}"
-                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-        </StackPanel>
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
-        <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" />
+    <Border Name="Frame" BorderBrush="{DynamicResource FrameBrush}">
+      <DockPanel>
+        <app:TitleBar x:Name="Caption" DockPanel.Dock="Top" />
 
-        <StackPanel Spacing="8" IsVisible="{Binding Guard.Message, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Name="GuardMessage" Text="{Binding Guard.Message}" TextWrapping="Wrap" />
-          <TextBox Name="CodeBox" PlaceholderText="Steam Guard code" Text="{Binding Guard.Code}" IsVisible="{Binding Guard.IsCodeRequested}">
-            <TextBox.KeyBindings>
-              <KeyBinding Gesture="Enter" Command="{Binding Guard.SubmitCodeCommand}" />
-            </TextBox.KeyBindings>
-          </TextBox>
-          <Button Name="SubmitCodeButton" Content="Submit code" Command="{Binding Guard.SubmitCodeCommand}" IsVisible="{Binding Guard.IsCodeRequested}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Guard.IsConfirmationRequested}">
-            <Button Name="ApproveButton" Content="Approve in app" Command="{Binding Guard.ApproveInAppCommand}" />
-            <Button Name="EnterCodeButton" Content="Enter a code" Command="{Binding Guard.EnterCodeCommand}" />
-          </StackPanel>
-        </StackPanel>
+        <Panel>
+          <ScrollViewer IsVisible="{Binding !IsSignedIn}" Background="{DynamicResource PageBrush}">
+            <StackPanel Width="360" Margin="16,24" Spacing="12" VerticalAlignment="Center">
+              <TextBlock Classes="heading" Text="SIGN IN" Margin="0,0,0,8" />
 
-        <TextBlock Name="ErrorText" Text="{Binding ErrorMessage}" Foreground="OrangeRed" TextWrapping="Wrap"
-                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Text="Your password is never saved. You stay signed in until you sign out." FontSize="12" Opacity="0.6"
-                   TextWrapping="Wrap" TextAlignment="Center" />
-      </StackPanel>
-    </ScrollViewer>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="label accent" Text="SIGN IN WITH ACCOUNT NAME" />
+                <TextBox Name="UsernameBox" AutomationProperties.Name="Account name" Text="{Binding Username}" IsEnabled="{Binding !IsBusy}" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Classes="label" Text="PASSWORD" />
+                <TextBox Name="PasswordBox" AutomationProperties.Name="Password" PasswordChar="*" Text="{Binding Password}" IsEnabled="{Binding !IsBusy}" />
+              </StackPanel>
 
-    <DockPanel Margin="16" IsVisible="{Binding IsSignedIn}">
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
-        <TextBox Name="FilterBox" PlaceholderText="Filter by name" Text="{Binding Filter}" />
-        <Button Name="SignOutButton" Grid.Column="1" Content="Sign out" Command="{Binding SignOutCommand}" />
-      </Grid>
-      <TextBlock Name="SummaryText" DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="0,8,0,0" />
-      <TextBlock Name="WarningText" DockPanel.Dock="Top" Text="{Binding Warning}" Foreground="Orange" TextWrapping="Wrap" Margin="0,0,0,8"
-                 IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,0,24,4">
-        <TextBlock Text="Name" FontWeight="Bold" />
-        <TextBlock Grid.Column="1" Text="Playtime" FontWeight="Bold" HorizontalAlignment="Right" />
-        <TextBlock Grid.Column="2" Text="Last played" FontWeight="Bold" HorizontalAlignment="Right" />
-      </Grid>
-      <ListBox Name="GameList" ItemsSource="{Binding Games}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="app:OwnedGame">
-            <Grid ColumnDefinitions="*,100,100">
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-              <TextBlock Grid.Column="1" Text="{Binding PlaytimeText}" HorizontalAlignment="Right" />
-              <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" HorizontalAlignment="Right" />
-            </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </DockPanel>
+              <Button Name="SignInButton" Classes="primary" Content="Sign in" IsDefault="True" Command="{Binding SignInCommand}"
+                      IsVisible="{Binding !IsBusy}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+              <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
+                      IsVisible="{Binding IsBusy}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+
+              <StackPanel Spacing="8">
+                <StackPanel.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!IsBusy" />
+                    <Binding Path="SavedAccountName" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                  </MultiBinding>
+                </StackPanel.IsVisible>
+                <Button Name="ResumeButton" Command="{Binding ResumeCommand}" HorizontalAlignment="Stretch">
+                  <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
+                  <TextBlock Text="{Binding SavedAccountName, StringFormat='Continue as {0}'}" TextTrimming="CharacterEllipsis" />
+                </Button>
+                <Button Name="ForgetButton" Classes="link" Content="Forget saved sign in" Command="{Binding SignOutCommand}"
+                        HorizontalAlignment="Center" />
+              </StackPanel>
+
+              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+              <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" />
+
+              <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" Padding="14"
+                      IsVisible="{Binding Guard.Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="label accent" Text="STEAM GUARD" />
+                  <TextBlock Name="GuardMessage" Text="{Binding Guard.Message}" TextWrapping="Wrap" />
+                  <TextBox Name="CodeBox" AutomationProperties.Name="Steam Guard code" PlaceholderText="Code" Text="{Binding Guard.Code}"
+                           IsVisible="{Binding Guard.IsCodeRequested}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding Guard.SubmitCodeCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Name="SubmitCodeButton" Classes="primary" Content="Submit code" Command="{Binding Guard.SubmitCodeCommand}"
+                          IsVisible="{Binding Guard.IsCodeRequested}" HorizontalAlignment="Stretch" />
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding Guard.IsConfirmationRequested}">
+                    <Button Name="ApproveButton" Classes="primary" Content="Approve in app" Command="{Binding Guard.ApproveInAppCommand}"
+                            HorizontalAlignment="Stretch" />
+                    <Button Name="EnterCodeButton" Grid.Column="1" Content="Enter a code" Command="{Binding Guard.EnterCodeCommand}"
+                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <TextBlock Name="ErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                         TextAlignment="Center" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <TextBlock Text="Your password is never saved. You stay signed in until you sign out." FontSize="11"
+                         Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+          </ScrollViewer>
+
+          <DockPanel IsVisible="{Binding IsSignedIn}" Background="{DynamicResource PageBrush}">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="16,8">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,3" Padding="0,4">
+                  <TextBlock Text="LIBRARY" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                </Border>
+                <TextBlock Name="AccountText" Grid.Column="1" Text="{Binding Username}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="White" FontWeight="SemiBold" />
+                <Button Name="SignOutButton" Grid.Column="2" Classes="link" Content="Sign out" Command="{Binding SignOutCommand}"
+                        VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" Padding="16,6">
+              <TextBlock Name="SummaryText" Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+            </Border>
+
+            <TextBox Name="FilterBox" DockPanel.Dock="Top" AutomationProperties.Name="Search by name" PlaceholderText="Search by name"
+                     Text="{Binding Filter}" Width="320" HorizontalAlignment="Left" Margin="16,12" />
+            <TextBlock Name="WarningText" DockPanel.Dock="Top" Text="{Binding Warning}" Foreground="{DynamicResource WarningBrush}"
+                       TextWrapping="Wrap" Margin="16,0,16,8"
+                       IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1" Margin="16,0" Padding="12,0,12,6">
+              <Grid ColumnDefinitions="*,110,110">
+                <TextBlock Classes="label" Text="NAME" />
+                <TextBlock Classes="label" Grid.Column="1" Text="PLAYTIME" HorizontalAlignment="Right" />
+                <TextBlock Classes="label" Grid.Column="2" Text="LAST PLAYED" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+
+            <ListBox Name="GameList" Classes="games" Margin="16,0,16,8" ItemsSource="{Binding Games}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:OwnedGame">
+                  <Grid ColumnDefinitions="*,110,110">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Text="{Binding PlaytimeText}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" HorizontalAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+    <app:ResizeGrips x:Name="Grips" />
   </Panel>
 </Window>

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Markwardt.SteamCurator.ResizeGrips"
+             x:ClassModifier="internal">
+  <UserControl.Styles>
+    <Style Selector="Border">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+  <!-- The panel has no background, so only the strips along the edges take the pointer. Corners come last, on top. -->
+  <Panel Name="Edges">
+    <Border Tag="North" Height="5" VerticalAlignment="Top" Cursor="TopSide" />
+    <Border Tag="South" Height="5" VerticalAlignment="Bottom" Cursor="BottomSide" />
+    <Border Tag="West" Width="5" HorizontalAlignment="Left" Cursor="LeftSide" />
+    <Border Tag="East" Width="5" HorizontalAlignment="Right" Cursor="RightSide" />
+    <Border Tag="NorthWest" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="TopLeftCorner" />
+    <Border Tag="NorthEast" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Cursor="TopRightCorner" />
+    <Border Tag="SouthWest" Width="8" Height="8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Cursor="BottomLeftCorner" />
+    <Border Tag="SouthEast" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="BottomRightCorner" />
+  </Panel>
+</UserControl>

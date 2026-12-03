@@ -23,6 +23,19 @@ trade-off is that other programs running as the same user can read the token.
 A token is deleted only when Steam answers a logon with a lasting refusal. Network and service failures keep
 it, so being offline does not sign the user out.
 
+## Own title bar
+
+The window turns off system decorations and draws its own title bar and resize edges, so that it has the look
+of the Steam client from edge to edge. Moving and resizing are still handed to the window manager. Extending
+the client area into the system decorations was not used, in favor of one code path for every platform. The
+trade-off is that window features the system draws itself, such as its title bar menu, are not available.
+
+## Look of the Steam client
+
+The colors and control looks imitate Steam without using Valve's logo, fonts or images, which are not the
+project's to redistribute. The theme overrides Fluent's brushes where it can, so controls keep their states,
+and styles control parts only for looks that Fluent has no brush for.
+
 ## One connection per load
 
 Each load creates a client and tears it down afterwards, so there is no reconnect or session state to

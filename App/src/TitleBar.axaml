@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Markwardt.SteamCurator.TitleBar"
+             x:ClassModifier="internal">
+  <!-- The background makes the empty space take the pointer, so the window can be dragged by it. -->
+  <Grid Name="Bar" Height="32" ColumnDefinitions="*,Auto,Auto,Auto" Background="{DynamicResource ChromeBrush}">
+    <TextBlock Text="STEAM CURATOR" Margin="12,0" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" LetterSpacing="2"
+               Foreground="{DynamicResource TextBrush}" IsHitTestVisible="False" />
+    <Button Name="MinimizeButton" Grid.Column="1" Classes="caption" ToolTip.Tip="Minimize" AutomationProperties.Name="Minimize">
+      <Path Data="M0,5.5 H10" />
+    </Button>
+    <Button Name="MaximizeButton" Grid.Column="2" Classes="caption" ToolTip.Tip="Maximize or restore" AutomationProperties.Name="Maximize or restore">
+      <Panel>
+        <Path Name="MaximizeIcon" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+        <Path Name="RestoreIcon" Data="M0.5,2.5 H7.5 V9.5 H0.5 Z M2.5,2.5 V0.5 H9.5 V7.5 H7.5" />
+      </Panel>
+    </Button>
+    <Button Name="CloseButton" Grid.Column="3" Classes="caption close" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+      <Path Data="M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5" />
+    </Button>
+  </Grid>
+</UserControl>

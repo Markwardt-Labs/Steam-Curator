@@ -1,5 +1,10 @@
 # Usage
 
+## Window
+
+The app draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
+the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize.
+
 ## Signing in
 
 Start the app, enter your Steam account name (not your profile name or email address) and password, and
