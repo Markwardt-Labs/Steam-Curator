@@ -125,25 +125,6 @@
     <Setter Property="MinHeight" Value="3" />
   </Style>
 
-  <Style Selector="ListBox.games">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="0" />
-  </Style>
-  <Style Selector="ListBox.games ListBoxItem">
-    <Setter Property="MinHeight" Value="46" />
-    <Setter Property="Padding" Value="0,1,12,1" />
-  </Style>
-  <Style Selector="ListBox.games ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
-  <Style Selector="ListBox.games ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#2A3F5A" />
-  </Style>
-  <Style Selector="ListBox.games ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#3D6C8D" />
-    <Setter Property="Foreground" Value="White" />
-  </Style>
-
   <Style Selector="Button.tab">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0,4" />
@@ -177,23 +158,6 @@
     <Setter Property="Opacity" Value="1" />
   </Style>
 
-  <!-- The clickable part of a game's row, which should look like the row itself. -->
-  <Style Selector="Button.row">
-    <Setter Property="MinHeight" Value="44" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.row /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-  </Style>
-  <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="White" />
-  </Style>
-
   <Style Selector="Button.action">
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="Padding" Value="8,3" />
@@ -220,7 +184,7 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
-  <!-- The clickable part of a recommendation card, which should look like the card itself. -->
+  <!-- The clickable part of a game's card, which should look like the card itself. -->
   <Style Selector="Button.card">
     <Setter Property="Padding" Value="0" />
     <Setter Property="BorderThickness" Value="0" />

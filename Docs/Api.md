@@ -13,7 +13,9 @@ wishlist and ignored games. `IImageLoader` downloads pictures. `ISessionStore` k
 and `ILibraryCache` a copy of the lists. Appraisals never leave the machine and are kept by `IAppraisalStore`.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
-`IGameEntry` shared by every list, so a change shows everywhere at once. `ITagFilter` is one filter shared by
+`IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
+`IGameCard`s, one for each game of the shown page, turned by an `IPager`; the lists and the recommendations each
+have their own. `ITagFilter` is one filter shared by
 the lists, and `IGameDetails` is the state of an information screen. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
@@ -41,8 +43,11 @@ onto the UI thread.
 
 Refreshing repeats steps 5 to 7, without reading appraisals or the cache again. All of it runs asynchronously on
 the UI thread's context, so entries change between the user's actions and need no locking. The filters apply on screen to the owned, wishlisted and
-ignored games. For all games they are sent with a store search, a page at a time, and a newer search cancels
-the one before it.
+ignored games. For all games they are sent with a store search, which is read further as later pages are turned
+to, and a newer search cancels the one before it.
+
+An `ICardPage` makes cards at once from what the entries know, then reads the descriptions of those on the page
+and downloads their pictures.
 
 ## Failures and cancellation
 

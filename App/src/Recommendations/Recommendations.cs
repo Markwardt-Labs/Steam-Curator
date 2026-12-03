@@ -3,8 +3,11 @@ namespace Markwardt.SteamCurator;
 /// <summary>The state of the recommendation screen.</summary>
 internal interface IRecommendations : INotifyPropertyChanged
 {
-    /// <summary>Gets the suggestions shown.</summary>
-    ObservableCollection<IRecommendationCard> Cards { get; }
+    /// <summary>Gets the cards of the shown page of suggestions.</summary>
+    ICardPage Page { get; }
+
+    /// <summary>Gets which page of the suggestions is shown.</summary>
+    IPager Pager { get; }
 
     /// <summary>Gets whether a search is under way.</summary>
     bool IsSearching { get; }
@@ -24,17 +27,8 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets whether the filters have changed since the search.</summary>
     bool IsStale { get; }
 
-    /// <summary>Gets whether there are further suggestions to show.</summary>
-    bool CanLoadMore { get; }
-
-    /// <summary>Gets the latest downloading of pictures, completed when none is under way.</summary>
-    Task LoadingPictures { get; }
-
     /// <summary>Gets the command that searches with the present filters.</summary>
     IAsyncRelayCommand FindCommand { get; }
-
-    /// <summary>Gets the command that shows further suggestions.</summary>
-    IAsyncRelayCommand LoadMoreCommand { get; }
 
     /// <summary>Notes that the filters have changed.</summary>
     void MarkStale();
@@ -51,13 +45,10 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 {
     private readonly IRecommendationHost host;
     private readonly IRecommender recommender;
-    private readonly ISteamStore store;
-    private readonly IImageLoader images;
-    private readonly int pageSize = 24;
     private readonly string introduction = "Set any filters, then press Find recommendations to see unappraised games like the ones you appraised highest.";
     private IReadOnlyList<Recommendation> ranked = [];
     private CancellationTokenSource search = new();
-    private int next;
+    private int seen;
     private bool hasSearched;
 
     /// <summary>Initializes a new instance of the <see cref="Recommendations"/> class.</summary>
@@ -69,15 +60,17 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     {
         this.host = host;
         this.recommender = recommender;
-        this.store = store;
-        this.images = images;
+        Page = new CardPage(store, images);
+        Pager = new Pager(Turn);
         Message = introduction;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
-        LoadMoreCommand = new AsyncRelayCommand(LoadMore);
     }
 
     /// <inheritdoc />
-    public ObservableCollection<IRecommendationCard> Cards { get; } = [];
+    public ICardPage Page { get; }
+
+    /// <inheritdoc />
+    public IPager Pager { get; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -104,17 +97,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     public partial bool IsStale { get; private set; }
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial bool CanLoadMore { get; private set; }
-
-    /// <inheritdoc />
-    public Task LoadingPictures { get; private set; } = Task.CompletedTask;
-
-    /// <inheritdoc />
     public IAsyncRelayCommand FindCommand { get; }
-
-    /// <inheritdoc />
-    public IAsyncRelayCommand LoadMoreCommand { get; }
 
     /// <inheritdoc />
     public void MarkStale()
@@ -139,14 +122,14 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         search.Cancel();
         search = new();
         ranked = [];
-        next = 0;
-        Cards.Clear();
+        seen = 0;
+        Page.Reset();
+        Pager.Show(0, 0);
         Status = string.Empty;
         Message = string.Empty;
         Summary = string.Empty;
         ErrorMessage = null;
         IsStale = false;
-        CanLoadMore = false;
     }
 
     private async Task Find()
@@ -180,8 +163,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             }
             else
             {
-                Status = "Loading the suggestions...";
-                await ShowPage(cancellation);
+                Turn(0);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -202,50 +184,30 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Status = string.Empty;
     }
 
-    private async Task LoadMore()
+    private void Turn(int page)
     {
-        CancellationToken cancellation = search.Token;
-        ErrorMessage = null;
-        try
+        // Games appraised or ignored since the search are no longer suggestions. Pages already seen are left as they were.
+        ranked = [.. ranked.Take(seen), .. ranked.Skip(seen).Where(x => !host.IsExcluded(x.Game.AppId))];
+        Pager.Show(page, ranked.Count);
+        seen = Math.Max(seen, Math.Min(ranked.Count, (Pager.Page + 1) * Pager.PageSize));
+
+        List<(IGameEntry Entry, string Note)> games = [];
+        foreach (Recommendation recommendation in ranked.Skip(Pager.Page * Pager.PageSize).Take(Pager.PageSize))
         {
-            await ShowPage(cancellation);
+            IGameEntry entry = host.Entry(recommendation.Game.AppId);
+            entry.Info = recommendation.Game;
+            games.Add((entry, Note(recommendation.SimilarTo)));
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-        }
-        catch (SteamStoreException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
+
+        Page.Show(games, host.Country, true);
+        Summary = string.Create(CultureInfo.InvariantCulture, $"{ranked.Count:N0} {(ranked.Count == 1 ? "suggestion" : "suggestions")}");
     }
 
-    private async Task ShowPage(CancellationToken cancellation = default)
-    {
-        // Games appraised or ignored since the search are no longer suggestions.
-        List<Recommendation> page = ranked.Skip(next).Where(x => !host.IsExcluded(x.Game.AppId)).Take(pageSize).ToList();
-
-        // Left able to try again if the read fails.
-        CanLoadMore = true;
-        Dictionary<uint, StoreGameDetails> details = (await store.GetCards(page.Select(x => x.Game.AppId).ToList(), host.Country, cancellation))
-            .ToDictionary(x => x.Game.AppId);
-        cancellation.ThrowIfCancellationRequested();
-
-        List<IRecommendationCard> added = [];
-        foreach (Recommendation recommendation in page)
+    private string Note(IReadOnlyList<string> similarTo)
+        => similarTo.Count switch
         {
-            if (details.TryGetValue(recommendation.Game.AppId, out StoreGameDetails? game))
-            {
-                IGameEntry entry = host.Entry(game.Game.AppId);
-                entry.Info = game.Game;
-                RecommendationCard card = new(entry, game, recommendation.SimilarTo, host.Tags, images);
-                added.Add(card);
-                Cards.Add(card);
-            }
-        }
-
-        next = page.Count > 0 ? ranked.ToList().IndexOf(page[^1]) + 1 : ranked.Count;
-        CanLoadMore = next < ranked.Count;
-        Summary = string.Create(CultureInfo.InvariantCulture, $"{Cards.Count:N0} shown of {ranked.Count:N0} suggestions");
-        LoadingPictures = Task.WhenAll(added.Select(x => x.LoadPictures(cancellation)).Prepend(LoadingPictures));
-    }
+            0 => string.Empty,
+            1 => $"Similar to {similarTo[0]}",
+            _ => $"Similar to {similarTo[0]} and {similarTo.Count - 1} more"
+        };
 }

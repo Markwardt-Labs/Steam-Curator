@@ -30,13 +30,13 @@ public sealed class RecommendationViewTests
     }
 
     [AvaloniaFact]
-    public void AGameIsAppraisedFromItsRowAndThenRecommendationsAreShownAsAGrid()
+    public void AGameIsAppraisedFromItsCardAndThenRecommendationsAreShownAsAGrid()
     {
         window.Show();
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
 
-        Button appraise = Lists().FindControl<ListBox>("Games")!.GetVisualDescendants().OfType<AppraisalButton>().Single()
+        Button appraise = Lists().FindControl<CardPageView>("ListPage")!.GetVisualDescendants().OfType<AppraisalButton>().Single()
             .FindControl<Button>("Choose")!;
         Click(appraise);
         MenuFlyout menu = Assert.IsType<MenuFlyout>(appraise.Flyout);
@@ -52,7 +52,7 @@ public sealed class RecommendationViewTests
         Assert.Contains("liked", appraise.Classes);
 
         Click(window.FindControl<Button>("RecommendedTab")!);
-        Assert.False(Lists().FindControl<ListBox>("Games")!.IsEffectivelyVisible);
+        Assert.False(Lists().FindControl<CardPageView>("ListPage")!.IsEffectivelyVisible);
         Click(Lists().FindControl<Button>("FindButton")!);
 
         RecommendationsView page = Lists().FindControl<RecommendationsView>("RecommendationsPage")!;

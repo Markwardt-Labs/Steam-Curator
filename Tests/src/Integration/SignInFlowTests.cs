@@ -31,7 +31,7 @@ public sealed class SignInFlowTests
 
         Assert.Equal("AB12C", received);
         LibraryView view = Find<LibraryView>(window, "Lists");
-        ListBox games = view.FindControl<ListBox>("Games")!;
+        CardPageView games = view.FindControl<CardPageView>("ListPage")!;
         Assert.True(games.IsEffectivelyVisible);
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "Alpha");
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "2.0 h");

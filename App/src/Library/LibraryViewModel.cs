@@ -39,8 +39,16 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets whether the tag sidebar is open rather than collapsed.</summary>
     bool AreTagsOpen { get; }
 
-    /// <summary>Gets the games of the shown list that pass the filters, in the list's order.</summary>
-    ObservableCollection<IGameEntry> Games { get; }
+    /// <summary>
+    /// Gets the games of the shown list that pass the filters, in the list's order. For all games, those read so far.
+    /// </summary>
+    IReadOnlyList<IGameEntry> Games { get; }
+
+    /// <summary>Gets the cards of the shown page of <see cref="Games"/>.</summary>
+    ICardPage Page { get; }
+
+    /// <summary>Gets which page of the list is shown.</summary>
+    IPager Pager { get; }
 
     /// <summary>Gets a count of the shown games.</summary>
     string Summary { get; }
@@ -51,8 +59,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether the list of all games has further pages.</summary>
-    bool CanLoadMore { get; }
+    /// <summary>Gets whether a failed reading of the list of all games can be tried again.</summary>
+    bool CanRetry { get; }
 
     /// <summary>Gets the open information screen, or null when a list is shown.</summary>
     IGameDetails? Details { get; }
@@ -69,8 +77,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the command that rereads the owned, wishlisted and ignored games, changing the lists as answers arrive.</summary>
     IAsyncRelayCommand RefreshCommand { get; }
 
-    /// <summary>Gets the command that reads the next page of all games.</summary>
-    IRelayCommand LoadMoreCommand { get; }
+    /// <summary>Gets the command that tries again what <see cref="CanRetry"/> refers to.</summary>
+    IRelayCommand RetryCommand { get; }
 
     /// <summary>Gets the command that returns from an information screen to the list.</summary>
     IRelayCommand CloseDetailsCommand { get; }
@@ -98,7 +106,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IAppraisalStore appraisalStore;
     private readonly ILibraryCache cache;
     private readonly TimeSpan searchDelay;
-    private readonly int pageSize = 50;
+    private readonly int searchSize = 50;
     private readonly int infoBatchSize = 100;
     private readonly Dictionary<uint, IGameEntry> entries = [];
     private readonly Dictionary<uint, Appraisal> appraisals = [];
@@ -120,6 +128,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private List<IGameEntry>? results;
     private int nextStart;
     private int allTotal;
+    private int wantedPage;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryViewModel"/> class.</summary>
     /// <param name="library">Reads the owned games.</param>
@@ -144,7 +153,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ToggleTagsCommand = new RelayCommand(() => AreTagsOpen = !AreTagsOpen);
         ShowCommand = new RelayCommand<GameList>(Show);
         RefreshCommand = new AsyncRelayCommand(Refresh);
-        LoadMoreCommand = new RelayCommand(LoadMore);
+        RetryCommand = new RelayCommand(Retry);
+        Page = new CardPage(store, images);
+        Pager = new Pager(Turn);
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         Recommendations = new Recommendations(this, recommender, store, images);
     }
@@ -203,7 +214,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial ObservableCollection<IGameEntry> Games { get; private set; } = [];
+    public partial IReadOnlyList<IGameEntry> Games { get; private set; } = [];
+
+    /// <inheritdoc />
+    public ICardPage Page { get; }
+
+    /// <inheritdoc />
+    public IPager Pager { get; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -218,7 +235,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial bool CanLoadMore { get; private set; }
+    public partial bool CanRetry { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -237,7 +254,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IAsyncRelayCommand RefreshCommand { get; }
 
     /// <inheritdoc />
-    public IRelayCommand LoadMoreCommand { get; }
+    public IRelayCommand RetryCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand CloseDetailsCommand { get; }
@@ -276,6 +293,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         RefreshCommand.Cancel();
         search.Cancel();
         CloseDetails();
+        Page.Reset();
+        Pager.IsBusy = false;
+        Pager.Show(0, 0);
         entries.Clear();
         appraisals.Clear();
         areAppraisalsLoaded = false;
@@ -289,7 +309,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         NameFilter = string.Empty;
         Tags.Reset();
         AreTagsOpen = false;
-        CanLoadMore = false;
+        CanRetry = false;
         SearchStatus = null;
         RefreshStatus = null;
         ErrorMessage = null;
@@ -841,14 +861,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
-        // Cleared here and not by the canceled search, which may resume before the list has changed.
-        if (!Searching.IsCompleted)
-        {
-            search.Cancel();
-            SearchStatus = null;
-        }
-
-        CanLoadMore = false;
+        StopSearch();
         ErrorMessage = null;
         List = list;
         if (list == GameList.Recommended)
@@ -863,13 +876,17 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             // Returning to results that still fit the filters, less what is ignored by now.
             kept.Clear();
-            Games = new(results.Where(x => !x.IsIgnored));
-            CanLoadMore = nextStart < allTotal;
+            Games = Unignored([]);
             SummarizeAll();
+            ShowPage(0, true);
+            if (IsShort(0))
+            {
+                StartSearch(true, 0, TimeSpan.Zero);
+            }
         }
         else
         {
-            StartSearch(false, TimeSpan.Zero);
+            StartSearch(false, 0, TimeSpan.Zero);
         }
     }
 
@@ -885,7 +902,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Recommendations.MarkStale();
         if (List == GameList.All)
         {
-            StartSearch(false, searchDelay);
+            StartSearch(false, 0, searchDelay);
         }
         else
         {
@@ -893,7 +910,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
-    // For what the user asks to see: a new list, without the rows that were kept in the last one.
+    // For what the user asks to see: from the first page, without the games that were kept in the list before.
     private void Rebuild()
     {
         kept.Clear();
@@ -903,11 +920,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         (List<IGameEntry> shown, int total) = Arrange([]);
-        Games = new(shown);
+        Games = shown;
         Summarize(shown.Count, total);
+        ShowPage(0, true);
     }
 
-    // For what arrives by itself: the shown list is changed in place, so that the user keeps their place in it.
+    // For what arrives by itself: the user stays on their page, and its cards are changed in place.
     private void Sync()
     {
         if (List == GameList.Recommended)
@@ -919,13 +937,15 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (List != GameList.All)
         {
             (List<IGameEntry> shown, int total) = Arrange(staying);
-            Update(shown);
+            Games = shown;
             Summarize(shown.Count, total);
+            ShowPage(Pager.Page, false);
         }
         else if (results is not null)
         {
-            Update(results.Where(x => !x.IsIgnored || staying.Contains(x)).ToList());
+            Games = Unignored(staying);
             SummarizeAll();
+            ShowPage(LastFilled(Pager.Page), false);
         }
     }
 
@@ -952,47 +972,40 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         return (ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), members.Count);
     }
 
-    private void Update(List<IGameEntry> wanted)
+    private List<IGameEntry> Unignored(HashSet<IGameEntry> staying)
+        => (results ?? []).Where(x => !x.IsIgnored || staying.Contains(x)).ToList();
+
+    private void ShowPage(int page, bool isTurned)
     {
-        // Nothing to keep a place in, and filling a new list is far cheaper than adding games one at a time.
-        if (Games.Count == 0)
-        {
-            if (wanted.Count > 0)
-            {
-                Games = new(wanted);
-            }
-
-            return;
-        }
-
-        HashSet<IGameEntry> remaining = [.. wanted];
-        for (int index = Games.Count - 1; index >= 0; index--)
-        {
-            if (!remaining.Contains(Games[index]))
-            {
-                Games.RemoveAt(index);
-            }
-        }
-
-        HashSet<IGameEntry> present = [.. Games];
-        for (int index = 0; index < wanted.Count; index++)
-        {
-            IGameEntry entry = wanted[index];
-            if (index < Games.Count && Games[index] == entry)
-            {
-                continue;
-            }
-
-            if (present.Contains(entry))
-            {
-                Games.Move(Games.IndexOf(entry), index);
-            }
-            else
-            {
-                Games.Insert(index, entry);
-            }
-        }
+        // The store's further matches count towards the pages although they have not been read.
+        int unread = List == GameList.All ? Math.Max(0, allTotal - nextStart) : 0;
+        Pager.Show(page, Games.Count + unread);
+        Page.Show(Games.Skip(Pager.Page * Pager.PageSize).Take(Pager.PageSize).Select(x => (x, string.Empty)).ToList(), country, isTurned);
     }
+
+    private void Turn(int page)
+    {
+        if (List == GameList.All)
+        {
+            StopSearch();
+            ErrorMessage = null;
+            if (IsShort(page))
+            {
+                StartSearch(true, page, TimeSpan.Zero);
+                return;
+            }
+        }
+
+        ShowPage(page, true);
+    }
+
+    // Whether the store has to be read further before a page of all games can be filled.
+    private bool IsShort(int page)
+        => nextStart < allTotal && Unignored([]).Count < (page + 1) * Pager.PageSize;
+
+    // The given page, or the last one with games on it if that is earlier.
+    private int LastFilled(int page)
+        => Math.Min(page, Math.Max(0, Games.Count - 1) / Pager.PageSize);
 
     private void Summarize(int shown, int total)
     {
@@ -1000,21 +1013,37 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Summary = shown == total ? $"{total} {noun}" : $"{shown} of {total} {noun}";
     }
 
-    private void LoadMore()
+    private void SummarizeAll()
+        => Summary = string.Create(CultureInfo.InvariantCulture, $"{allTotal:N0} {(allTotal == 1 ? "game" : "games")}");
+
+    private void Retry()
     {
-        if (CanLoadMore)
+        if (CanRetry)
         {
-            StartSearch(true, TimeSpan.Zero);
+            StartSearch(results is not null, wantedPage, TimeSpan.Zero);
         }
     }
 
-    private void StartSearch(bool isNextPage, TimeSpan delay)
+    private void StopSearch()
+    {
+        // Cleared here and not by the canceled search, which may resume only after what comes next.
+        if (!Searching.IsCompleted)
+        {
+            search.Cancel();
+            SearchStatus = null;
+        }
+
+        Pager.IsBusy = false;
+        CanRetry = false;
+    }
+
+    private void StartSearch(bool isFurther, int page, TimeSpan delay)
     {
         search.Cancel();
         search = new();
         ErrorMessage = null;
-        CanLoadMore = false;
-        if (!isNextPage)
+        CanRetry = false;
+        if (!isFurther)
         {
             results = null;
             kept.Clear();
@@ -1022,37 +1051,44 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             allTotal = 0;
             Games = [];
             Summary = string.Empty;
+            ShowPage(0, true);
         }
 
-        Searching = Search(delay, search.Token);
+        Pager.IsBusy = true;
+        Searching = Search(page, delay, search.Token);
     }
 
-    private async Task Search(TimeSpan delay, CancellationToken cancellation = default)
+    private async Task Search(int page, TimeSpan delay, CancellationToken cancellation = default)
     {
         SearchStatus = "Searching the store...";
+        int shown = page;
         try
         {
             await Task.Delay(delay, cancellation);
-            StoreSearchPage page = await store.Search(NameFilter.Trim(), Tags.Included, Tags.Excluded, nextStart, pageSize, country, cancellation);
-            Dictionary<uint, StoreGame> info = (await store.GetGames(page.AppIds, country, cancellation)).ToDictionary(x => x.AppId);
-            cancellation.ThrowIfCancellationRequested();
-            results ??= [];
-            foreach (uint appId in page.AppIds)
+
+            // Ignored games are left out here, so filling the page can take more than one request.
+            do
             {
-                IGameEntry entry = Entry(appId);
-                entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
-
-                // The store can repeat a game on a later page when ratings move between requests.
-                if (!results.Contains(entry))
+                StoreSearchPage found = await store.Search(NameFilter.Trim(), Tags.Included, Tags.Excluded, nextStart, searchSize, country, cancellation);
+                Dictionary<uint, StoreGame> info = (await store.GetGames(found.AppIds, country, cancellation)).ToDictionary(x => x.AppId);
+                cancellation.ThrowIfCancellationRequested();
+                results ??= [];
+                foreach (uint appId in found.AppIds)
                 {
-                    results.Add(entry);
-                }
-            }
+                    IGameEntry entry = Entry(appId);
+                    entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
 
-            nextStart += pageSize;
-            allTotal = page.Total;
-            CanLoadMore = nextStart < allTotal;
-            Sync();
+                    // The store can repeat a game on a later request when ratings move in between.
+                    if (!results.Contains(entry))
+                    {
+                        results.Add(entry);
+                    }
+                }
+
+                allTotal = found.Total;
+                nextStart = found.AppIds.Count > 0 ? nextStart + searchSize : allTotal;
+            }
+            while (IsShort(page));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -1062,16 +1098,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (SteamStoreException exception)
         {
             ErrorMessage = exception.Message;
-
-            // Leaves the button there to try again.
-            CanLoadMore = true;
+            wantedPage = page;
+            CanRetry = true;
+            shown = Pager.Page;
         }
 
         SearchStatus = null;
+        Pager.IsBusy = false;
+        if (results is not null)
+        {
+            Games = Unignored([.. Games.Where(x => kept.Contains(x.AppId))]);
+            SummarizeAll();
+            shown = LastFilled(shown);
+            ShowPage(shown, shown != Pager.Page);
+        }
     }
-
-    private void SummarizeAll()
-        => Summary = string.Create(CultureInfo.InvariantCulture, $"{Games.Count:N0} shown of {allTotal:N0} games");
 
     private void CloseDetails()
     {

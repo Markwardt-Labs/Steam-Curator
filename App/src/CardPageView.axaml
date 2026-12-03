@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             xmlns:imaging="clr-namespace:Avalonia.Media.Imaging;assembly=Avalonia.Base"
+             x:Class="Markwardt.SteamCurator.CardPageView"
+             x:ClassModifier="internal"
+             x:DataType="app:ICardPage">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Button Name="CardRetryButton" DockPanel.Dock="Right" Content="Try again" Command="{Binding RetryCommand}" Margin="8,0,14,0" />
+      <TextBlock Name="CardErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                 VerticalAlignment="Center" />
+    </DockPanel>
+
+    <ScrollViewer Name="CardScroller" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="CardList" ItemsSource="{Binding Cards}" Margin="0,0,14,8">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <app:CardGrid />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="app:IGameCard">
+            <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="10,4,10,10" Spacing="6">
+                  <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Grid ColumnDefinitions="*,*,*">
+                    <app:AppraisalButton DataContext="{Binding Entry}" />
+                    <Button Grid.Column="1" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
+                            Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}"
+                            IsVisible="{Binding Entry.CanWishlist}" />
+                    <Button Grid.Column="2" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
+                            Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
+                  </Grid>
+                </StackPanel>
+
+                <Button Classes="card" Command="{Binding Entry.OpenCommand}" AutomationProperties.Name="{Binding Entry.Name}">
+                  <StackPanel Spacing="4">
+                    <!-- The minimum height holds the card's shape while the banner downloads. -->
+                    <Border Background="{DynamicResource ChromeBrush}" MinHeight="140">
+                      <Image Source="{Binding Banner}" Stretch="Uniform" />
+                    </Border>
+                    <StackPanel Margin="10,4,10,0" Spacing="4">
+                      <TextBlock Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
+                      <TextBlock FontSize="12" TextWrapping="Wrap">
+                        <Run Text="{Binding Entry.RatingLabel}" />
+                        <Run Text=" " />
+                        <Run Text="{Binding Entry.RatingText}" />
+                      </TextBlock>
+                      <TextBlock Text="{Binding Entry.OwnershipText}" Classes="label accent" IsVisible="{Binding Entry.IsOwned}" />
+                      <TextBlock Text="{Binding Entry.PlayedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                                 IsVisible="{Binding Entry.IsOwned}" />
+                      <TextBlock Text="{Binding Entry.TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" />
+                      <ItemsControl ItemsSource="{Binding Screenshots}" Margin="0,4,0,0">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" Rows="1" ColumnSpacing="4" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="imaging:Bitmap">
+                            <Image Source="{Binding}" Stretch="Uniform" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

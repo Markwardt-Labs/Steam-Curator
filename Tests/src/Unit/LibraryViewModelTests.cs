@@ -81,27 +81,9 @@ public sealed class LibraryViewModelTests
         await library.Searching;
 
         Assert.Equal(["Gamma", "Delta"], Names());
-        Assert.Equal("2 shown of 120 games", library.Summary);
-        Assert.True(library.CanLoadMore);
+        Assert.Equal("120 games", library.Summary);
         Assert.Null(library.Status);
         test.Store.Verify(x => x.Search("a", It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 1 })), It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 3 })), 0, 50, "CA", It.IsAny<CancellationToken>()));
-    }
-
-    [Fact]
-    public async Task LoadingMoreAppendsTheNextPageWithoutRepeats()
-    {
-        test.Found(60, 3, 4);
-        await Open();
-        library.ShowCommand.Execute(GameList.All);
-        await library.Searching;
-        test.Found(60, 4, 2);
-
-        library.LoadMoreCommand.Execute(null);
-        await library.Searching;
-
-        Assert.Equal(["Gamma", "Delta", "Beta"], Names());
-        Assert.False(library.CanLoadMore);
-        test.Store.Verify(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 50, 50, "CA", It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -153,10 +135,10 @@ public sealed class LibraryViewModelTests
         library.ShowCommand.Execute(GameList.All);
         await library.Searching;
         Assert.Equal("Busy.", library.ErrorMessage);
-        Assert.True(library.CanLoadMore);
+        Assert.True(library.CanRetry);
 
         test.Found(1, 3);
-        library.LoadMoreCommand.Execute(null);
+        library.RetryCommand.Execute(null);
         await library.Searching;
         Assert.Equal(["Gamma"], Names());
         Assert.Null(library.ErrorMessage);

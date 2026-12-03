@@ -51,11 +51,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the most relevant tag names.</summary>
     string TagsText { get; }
 
-    /// <summary>Gets when the account last played the game.</summary>
-    string LastPlayedText { get; }
-
-    /// <summary>Gets how long the account has played the game.</summary>
-    string PlaytimeText { get; }
+    /// <summary>Gets how long the account has played the game, and when it last did if that is known.</summary>
+    string PlayedText { get; }
 
     /// <summary>Gets the label of the wishlist button.</summary>
     string WishlistText { get; }
@@ -159,13 +156,15 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string RatingText => Info?.RatingText ?? "-";
 
     /// <inheritdoc />
-    public string TagsText => string.Join(", ", (Info?.TagIds ?? []).Select(actions.TagName).OfType<string>().Take(4));
+    public string TagsText => string.Join(", ", (Info?.TagIds ?? []).Select(actions.TagName).OfType<string>().Take(6));
 
     /// <inheritdoc />
-    public string LastPlayedText => Owned?.LastPlayedText ?? "-";
-
-    /// <inheritdoc />
-    public string PlaytimeText => Owned?.PlaytimeText ?? string.Empty;
+    public string PlayedText => Owned switch
+    {
+        null => string.Empty,
+        { LastPlayed: null } => Owned.PlaytimeText,
+        _ => $"{Owned.PlaytimeText}, last played {Owned.LastPlayedText}"
+    };
 
     /// <inheritdoc />
     public string WishlistText => IsWishlisted ? "♥ Wishlisted" : "♡ Wishlist";

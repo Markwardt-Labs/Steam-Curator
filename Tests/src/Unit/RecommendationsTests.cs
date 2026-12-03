@@ -29,29 +29,38 @@ public sealed class RecommendationsTests
     public async Task ShowsUnappraisedGamesInPagesWithEverythingACardNeeds()
     {
         await Open();
+        await library.Page.Loading;
+
+        // The library's own card has had its pictures by now.
+        test.Images.Invocations.Clear();
 
         await recommendations.FindCommand.ExecuteAsync(null);
-        await recommendations.LoadingPictures;
+        await recommendations.Page.Loading;
 
-        Assert.Equal(24, recommendations.Cards.Count);
-        IRecommendationCard first = recommendations.Cards[0];
+        Assert.Equal(24, recommendations.Page.Cards.Count);
+        IGameCard first = recommendations.Page.Cards[0];
         Assert.Equal("Owned one", first.Entry.Name);
         Assert.True(first.Entry.IsOwned);
         Assert.Equal("About Owned one", first.Description);
-        Assert.Equal("Action", first.TagsText);
-        Assert.Equal("Similar to Seed", first.SimilarText);
-        Assert.DoesNotContain(recommendations.Cards, x => x.Entry.AppId is 1 or 2 or 3);
-        Assert.Equal("24 shown of 31 suggestions", recommendations.Summary);
+        Assert.Equal("Action", first.Entry.TagsText);
+        Assert.Equal("Similar to Seed", first.Note);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId is 1 or 2 or 3);
+        Assert.Equal("31 suggestions", recommendations.Summary);
+        Assert.Equal("Page 1 of 2", recommendations.Pager.Text);
         Assert.False(recommendations.IsSearching);
         Assert.Empty(recommendations.Message);
         test.Images.Verify(x => x.Load("header", It.IsAny<CancellationToken>()), Times.Exactly(24));
         test.Images.Verify(x => x.LoadThumbnail(It.IsAny<string>(), 240, It.IsAny<CancellationToken>()), Times.Exactly(24 * 3));
 
-        await recommendations.LoadMoreCommand.ExecuteAsync(null);
+        uint[] shown = recommendations.Page.Cards.Select(x => x.Entry.AppId).ToArray();
+        recommendations.Pager.NextCommand.Execute(null);
 
-        Assert.Equal(31, recommendations.Cards.Count);
-        Assert.Equal(31, recommendations.Cards.Select(x => x.Entry.AppId).Distinct().Count());
-        Assert.False(recommendations.CanLoadMore);
+        Assert.Equal(7, recommendations.Page.Cards.Count);
+        Assert.Empty(recommendations.Page.Cards.Select(x => x.Entry.AppId).Intersect(shown));
+        Assert.False(recommendations.Pager.NextCommand.CanExecute(null));
+
+        recommendations.Pager.PreviousCommand.Execute(null);
+        Assert.Equal(shown, recommendations.Page.Cards.Select(x => x.Entry.AppId));
     }
 
     [Fact]
@@ -71,8 +80,8 @@ public sealed class RecommendationsTests
         await recommendations.FindCommand.ExecuteAsync(null);
 
         Assert.False(recommendations.IsStale);
-        Assert.Equal(16, recommendations.Cards.Count);
-        Assert.All(recommendations.Cards, x => Assert.Equal("Action", x.TagsText));
+        Assert.Equal(16, recommendations.Page.Cards.Count);
+        Assert.All(recommendations.Page.Cards, x => Assert.Equal("Action", x.Entry.TagsText));
     }
 
     [Fact]
@@ -80,17 +89,17 @@ public sealed class RecommendationsTests
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
-        IGameEntry first = recommendations.Cards[0].Entry;
+        IGameEntry first = recommendations.Page.Cards[0].Entry;
 
         await first.AppraiseCommand.ExecuteAsync(Appraisal.Dislike);
-        Assert.Equal(24, recommendations.Cards.Count);
+        Assert.Equal(24, recommendations.Page.Cards.Count);
 
         await recommendations.FindCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(recommendations.Cards, x => x.Entry == first);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry == first);
     }
 
     [Fact]
-    public async Task GamesIgnoredSinceTheSearchAreNotAddedByLoadingMore()
+    public async Task GamesIgnoredSinceTheSearchAreNotOnLaterPages()
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
@@ -101,11 +110,11 @@ public sealed class RecommendationsTests
         await library.Searching;
         await library.Games.Single().ToggleIgnoreCommand.ExecuteAsync(null);
 
-        await recommendations.LoadMoreCommand.ExecuteAsync(null);
+        recommendations.Pager.NextCommand.Execute(null);
 
-        Assert.Equal(30, recommendations.Cards.Count);
-        Assert.DoesNotContain(recommendations.Cards, x => x.Entry.AppId == 128);
-        Assert.False(recommendations.CanLoadMore);
+        Assert.Equal(6, recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 128);
+        Assert.False(recommendations.Pager.NextCommand.CanExecute(null));
     }
 
     [Fact]
@@ -121,21 +130,32 @@ public sealed class RecommendationsTests
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
-        Assert.NotEmpty(recommendations.Cards);
+        Assert.NotEmpty(recommendations.Page.Cards);
     }
 
     [Fact]
-    public async Task ShowsFailuresAndCanBeRetried()
+    public async Task SuggestionsShowEvenWhenTheirPicturesCannotBeReadAndThoseCanBeRetried()
     {
-        test.Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new SteamStoreException("Busy."));
+        test.Store.SetupSequence(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Busy."))
+            .ReturnsAsync([new StoreGameDetails { Game = new() { AppId = 4, Name = "Owned one" }, ShortDescription = "Read" }]);
         await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        test.Store.SetupSequence(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Busy."))
+            .ReturnsAsync([new StoreGameDetails { Game = new() { AppId = 4, Name = "Owned one" }, ShortDescription = "Read" }]);
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
-        Assert.Equal("Busy.", recommendations.ErrorMessage);
+        Assert.Equal("Busy.", recommendations.Page.ErrorMessage);
+        Assert.Equal("Owned one", recommendations.Page.Cards[0].Entry.Name);
+        Assert.Empty(recommendations.Page.Cards[0].Description);
         Assert.False(recommendations.IsSearching);
-        Assert.True(recommendations.CanLoadMore);
+
+        recommendations.Page.RetryCommand.Execute(null);
+
+        Assert.Null(recommendations.Page.ErrorMessage);
+        Assert.Equal("Read", recommendations.Page.Cards[0].Description);
     }
 
     [Fact]
@@ -146,22 +166,41 @@ public sealed class RecommendationsTests
 
         library.Close();
 
-        Assert.Empty(recommendations.Cards);
+        Assert.Empty(recommendations.Page.Cards);
         Assert.Empty(recommendations.Summary);
-        Assert.False(recommendations.CanLoadMore);
+        Assert.False(recommendations.Pager.IsNeeded);
         Assert.NotEmpty(recommendations.Message);
         Assert.False(recommendations.FindCommand.CanExecute(null));
     }
 
     [Fact]
-    public void ACardWithoutASummaryShowsTheStartOfTheFullDescription()
+    public async Task ACardWithoutASummaryShowsTheStartOfTheFullDescription()
     {
         StoreGameDetails details = new() { Game = new() { AppId = 1, Name = "Old" }, Description = "First line\nSecond line" };
+        GameCard card = new(Mock.Of<IGameEntry>(), string.Empty, Mock.Of<IImageLoader>());
 
-        RecommendationCard card = new(Mock.Of<IGameEntry>(), details, [], new TagFilter(), Mock.Of<IImageLoader>());
+        await card.Describe(details);
 
         Assert.Equal("First line Second line", card.Description);
-        Assert.Empty(card.SimilarText);
+    }
+
+    [Fact]
+    public async Task AReleasedCardAbandonsItsDownloads()
+    {
+        Mock<IImageLoader> images = new();
+        images.Setup(x => x.Load("header", It.IsAny<CancellationToken>()))
+            .Returns(async (string _, CancellationToken cancellation) =>
+            {
+                await Task.Delay(Timeout.Infinite, cancellation);
+                return null;
+            });
+        GameCard card = new(Mock.Of<IGameEntry>(), string.Empty, images.Object);
+        Task describing = card.Describe(new() { Game = new() { AppId = 1, Name = "Old" }, HeaderUrl = "header", ScreenshotUrls = ["a"] });
+
+        card.Release();
+        await describing;
+
+        images.Verify(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private Task Open()

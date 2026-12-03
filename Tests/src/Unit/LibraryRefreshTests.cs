@@ -30,14 +30,15 @@ public sealed class LibraryRefreshTests
 
         // Changing Steam needs the sign in, which has not happened yet.
         Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
-        ObservableCollection<IGameEntry> games = library.Games;
-        IGameEntry beta = games[1];
+        ObservableCollection<IGameCard> cards = library.Page.Cards;
+        IGameCard beta = cards[1];
 
         steam.SetResult(test.SignIn(Owned(2, "Beta", 1), Owned(4, "Delta", 3)));
         await opening;
 
-        Assert.Same(games, library.Games);
-        Assert.Same(beta, library.Games[1]);
+        Assert.Same(cards, library.Page.Cards);
+        Assert.Same(beta, library.Page.Cards[1]);
+        Assert.Equal(["Delta", "Beta"], library.Page.Cards.Select(x => x.Entry.Name));
         Assert.Equal(["Delta", "Beta"], Names());
         Assert.Equal("2 games", library.Summary);
         Assert.Null(library.Status);
@@ -121,13 +122,13 @@ public sealed class LibraryRefreshTests
         test.Resumes(test.SignIn());
         await library.Open(test.Session);
         library.ShowCommand.Execute(GameList.Wishlist);
-        ObservableCollection<IGameEntry> games = library.Games;
+        ObservableCollection<IGameCard> cards = library.Page.Cards;
         test.Wishlist.Clear();
         test.Wishlist.AddRange([4, 2]);
 
         await library.RefreshCommand.ExecuteAsync(null);
 
-        Assert.Same(games, library.Games);
+        Assert.Same(cards, library.Page.Cards);
         Assert.Equal(["Delta", "Beta"], Names());
     }
 
@@ -157,12 +158,12 @@ public sealed class LibraryRefreshTests
         await library.Open(test.Session);
         library.ShowCommand.Execute(GameList.All);
         await library.Searching;
-        ObservableCollection<IGameEntry> games = library.Games;
+        ObservableCollection<IGameCard> cards = library.Page.Cards;
         test.Ignored.Add(3);
 
         await library.RefreshCommand.ExecuteAsync(null);
 
-        Assert.Same(games, library.Games);
+        Assert.Same(cards, library.Page.Cards);
         Assert.Equal(["Delta"], Names());
         Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
     }

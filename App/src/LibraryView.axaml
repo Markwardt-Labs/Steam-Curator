@@ -88,51 +88,14 @@
               <app:RecommendationsView x:Name="RecommendationsPage" DataContext="{Binding Recommendations}" />
             </Panel>
             <DockPanel IsVisible="{Binding !IsRecommendedList}">
-              <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1" Padding="8,0,8,4">
-                <Grid ColumnDefinitions="*,150,90,110,120,90">
-                  <TextBlock Classes="label" Text="NAME" />
-                  <TextBlock Classes="label" Grid.Column="1" Text="RATING" />
-                  <TextBlock Classes="label" Grid.Column="2" Text="LAST PLAYED" />
-                  <TextBlock Classes="label" Grid.Column="3" Text="APPRAISAL" HorizontalAlignment="Center" />
-                </Grid>
-              </Border>
-
-              <Button Name="LoadMoreButton" DockPanel.Dock="Bottom" Content="Load more" HorizontalAlignment="Center" Margin="0,8"
-                      Command="{Binding LoadMoreCommand}" IsVisible="{Binding CanLoadMore}" />
-
-              <ListBox Name="Games" Classes="games" ItemsSource="{Binding Games}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemTemplate>
-                  <DataTemplate x:DataType="app:IGameEntry">
-                    <Grid ColumnDefinitions="*,110,120,90">
-                      <Button Classes="row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
-                        <Grid ColumnDefinitions="*,150,90">
-                          <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
-                            <DockPanel>
-                              <TextBlock DockPanel.Dock="Right" Classes="label accent" Text="SHARED" Margin="6,0,0,0" VerticalAlignment="Center"
-                                         ToolTip.Tip="Shared with you through your Steam Family" IsVisible="{Binding IsShared}" />
-                              <TextBlock Text="{Binding Name}" FontSize="14" Foreground="White" TextTrimming="CharacterEllipsis" />
-                            </DockPanel>
-                            <TextBlock Text="{Binding TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding RatingText}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding RatingLabel}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                          <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding LastPlayedText}" FontSize="12" />
-                            <TextBlock Text="{Binding PlaytimeText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
-                          </StackPanel>
-                        </Grid>
-                      </Button>
-                      <app:AppraisalButton Grid.Column="1" />
-                      <Button Grid.Column="2" Classes="action wishlist" Classes.active="{Binding IsWishlisted}" Content="{Binding WishlistText}"
-                              Command="{Binding ToggleWishlistCommand}" IsVisible="{Binding CanWishlist}" />
-                      <Button Grid.Column="3" Classes="action ignore" Classes.active="{Binding IsIgnored}" Content="{Binding IgnoreText}"
-                              Command="{Binding ToggleIgnoreCommand}" />
-                    </Grid>
-                  </DataTemplate>
-                </ListBox.ItemTemplate>
-              </ListBox>
+              <Panel DockPanel.Dock="Bottom">
+                <app:PagerView x:Name="ListPager" DataContext="{Binding Pager}" />
+              </Panel>
+              <Button Name="RetryButton" DockPanel.Dock="Bottom" Content="Try again" HorizontalAlignment="Center" Margin="0,8"
+                      Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+              <Panel>
+                <app:CardPageView x:Name="ListPage" DataContext="{Binding Page}" />
+              </Panel>
             </DockPanel>
           </Panel>
         </DockPanel>

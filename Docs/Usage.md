@@ -39,7 +39,9 @@ Steam account's security settings.
 
 ## Lists
 
-The header switches between three lists and the recommendations:
+The header switches between three lists and the recommendations. Each is a grid of cards showing a game's
+banner, title, rating, tags, description and screenshots, with how long you have played it and when you last did
+if it is in your library. Click a card for the game's full information.
 
 | List | Shows | Order |
 | --- | --- | --- |
@@ -54,9 +56,15 @@ account, so a few perfect reviews do not outrank thousands of nearly perfect one
 store's own review ranking.
 
 Your library contains the games your account holds a license for, including free games you have added to it,
-played or not, and the games your Steam Family shares with you. Shared games are marked `SHARED`, show your own
+played or not, and the games your Steam Family shares with you. Shared games are marked `SHARED WITH YOU`, show your own
 playtime, and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools
 are not listed.
+
+## Pages
+
+Lists show 24 games at a time. Use `Next`, `Previous` and `First` below the grid to move between pages. Only the
+descriptions and pictures of the page you are on are downloaded. Changing the list or a filter starts again at
+the first page.
 
 ## Filtering
 
@@ -69,16 +77,17 @@ can be chosen: a game must have all the `+` tags and none of the `−` tags. Pre
 `Clear`, to undo. `Find a tag` narrows the tags offered, and `Search by name` narrows the games. The filters
 stay in place when you switch lists.
 
-`All games` is searched on the store and arrives 50 at a time; `Load more` adds the next 50.
+`All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
+approximate, since your ignored games are left out as they are met.
 
 ## Game information
 
-Click a game to see its banner, rating, tags, description, release date, developer, publisher, price and
-screenshots, and a link to its store page. `Back to list` returns to where you were.
+Click a game's card to see its banner, rating, tags, description, release date, developer, publisher, price and
+screenshots, and a link to its store page. `Back to list` returns to the page and place you were at.
 
 ## Appraisals
 
-Use the appraisal button on a game, in a list, on a recommendation or on its information screen, to mark it
+Use the appraisal button on a game's card or information screen, to mark it
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
@@ -94,8 +103,8 @@ press `Refresh`.
 ## Recommendations
 
 Open `Recommended`, choose any tags and name text as for the lists, and press `Find recommendations`. Games like
-your highest appraised ones are shown in a grid, best matches first, with their banner, title, rating, tags,
-description and screenshots. Click a card for its full information. `Load more` shows the next 24.
+your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, in
+pages like the lists.
 
 - The filters apply to both sides: only your appraised games that pass them are compared against, and only games
   that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
@@ -106,7 +115,7 @@ description and screenshots. Click a card for its full information. `Load more` 
 
 ## Wishlist and ignored games
 
-The `Wishlist` and `Ignore` buttons on each game, in the lists and on its information screen, change your
+The `Wishlist` and `Ignore` buttons on each game's card and information screen change your
 Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
 until you change lists or filters. Games you own cannot be added to the wishlist.
 
@@ -119,7 +128,7 @@ The app reads from Steam when it starts, and again when you press `Refresh` or F
 games or lists elsewhere, or when an error asks for it.
 
 You can keep using the app meanwhile; the bottom bar says what is being read. Games appear in and leave the
-shown list as answers arrive, without moving you back to the top. Owned games come first, and the ones found
+shown list as answers arrive, without moving you off your page. Owned games come first, and the ones found
 through licenses or your Steam Family a little later. `All games` results are not searched again.
 
 So that your lists show as soon as the app starts, a copy of what was last read is kept, without any password

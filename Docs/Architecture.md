@@ -30,8 +30,21 @@ as above. The trade-off is reliance on requests Valve does not document.
 ## One entry per game
 
 Lists are views over a single set of entries rather than copies, so wishlisting or ignoring a game in one place
-needs no synchronizing. Owned, wishlisted and ignored games are loaded whole and filtered on screen. All games
-number in the tens of thousands, so the store filters and sorts them and they are paged.
+needs no synchronizing. The names, ratings and tags of owned, wishlisted and ignored games are read whole, since
+sorting and filtering them needs all of it. All games number in the tens of thousands, so the store filters and
+sorts them.
+
+## Pages of cards
+
+Descriptions and pictures are far the heaviest part of a game, so they are loaded only for a page of 24, and the
+pictures are freed when their card leaves it. Numbered pages were chosen over a list that keeps growing as it is
+scrolled, which would hold everything passed.
+
+A card shows what its entry knows before the store answers, and without it if the store cannot be read or no
+longer knows the game, so no game is missing from its list.
+
+Ignored games are removed from search results on this machine. The store is therefore asked for more until a page
+is full, which is why the number of pages of all games is only an estimate.
 
 ## Appraisals in a local file
 
@@ -48,14 +61,15 @@ dozen games, so it runs when the user asks and earlier results are marked as out
 
 ## Toggled games stay until the list is rebuilt
 
-Removing a row as soon as its button is pressed would move another game under the pointer and take away the way
-to undo.
+Removing a card as soon as its button is pressed would move another game under the pointer and take away the way
+to undo. It also keeps pages from shifting, which would carry a game past the user unseen.
 
-## Refreshing changes lists in place
+## Refreshing changes pages in place
 
-What the user asks for, another list or filter, builds a new list. What arrives by itself is applied to the shown
-one as insertions, moves and removals, which keeps the scroll position. Replacing it, or disabling controls until
-a refresh ends, was rejected: reading a large library takes long enough to be in the way.
+What the user asks for, another list, filter or page, builds a new grid read from its top. What arrives by itself
+is applied to the shown one as insertions, moves and removals of cards, which keeps the page and scroll position.
+Replacing it, or disabling controls until a refresh ends, was rejected: reading a large library takes long enough
+to be in the way.
 
 Three things follow from acting on partial answers:
 

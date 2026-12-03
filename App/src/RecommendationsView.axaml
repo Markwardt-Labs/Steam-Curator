@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Markwardt.SteamCurator"
-             xmlns:imaging="clr-namespace:Avalonia.Media.Imaging;assembly=Avalonia.Base"
              x:Class="Markwardt.SteamCurator.RecommendationsView"
              x:ClassModifier="internal"
              x:DataType="app:IRecommendations">
@@ -16,75 +15,14 @@
                TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <TextBlock Name="RecommendationSummaryText" DockPanel.Dock="Bottom" Text="{Binding Summary}" FontSize="12"
                Foreground="{DynamicResource MutedBrush}" Margin="0,4" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Panel DockPanel.Dock="Bottom">
+      <app:PagerView x:Name="RecommendationPager" DataContext="{Binding Pager}" />
+    </Panel>
+    <TextBlock Name="MessageText" DockPanel.Dock="Top" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+               IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-    <ScrollViewer Name="CardScroller" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="0,0,14,8" Spacing="12">
-        <TextBlock Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                   IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-        <ItemsControl Name="CardList" ItemsSource="{Binding Cards}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <app:CardGrid />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="app:IRecommendationCard">
-              <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" ClipToBounds="True">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Bottom" Margin="10,4,10,10" Spacing="6">
-                    <TextBlock Text="{Binding SimilarText}" FontSize="11" Foreground="{DynamicResource AccentBrush}"
-                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SimilarText}" />
-                    <Grid ColumnDefinitions="*,*,*">
-                      <app:AppraisalButton DataContext="{Binding Entry}" />
-                      <Button Grid.Column="1" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
-                              Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}"
-                              IsVisible="{Binding Entry.CanWishlist}" />
-                      <Button Grid.Column="2" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
-                              Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
-                    </Grid>
-                  </StackPanel>
-
-                  <Button Classes="card" Command="{Binding Entry.OpenCommand}" AutomationProperties.Name="{Binding Entry.Name}">
-                    <StackPanel Spacing="4">
-                      <!-- The minimum height holds the card's shape while the banner downloads. -->
-                      <Border Background="{DynamicResource ChromeBrush}" MinHeight="140">
-                        <Image Source="{Binding Banner}" Stretch="Uniform" />
-                      </Border>
-                      <StackPanel Margin="10,4,10,0" Spacing="4">
-                        <TextBlock Text="{Binding Entry.Name}" FontSize="16" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
-                        <TextBlock FontSize="12" TextWrapping="Wrap">
-                          <Run Text="{Binding Entry.RatingLabel}" />
-                          <Run Text=" " />
-                          <Run Text="{Binding Entry.RatingText}" />
-                        </TextBlock>
-                        <TextBlock Text="{Binding Entry.OwnershipText}" Classes="label accent" IsVisible="{Binding Entry.IsOwned}" />
-                        <TextBlock Text="{Binding TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" />
-                        <ItemsControl ItemsSource="{Binding Screenshots}" Margin="0,4,0,0">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                              <UniformGrid Columns="3" Rows="1" ColumnSpacing="4" />
-                            </ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="imaging:Bitmap">
-                              <Image Source="{Binding}" Stretch="Uniform" />
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </StackPanel>
-                  </Button>
-                </DockPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <Button Name="MoreRecommendationsButton" Content="Load more" HorizontalAlignment="Center" Command="{Binding LoadMoreCommand}"
-                IsVisible="{Binding CanLoadMore}" />
-      </StackPanel>
-    </ScrollViewer>
+    <Panel>
+      <app:CardPageView x:Name="RecommendationCards" DataContext="{Binding Page}" />
+    </Panel>
   </DockPanel>
 </UserControl>

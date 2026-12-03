@@ -43,7 +43,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RowButtonsChangeTheWishlist()
+    public void CardButtonsChangeTheWishlist()
     {
         Open();
         Click(Find<Button>("WishlistTab"));
@@ -105,18 +105,53 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void ClickingAGameShowsItsDetailsAndGoingBackKeepsTheScrollPosition()
+    public void ListsAreGridsShownAPageAtATime()
+    {
+        Open();
+        List<Control> cards = Games().GetVisualDescendants().OfType<CardGrid>().Single().Children.ToList();
+
+        Assert.Equal(24, cards.Count);
+        Assert.Equal(81, library.Games.Count);
+        Assert.Equal(cards[0].Bounds.Y, cards[1].Bounds.Y);
+        Assert.True(cards[1].Bounds.X >= cards[0].Bounds.Right);
+        TextBlock page = Pager().FindControl<TextBlock>("PageText")!;
+        Assert.True(page.IsEffectivelyVisible);
+        Assert.Equal("Page 1 of 4", page.Text);
+        Assert.False(Pager().FindControl<Button>("PreviousPageButton")!.IsEffectivelyEnabled);
+
+        Scroller().Offset = new(0, 600);
+        Click(Pager().FindControl<Button>("NextPageButton")!);
+
+        Assert.Equal("Page 2 of 4", page.Text);
+        Assert.Equal(0, Scroller().Offset.Y);
+        Assert.Contains(Texts(Games()), x => x == "Filler 24");
+        Assert.DoesNotContain(Texts(Games()), x => x == "Alpha");
+
+        Click(Pager().FindControl<Button>("FirstPageButton")!);
+        Assert.Contains(Texts(Games()), x => x == "Alpha");
+
+        Click(Find<Button>("WishlistTab"));
+        Assert.False(page.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ClickingAGameShowsItsDetailsAndGoingBackKeepsThePlace()
     {
         test.Store.Setup(x => x.GetDetails(It.IsAny<uint>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha" }, ShortDescription = "A fine game" });
         Open();
-        ScrollViewer scroller = Games().GetVisualDescendants().OfType<ScrollViewer>().First();
-        scroller.Offset = new(0, 600);
+        Click(Pager().FindControl<Button>("NextPageButton")!);
+        Scroller().Offset = new(0, 600);
         Dispatcher.UIThread.RunJobs();
-        Vector offset = scroller.Offset;
-        Button row = Games().GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("row") && x.IsEffectivelyVisible);
+        double offset = Scroller().Offset.Y;
+        Button card = Cards().First(x =>
+        {
+            double y = x.TranslatePoint(new(0, x.Bounds.Height / 2), Scroller())!.Value.Y;
+            return y > 0 && y < Scroller().Bounds.Height;
+        });
 
-        Click(row);
+        Click(card);
 
         Assert.NotNull(library.Details);
         DetailsView details = window.FindControl<LibraryView>("Lists")!.FindControl<DetailsView>("DetailsPage")!;
@@ -127,9 +162,9 @@ public sealed class LibraryViewTests
         Click(Find<Button>("BackButton"));
 
         Assert.True(Games().IsEffectivelyVisible);
-        Assert.True(offset.Y > 0);
-        // Virtualized rows can shift the offset by a rounding amount.
-        Assert.InRange(scroller.Offset.Y, offset.Y - 5, offset.Y + 5);
+        Assert.Equal(1, library.Pager.Page);
+        Assert.True(offset > 0);
+        Assert.Equal(offset, Scroller().Offset.Y);
         window.Close();
     }
 
@@ -142,7 +177,7 @@ public sealed class LibraryViewTests
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
 
-        TextBlock mark = Games().GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "SHARED");
+        TextBlock mark = Games().GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "SHARED WITH YOU");
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(mark.Bounds.Width > 0);
         Assert.True(Games().GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("wishlist")).IsEffectivelyVisible);
@@ -166,10 +201,11 @@ public sealed class LibraryViewTests
     public void ARefreshLeavesTheListUsableAndWhereItWasScrolled()
     {
         Open();
-        ScrollViewer scroller = Games().GetVisualDescendants().OfType<ScrollViewer>().First();
-        scroller.Offset = new(0, 600);
+        Click(Pager().FindControl<Button>("NextPageButton")!);
+        Scroller().Offset = new(0, 600);
         Dispatcher.UIThread.RunJobs();
-        double offset = scroller.Offset.Y;
+        double offset = Scroller().Offset.Y;
+        ObservableCollection<IGameCard> cards = library.Page.Cards;
         OwnedGame[] before = [.. library.Games.Select(x => x.Owned!)];
         TaskCompletionSource<SteamSignIn> steam = test.ResumesSlowly(test.SignIn(before));
 
@@ -181,15 +217,16 @@ public sealed class LibraryViewTests
             Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("ignore")),
             x => Assert.True(x.IsEffectivelyEnabled));
 
-        // One game gone from the end and one new at the end, as the filler games sort by name below Alpha.
-        steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 80"), new() { AppId = 999, Name = "Zulu" }]));
+        // The last game of the shown page is gone, so the first of the next one moves up into it.
+        steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 47")]));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal("Zulu", library.Games[^1].Name);
-        Assert.DoesNotContain(library.Games, x => x.Name == "Filler 80");
+        Assert.Same(cards, library.Page.Cards);
+        Assert.Equal("Filler 48", cards[^1].Entry.Name);
+        Assert.Equal(24, Games().GetVisualDescendants().OfType<CardGrid>().Single().Children.Count);
+        Assert.Equal(1, library.Pager.Page);
         Assert.True(offset > 0);
-        // Virtualized rows can shift the offset by a rounding amount.
-        Assert.InRange(scroller.Offset.Y, offset - 5, offset + 5);
+        Assert.InRange(Scroller().Offset.Y, offset - 5, offset + 5);
         window.Close();
     }
 
@@ -200,8 +237,17 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private ListBox Games()
-        => Find<ListBox>("Games");
+    private CardPageView Games()
+        => Find<CardPageView>("ListPage");
+
+    private PagerView Pager()
+        => Find<PagerView>("ListPager");
+
+    private ScrollViewer Scroller()
+        => Games().FindControl<ScrollViewer>("CardScroller")!;
+
+    private IEnumerable<Button> Cards()
+        => Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("card"));
 
     private IEnumerable<string?> Texts(Control control)
         => control.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text);
