@@ -11,6 +11,23 @@ The games come from the `Player.GetOwnedGames` service call, which returns names
 Walking the account's licenses and resolving packages through PICS would also reveal DLC and tools, but takes
 many more requests and filtering to arrive at a list of games.
 
+## Store requests for what SteamKit2 lacks
+
+SteamKit2 offers no wishlist, ignored games or catalog browsing, so those are read from the store over HTTPS,
+signed in with a short lived access token from the same session. A Web API key was rejected for the same reason
+as above. The trade-off is reliance on requests Valve does not document.
+
+## One entry per game
+
+Lists are views over a single set of entries rather than copies, so wishlisting or ignoring a game in one place
+needs no synchronizing. Owned, wishlisted and ignored games are loaded whole and filtered on screen. All games
+number in the tens of thousands, so the store filters and sorts them and they are paged.
+
+## Toggled games stay until the list is rebuilt
+
+Removing a row as soon as its button is pressed would move another game under the pointer and take away the way
+to undo.
+
 ## Only the refresh token is persisted
 
 Signing in automatically needs a credential on disk. It is the refresh token Steam issues for a persistent
@@ -38,7 +55,7 @@ and styles control parts only for looks that Fluent has no brush for.
 
 ## One connection per load
 
-Each load creates a client and tears it down afterwards, so there is no reconnect or session state to
+Each load, including a refresh, creates a client and tears it down afterwards, so there is no reconnect or session state to
 manage. Only establishing the connection is retried, since some Steam servers refuse or drop it and no
 credentials have been sent at that point.
 

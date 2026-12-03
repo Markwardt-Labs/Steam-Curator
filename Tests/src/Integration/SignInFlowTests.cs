@@ -19,7 +19,8 @@ public sealed class SignInFlowTests
                 };
             });
 
-        MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>()) };
+        TestLibrary lists = new();
+        MainWindow window = new() { DataContext = new MainViewModel(library.Object, new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>(), lists.Create()) };
         window.Show();
 
         Type(window, "UsernameBox", "user");
@@ -33,11 +34,12 @@ public sealed class SignInFlowTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("AB12C", received);
-        ListBox games = Find<ListBox>(window, "GameList");
+        LibraryView view = Find<LibraryView>(window, "Lists");
+        ListBox games = view.FindControl<ListBox>("Games")!;
         Assert.True(games.IsEffectivelyVisible);
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "Alpha");
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "2.0 h");
-        Assert.Equal("1 game", Find<TextBlock>(window, "SummaryText").Text);
+        Assert.Equal("1 game", view.FindControl<TextBlock>("SummaryText")!.Text);
         window.Close();
     }
 
@@ -51,7 +53,7 @@ public sealed class SignInFlowTests
         library
             .Setup(x => x.Resume(session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamLibraryException("Offline."));
-        MainViewModel viewModel = new(library.Object, new SteamGuardPrompt(new UiDispatcher()), store.Object);
+        MainViewModel viewModel = new(library.Object, new SteamGuardPrompt(new UiDispatcher()), store.Object, new TestLibrary().Create());
         MainWindow window = new() { DataContext = viewModel };
         window.Show();
 

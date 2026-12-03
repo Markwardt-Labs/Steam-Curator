@@ -1,0 +1,319 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class LibraryViewModelTests
+{
+    private readonly TestLibrary test = new();
+    private readonly LibraryViewModel library;
+
+    public LibraryViewModelTests()
+    {
+        test.Add(1, "Alpha", 70, 100, 1);
+        test.Add(2, "Beta", 90, 100, 1, 2);
+        test.Add(3, "Gamma", 99, 5000, 2, 3);
+        test.Add(4, "Delta", 95, 5000, 1);
+        test.Add(5, "Epsilon", 50, 10, 3);
+        test.Wishlist.AddRange([3, 4]);
+        test.Ignored.Add(5);
+        library = test.Create();
+    }
+
+    [Fact]
+    public async Task OwnedGamesAreListedMostRecentlyPlayedFirst()
+    {
+        await Open(Owned(1, "Alpha", 3), Owned(2, "Beta", 9), new OwnedGame { AppId = 9, Name = "Never" });
+
+        Assert.Equal(["Beta", "Alpha", "Never"], Names());
+        Assert.Equal("3 games", library.Summary);
+        Assert.Null(library.Status);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task TheWishlistIsListedHighestRatedFirst()
+    {
+        test.Wishlist.AddRange([1, 2]);
+        await Open();
+
+        library.ShowCommand.Execute(GameList.Wishlist);
+
+        Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
+        Assert.True(library.IsWishlistList);
+    }
+
+    [Fact]
+    public async Task TheIgnoredListShowsIgnoredGames()
+    {
+        await Open();
+
+        library.ShowCommand.Execute(GameList.Ignored);
+
+        Assert.Equal(["Epsilon"], Names());
+        Assert.Equal("Unignore", library.Games[0].IgnoreText);
+    }
+
+    [Fact]
+    public async Task ListsAreFilteredByIncludedAndExcludedTagsAndByName()
+    {
+        await Open(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
+
+        Choice("Action").IncludeCommand.Execute(null);
+        Assert.Equal(["Alpha", "Beta"], Names());
+
+        Choice("Puzzle").ExcludeCommand.Execute(null);
+        Assert.Equal(["Alpha"], Names());
+        Assert.Equal("1 of 3 games", library.Summary);
+
+        library.Tags.ClearCommand.Execute(null);
+        library.NameFilter = "MM";
+        Assert.Equal(["Gamma"], Names());
+    }
+
+    [Fact]
+    public async Task AllGamesAreSearchedWithTheFiltersAndWithoutIgnoredOnes()
+    {
+        test.Found(120, 3, 5, 4);
+        await Open();
+        Choice("Action").IncludeCommand.Execute(null);
+        Choice("Horror").ExcludeCommand.Execute(null);
+        library.NameFilter = " a ";
+
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+
+        Assert.Equal(["Gamma", "Delta"], Names());
+        Assert.Equal("2 shown of 120 games", library.Summary);
+        Assert.True(library.CanLoadMore);
+        Assert.Null(library.Status);
+        test.Store.Verify(x => x.Search("a", It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 1 })), It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 3 })), 0, 50, "CA", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task LoadingMoreAppendsTheNextPageWithoutRepeats()
+    {
+        test.Found(60, 3, 4);
+        await Open();
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+        test.Found(60, 4, 2);
+
+        library.LoadMoreCommand.Execute(null);
+        await library.Searching;
+
+        Assert.Equal(["Gamma", "Delta", "Beta"], Names());
+        Assert.False(library.CanLoadMore);
+        test.Store.Verify(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 50, 50, "CA", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task ReturningToAllGamesKeepsResultsLessNewlyIgnoredOnes()
+    {
+        test.Found(2, 3, 4);
+        await Open();
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+        await library.Games[0].ToggleIgnoreCommand.ExecuteAsync(null);
+        Assert.Equal(2, library.Games.Count);
+
+        library.ShowCommand.Execute(GameList.Owned);
+        library.ShowCommand.Execute(GameList.All);
+
+        Assert.Equal(["Delta"], Names());
+        Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
+    }
+
+    [Fact]
+    public async Task LeavingAllGamesDuringASearchClearsItsStatus()
+    {
+        test.Store
+            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, int _, string _, CancellationToken cancellation) =>
+            {
+                await Task.Delay(Timeout.Infinite, cancellation);
+                return new StoreSearchPage { AppIds = [], Total = 0 };
+            });
+        await Open();
+        library.ShowCommand.Execute(GameList.All);
+        Assert.NotNull(library.Status);
+
+        library.ShowCommand.Execute(GameList.Wishlist);
+        await library.Searching;
+
+        Assert.Null(library.Status);
+        Assert.Equal(["Gamma", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task AFailedSearchIsShownAndCanBeRetried()
+    {
+        test.Store
+            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Busy."));
+        await Open();
+
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+        Assert.Equal("Busy.", library.ErrorMessage);
+        Assert.True(library.CanLoadMore);
+
+        test.Found(1, 3);
+        library.LoadMoreCommand.Execute(null);
+        await library.Searching;
+        Assert.Equal(["Gamma"], Names());
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ButtonsChangeTheWishlistAndIgnoredGamesOnSteam()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Wishlist);
+        IGameEntry game = library.Games[0];
+
+        await game.ToggleWishlistCommand.ExecuteAsync(null);
+        await game.ToggleIgnoreCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetWishlisted(test.Web, 3, false, It.IsAny<CancellationToken>()));
+        test.Account.Verify(x => x.SetIgnored(test.Web, 3, true, It.IsAny<CancellationToken>()));
+        Assert.False(game.IsWishlisted);
+        Assert.True(game.IsIgnored);
+        Assert.Contains(game, library.Games);
+
+        library.ShowCommand.Execute(GameList.Ignored);
+        Assert.Equal(["Epsilon", "Gamma"], Names());
+    }
+
+    [Fact]
+    public async Task ARefusedChangeLeavesTheGameAsItWas()
+    {
+        test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Refused."));
+        await Open();
+        library.ShowCommand.Execute(GameList.Wishlist);
+
+        await library.Games[0].ToggleWishlistCommand.ExecuteAsync(null);
+
+        Assert.True(library.Games[0].IsWishlisted);
+        Assert.Equal("Gamma: Refused.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task OwnedGamesCannotBeAddedToTheWishlist()
+    {
+        await Open(Owned(1, "Alpha", 1));
+
+        Assert.False(library.Games[0].CanWishlist);
+        Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task WithoutAWebSignInTheOwnedGamesStillShowButNothingCanChange()
+    {
+        await library.Open(test.Session, new() { Session = test.Session, Games = [Owned(1, "Alpha", 1)] });
+
+        Assert.Equal(["Alpha"], Names());
+        Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.Contains("unavailable", library.ErrorMessage);
+        test.Account.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task RefreshRereadsAllThreeLists()
+    {
+        await Open(Owned(1, "Alpha", 1));
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(test.SignIn(Owned(2, "Beta", 1)));
+        test.Wishlist.Clear();
+        test.Wishlist.Add(1);
+        test.Ignored.Clear();
+
+        await library.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Beta"], Names());
+        library.ShowCommand.Execute(GameList.Wishlist);
+        Assert.Equal(["Alpha"], Names());
+        library.ShowCommand.Execute(GameList.Ignored);
+        Assert.Empty(library.Games);
+    }
+
+    [Fact]
+    public async Task AFailedRefreshKeepsWhatWasLoaded()
+    {
+        await Open(Owned(1, "Alpha", 1));
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamLibraryException("Offline."));
+
+        await library.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Alpha"], Names());
+        Assert.Equal("Offline.", library.ErrorMessage);
+        Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task UnreadableListsStillLeaveTheGamesWithTheirInformation()
+    {
+        test.Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>())).ThrowsAsync(new SteamStoreException("No lists."));
+
+        await Open(Owned(1, "Alpha", 1));
+
+        Assert.Equal("No lists.", library.ErrorMessage);
+        Assert.Equal("Action", library.Games[0].TagsText);
+        Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ARejectedSessionIsReported()
+    {
+        await Open();
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamLibraryException("Expired.", isSessionRejected: true));
+        string? rejected = null;
+        library.SessionRejected += message => rejected = message;
+
+        await library.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal("Expired.", rejected);
+    }
+
+    [Fact]
+    public async Task ClosingForgetsTheAccount()
+    {
+        await Open(Owned(1, "Alpha", 1));
+        Choice("Action").IncludeCommand.Execute(null);
+
+        library.Close();
+
+        Assert.Empty(library.Games);
+        Assert.Empty(library.Summary);
+        Assert.False(library.Tags.HasChosen);
+        await library.RefreshCommand.ExecuteAsync(null);
+        test.Library.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task OpeningAGameShowsItsDetailsUntilClosed()
+    {
+        test.Store.Setup(x => x.GetDetails(1, "CA", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha", TagIds = [1] }, ShortDescription = "About" });
+        await Open(Owned(1, "Alpha", 1));
+
+        library.Games[0].OpenCommand.Execute(null);
+
+        Assert.Equal("About", library.Details!.Details!.ShortDescription);
+        Assert.Equal(["Action"], library.Details.Tags);
+        library.CloseDetailsCommand.Execute(null);
+        Assert.Null(library.Details);
+    }
+
+    private Task Open(params OwnedGame[] games)
+        => library.Open(test.Session, test.SignIn(games));
+
+    private IEnumerable<string> Names()
+        => library.Games.Select(x => x.Name);
+
+    private ITagChoice Choice(string name)
+        => library.Tags.Choices.Single(x => x.Name == name);
+
+    private OwnedGame Owned(uint appId, string name, int day)
+        => new() { AppId = appId, Name = name, LastPlayed = new DateTimeOffset(2026, 1, day, 12, 0, 0, TimeSpan.Zero) };
+}

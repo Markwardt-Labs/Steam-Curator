@@ -9,7 +9,7 @@ internal interface ISteamLibrary
     /// <param name="authenticator">Answers Steam Guard challenges.</param>
     /// <param name="progress">Receives a description of each stage.</param>
     /// <param name="cancellation">Abandons the sign in.</param>
-    /// <returns>The owned games and the session that can sign in again.</returns>
+    /// <returns>The owned games, the web sign in and the session that can sign in again.</returns>
     /// <exception cref="SteamLibraryException">Steam could not be reached or refused a request.</exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
     Task<SteamSignIn> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default);
@@ -18,13 +18,13 @@ internal interface ISteamLibrary
     /// <param name="session">The session from an earlier sign in.</param>
     /// <param name="progress">Receives a description of each stage.</param>
     /// <param name="cancellation">Abandons the sign in.</param>
-    /// <returns>The owned games, sorted by name.</returns>
+    /// <returns>The owned games and the web sign in.</returns>
     /// <exception cref="SteamLibraryException">
     /// Steam could not be reached or refused a request. <see cref="SteamLibraryException.IsSessionRejected"/> tells
     /// whether the session is no longer usable.
     /// </exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
-    Task<IReadOnlyList<OwnedGame>> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default);
+    Task<SteamSignIn> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default);
 }
 
 /// <inheritdoc />
@@ -56,8 +56,8 @@ internal sealed class SteamLibrary : ISteamLibrary
             cancellation);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OwnedGame>> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default)
-        => (await Load((_, _) => Task.FromResult(session), true, progress, cancellation)).Games;
+    public Task<SteamSignIn> Resume(SteamSession session, IProgress<string>? progress = null, CancellationToken cancellation = default)
+        => Load((_, _) => Task.FromResult(session), true, progress, cancellation);
 
     /// <summary>Converts Steam's response entries to games sorted by name.</summary>
     /// <param name="games">The entries Steam returned.</param>
@@ -170,8 +170,15 @@ internal sealed class SteamLibrary : ISteamLibrary
                 throw SteamLibraryException.FromResult(response.Result);
             }
 
+            WebSignIn? web = await SignInToWeb(client, logon.ClientSteamID!, saved.RefreshToken, session.Token);
             user.LogOff();
-            return new() { Session = saved, Games = Convert(response.Body.games) };
+            return new()
+            {
+                Session = saved,
+                Games = Convert(response.Body.games),
+                Web = web,
+                Country = string.IsNullOrEmpty(logon.IPCountryCode) ? "US" : logon.IPCountryCode
+            };
         }
         catch (AuthenticationException exception)
         {
@@ -190,6 +197,20 @@ internal sealed class SteamLibrary : ISteamLibrary
             Disconnect(client);
             await pumping.CancelAsync();
             await pump.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private async Task<WebSignIn?> SignInToWeb(SteamClient client, SteamID steamId, string refreshToken, CancellationToken cancellation = default)
+    {
+        try
+        {
+            AccessTokenGenerateResult token = await client.Authentication.GenerateAccessTokenForAppAsync(steamId, refreshToken, false).WaitAsync(cancellation);
+            return string.IsNullOrEmpty(token.AccessToken) ? null : new() { SteamId = steamId.ConvertToUInt64(), AccessToken = token.AccessToken };
+        }
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+            // Only the store lists need this, so the owned games are still worth returning.
+            return null;
         }
     }
 

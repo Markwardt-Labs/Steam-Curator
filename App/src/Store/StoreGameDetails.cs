@@ -1,0 +1,32 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>Everything shown on a game's information screen.</summary>
+internal sealed record StoreGameDetails
+{
+    /// <summary>Gets the name, tags and rating.</summary>
+    public required StoreGame Game { get; init; }
+
+    /// <summary>Gets the one paragraph summary.</summary>
+    public string ShortDescription { get; init; } = string.Empty;
+
+    /// <summary>Gets the full description as plain text.</summary>
+    public string Description { get; init; } = string.Empty;
+
+    /// <summary>Gets the address of the banner graphic.</summary>
+    public string? BannerUrl { get; init; }
+
+    /// <summary>Gets the addresses of the screenshot thumbnails.</summary>
+    public IReadOnlyList<string> ScreenshotUrls { get; init; } = [];
+
+    /// <summary>Gets the developers' names.</summary>
+    public IReadOnlyList<string> Developers { get; init; } = [];
+
+    /// <summary>Gets the publishers' names.</summary>
+    public IReadOnlyList<string> Publishers { get; init; } = [];
+
+    /// <summary>Gets when the game was or will be released, if the store says.</summary>
+    public DateTimeOffset? ReleaseDate { get; init; }
+
+    /// <summary>Gets the price as the store words it, if it has one.</summary>
+    public string? Price { get; init; }
+}

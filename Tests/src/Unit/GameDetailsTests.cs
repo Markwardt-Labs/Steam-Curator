@@ -1,0 +1,56 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class GameDetailsTests
+{
+    private readonly Mock<ISteamStore> store = new();
+    private readonly Mock<IImageLoader> images = new();
+    private readonly GameDetails details;
+
+    public GameDetailsTests()
+        => details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), "US");
+
+    [Fact]
+    public async Task FormatsWhatTheStoreSays()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails
+        {
+            Game = new() { AppId = 620, Name = "Portal 2", ReviewPercent = 98, ReviewCount = 1000, ReviewLabel = "Very Positive" },
+            Developers = ["Valve", "Other"],
+            ReleaseDate = new DateTimeOffset(2011, 4, 19, 12, 0, 0, TimeSpan.Zero),
+            BannerUrl = "banner"
+        });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Very Positive (98% of 1,000 reviews positive)", details.RatingText);
+        Assert.Equal("Valve, Other", details.DeveloperText);
+        Assert.Equal("-", details.PublisherText);
+        Assert.Equal("19 Apr 2011", details.ReleaseText);
+        Assert.Equal("https://store.steampowered.com/app/620/", details.StoreUrl.AbsoluteUri);
+        Assert.False(details.IsLoading);
+        images.Verify(x => x.Load("banner", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task SaysWhenTheGameHasNoStorePage()
+    {
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(details.ErrorMessage);
+        Assert.False(details.IsLoading);
+    }
+
+    [Fact]
+    public async Task ShowsFailures()
+    {
+        Returns().ThrowsAsync(new SteamStoreException("Busy."));
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Busy.", details.ErrorMessage);
+        Assert.False(details.IsLoading);
+    }
+
+    private ISetup<ISteamStore, Task<StoreGameDetails?>> Returns()
+        => store.Setup(x => x.GetDetails(620, "US", It.IsAny<CancellationToken>()));
+}

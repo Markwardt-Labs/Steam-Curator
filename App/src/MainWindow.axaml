@@ -6,10 +6,13 @@
         x:DataType="app:IMainViewModel"
         Title="Steam Curator"
         WindowDecorations="None"
-        Width="900"
-        Height="640"
-        MinWidth="560"
-        MinHeight="480">
+        Width="1100"
+        Height="720"
+        MinWidth="900"
+        MinHeight="560">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="F5" Command="{Binding Library.RefreshCommand}" />
+  </Window.KeyBindings>
   <Window.Styles>
     <!-- A maximized window has nothing to resize and no edge to outline. -->
     <Style Selector="Border#Frame">
@@ -105,47 +108,29 @@
 
           <DockPanel IsVisible="{Binding IsSignedIn}" Background="{DynamicResource PageBrush}">
             <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="16,8">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,3" Padding="0,4">
-                  <TextBlock Text="LIBRARY" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
-                </Border>
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Button Name="OwnedTab" Classes="tab" Classes.active="{Binding Library.IsOwnedList}" Content="LIBRARY"
+                          Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Owned}" />
+                  <Button Name="WishlistTab" Classes="tab" Classes.active="{Binding Library.IsWishlistList}" Content="WISHLIST"
+                          Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Wishlist}" />
+                  <Button Name="AllTab" Classes="tab" Classes.active="{Binding Library.IsAllList}" Content="ALL GAMES"
+                          Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.All}" />
+                </StackPanel>
                 <TextBlock Name="AccountText" Grid.Column="1" Text="{Binding Username}" HorizontalAlignment="Right" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Foreground="White" FontWeight="SemiBold" />
-                <Button Name="SignOutButton" Grid.Column="2" Classes="link" Content="Sign out" Command="{Binding SignOutCommand}"
+                <Button Name="RefreshButton" Grid.Column="2" Content="⟳ Refresh" Command="{Binding Library.RefreshCommand}"
+                        ToolTip.Tip="Reread your owned, wishlisted and ignored games (F5)" VerticalAlignment="Center" />
+                <Button Name="SignOutButton" Grid.Column="3" Classes="link" Content="Sign out" Command="{Binding SignOutCommand}"
                         VerticalAlignment="Center" />
               </Grid>
             </Border>
 
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" Padding="16,6">
-              <TextBlock Name="SummaryText" Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
-            </Border>
-
-            <TextBox Name="FilterBox" DockPanel.Dock="Top" AutomationProperties.Name="Search by name" PlaceholderText="Search by name"
-                     Text="{Binding Filter}" Width="320" HorizontalAlignment="Left" Margin="16,12" />
             <TextBlock Name="WarningText" DockPanel.Dock="Top" Text="{Binding Warning}" Foreground="{DynamicResource WarningBrush}"
-                       TextWrapping="Wrap" Margin="16,0,16,8"
+                       TextWrapping="Wrap" Margin="16,8,16,0"
                        IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1" Margin="16,0" Padding="12,0,12,6">
-              <Grid ColumnDefinitions="*,110,110">
-                <TextBlock Classes="label" Text="NAME" />
-                <TextBlock Classes="label" Grid.Column="1" Text="PLAYTIME" HorizontalAlignment="Right" />
-                <TextBlock Classes="label" Grid.Column="2" Text="LAST PLAYED" HorizontalAlignment="Right" />
-              </Grid>
-            </Border>
-
-            <ListBox Name="GameList" Classes="games" Margin="16,0,16,8" ItemsSource="{Binding Games}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="app:OwnedGame">
-                  <Grid ColumnDefinitions="*,110,110">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                    <TextBlock Grid.Column="1" Text="{Binding PlaytimeText}" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" HorizontalAlignment="Right" />
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <app:LibraryView x:Name="Lists" DataContext="{Binding Library}" />
           </DockPanel>
         </Panel>
       </DockPanel>

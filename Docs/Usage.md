@@ -36,10 +36,48 @@ copy or share it. It is kept in:
 Signing out deletes the local copy only. To invalidate the token itself, sign out other devices from your
 Steam account's security settings.
 
-## Browsing games
+## Lists
 
-Games are listed by name with their total playtime and the date last played. Type in the filter box to
-narrow the list. `Sign out` discards the list and returns to the sign in form. Restart the app to refresh.
+The header switches between three lists:
 
-The list contains the account's own games, including free games it has played. DLC, tools and games borrowed
-through Family Sharing are not listed.
+| List | Shows | Order |
+| --- | --- | --- |
+| `Library` | Games you own | Most recently played first, never played last |
+| `Wishlist` | Games you have wishlisted | Highest rated first |
+| `All games` | Every game on the store except ignored ones | Highest rated first |
+
+The quiet `Ignored games` button at the bottom right lists the games you have ignored, by name.
+
+Ratings are the share of positive user reviews. The wishlist ranks them with the number of reviews taken into
+account, so a few perfect reviews do not outrank thousands of nearly perfect ones. `All games` uses the
+store's own review ranking.
+
+Your own list contains free games you have played. DLC, tools and games borrowed through Family Sharing are
+not listed.
+
+## Filtering
+
+Press `+` beside a tag to show only games that have it, or `−` to hide games that have it. Any number of tags
+can be chosen: a game must have all the `+` tags and none of the `−` tags. Press the same button again, or
+`Clear`, to undo. `Find a tag` narrows the tags offered, and `Search by name` narrows the games. The filters
+stay in place when you switch lists.
+
+`All games` is searched on the store and arrives 50 at a time; `Load more` adds the next 50.
+
+## Game information
+
+Click a game to see its banner, rating, tags, description, release date, developer, publisher, price and
+screenshots, and a link to its store page. `Back to list` returns to where you were.
+
+## Wishlist and ignored games
+
+The `Wishlist` and `Ignore` buttons on each game, in the lists and on its information screen, change your
+Steam account right away. Press again to undo. A game you take off the wishlist or ignore stays on screen
+until you change lists or filters. Owned games cannot be added to the wishlist.
+
+The buttons are disabled while refreshing, and when your wishlist and ignored games could not be read.
+
+## Refreshing
+
+`Refresh` or F5 rereads your owned, wishlisted and ignored games from Steam. Use it after changing them
+elsewhere, or when an error asks for it.

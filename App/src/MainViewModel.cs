@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The state behind the main window: the sign in form and the list of owned games.</summary>
+/// <summary>The state behind the main window: signing in and out, around the lists of games.</summary>
 internal interface IMainViewModel : INotifyPropertyChanged
 {
     /// <summary>Gets or sets the account name.</summary>
@@ -9,13 +9,10 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets or sets the password.</summary>
     string Password { get; set; }
 
-    /// <summary>Gets or sets the text that game names must contain to be listed.</summary>
-    string Filter { get; set; }
-
     /// <summary>Gets whether a sign in is in progress.</summary>
     bool IsBusy { get; }
 
-    /// <summary>Gets whether the owned games have been loaded.</summary>
+    /// <summary>Gets whether an account is signed in.</summary>
     bool IsSignedIn { get; }
 
     /// <summary>Gets the current stage of the sign in.</summary>
@@ -30,16 +27,13 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets the account that can be signed in without a password, or null if none is saved.</summary>
     string? SavedAccountName { get; }
 
-    /// <summary>Gets the games that match the filter.</summary>
-    IReadOnlyList<OwnedGame> Games { get; }
-
-    /// <summary>Gets a count of the listed games.</summary>
-    string Summary { get; }
+    /// <summary>Gets the signed in account's lists of games.</summary>
+    ILibraryViewModel Library { get; }
 
     /// <summary>Gets the Steam Guard prompt.</summary>
     ISteamGuardPrompt Guard { get; }
 
-    /// <summary>Gets the command that signs in and loads the games.</summary>
+    /// <summary>Gets the command that signs in.</summary>
     IAsyncRelayCommand SignInCommand { get; }
 
     /// <summary>Gets the command that signs in with the saved session, doing nothing if there is none.</summary>
@@ -57,17 +51,19 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
 {
     private readonly ISteamLibrary library;
     private readonly ISessionStore store;
-    private IReadOnlyList<OwnedGame> owned = [];
 
     /// <summary>Initializes a new instance of the <see cref="MainViewModel"/> class.</summary>
-    /// <param name="library">Reads the owned games.</param>
+    /// <param name="library">Signs in to Steam.</param>
     /// <param name="guard">Answers Steam Guard challenges.</param>
     /// <param name="store">Keeps the session between runs.</param>
-    public MainViewModel(ISteamLibrary library, ISteamGuardPrompt guard, ISessionStore store)
+    /// <param name="lists">Shows the signed in account's lists of games.</param>
+    public MainViewModel(ISteamLibrary library, ISteamGuardPrompt guard, ISessionStore store, ILibraryViewModel lists)
     {
         this.library = library;
         this.store = store;
         Guard = guard;
+        Library = lists;
+        Library.SessionRejected += OnSessionRejected;
         SignInCommand = new AsyncRelayCommand(SignIn, () => !IsBusy && !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrEmpty(Password));
         ResumeCommand = new AsyncRelayCommand(Resume, () => !IsBusy);
         CancelCommand = new RelayCommand(Cancel);
@@ -81,10 +77,6 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     /// <inheritdoc />
     [ObservableProperty]
     public partial string Password { get; set; } = string.Empty;
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial string Filter { get; set; } = string.Empty;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -111,12 +103,7 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     public partial string? SavedAccountName { get; private set; }
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial IReadOnlyList<OwnedGame> Games { get; private set; } = [];
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial string Summary { get; private set; } = string.Empty;
+    public ILibraryViewModel Library { get; }
 
     /// <inheritdoc />
     public ISteamGuardPrompt Guard { get; }
@@ -139,9 +126,6 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
     partial void OnPasswordChanged(string value)
         => SignInCommand.NotifyCanExecuteChanged();
 
-    partial void OnFilterChanged(string value)
-        => ApplyFilter();
-
     partial void OnIsBusyChanged(bool value)
     {
         SignInCommand.NotifyCanExecuteChanged();
@@ -155,8 +139,9 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
             {
                 SteamSignIn result = await library.SignIn(Username.Trim(), Password, Guard, progress, cancellation);
                 Password = string.Empty;
-                Show(result.Games);
+                IsSignedIn = true;
                 await Remember(result.Session);
+                Show(result.Session, result);
             },
             cancellation);
 
@@ -174,7 +159,9 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
                 Username = session.AccountName;
                 try
                 {
-                    Show(await library.Resume(session, progress, cancellation));
+                    SteamSignIn result = await library.Resume(session, progress, cancellation);
+                    IsSignedIn = true;
+                    Show(session, result);
                 }
                 catch (SteamLibraryException exception) when (exception.IsSessionRejected)
                 {
@@ -236,12 +223,14 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
         }
     }
 
-    private void Show(IReadOnlyList<OwnedGame> games)
+    // Not awaited: the lists load behind their own screen, which reports its own progress and failures.
+    private void Show(SteamSession session, SteamSignIn signIn)
+        => _ = Library.Open(session, signIn);
+
+    private async void OnSessionRejected(string message)
     {
-        owned = games;
-        Filter = string.Empty;
-        ApplyFilter();
-        IsSignedIn = true;
+        await SignOut();
+        ErrorMessage ??= message;
     }
 
     private void Cancel()
@@ -265,19 +254,9 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
             ErrorMessage = $"Your saved sign in could not be removed: {exception.Message}";
         }
 
-        owned = [];
-        Filter = string.Empty;
+        Library.Close();
         Password = string.Empty;
         Warning = null;
-        ApplyFilter();
         IsSignedIn = false;
-    }
-
-    private void ApplyFilter()
-    {
-        string filter = Filter.Trim();
-        Games = owned.Where(game => game.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        string noun = owned.Count == 1 ? "game" : "games";
-        Summary = Games.Count == owned.Count ? $"{owned.Count} {noun}" : $"{Games.Count} of {owned.Count} {noun}";
     }
 }

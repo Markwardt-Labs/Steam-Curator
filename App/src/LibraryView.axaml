@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.LibraryView"
+             x:ClassModifier="internal"
+             x:DataType="app:ILibraryViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" Padding="16,4">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+        <TextBlock Name="SummaryText" Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ProgressBar IsIndeterminate="True" Width="80" MinWidth="80" VerticalAlignment="Center" />
+          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="12" VerticalAlignment="Center" />
+        </StackPanel>
+        <!-- Deliberately quiet: the ignored games are rarely wanted. -->
+        <Button Name="IgnoredButton" Grid.Column="2" Classes="link quiet" Classes.active="{Binding IsIgnoredList}" Content="Ignored games"
+                Command="{Binding ShowCommand}" CommandParameter="{x:Static app:GameList.Ignored}" />
+      </Grid>
+    </Border>
+
+    <TextBlock Name="LibraryErrorText" DockPanel.Dock="Bottom" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
+               TextWrapping="Wrap" Margin="16,6" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <Panel>
+      <!-- Hidden rather than removed while details are open, so the list is where it was on returning. -->
+      <Grid Name="Browser" ColumnDefinitions="230,*" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNull}}">
+        <Border Background="#66171A21" Padding="10,10,4,0">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="2,0,6,6">
+              <TextBlock Classes="label accent" Text="FILTER BY TAG" VerticalAlignment="Center" />
+              <Button Name="ClearTagsButton" Grid.Column="1" Classes="link" Content="Clear" FontSize="11"
+                      Command="{Binding Tags.ClearCommand}" IsVisible="{Binding Tags.HasChosen}" />
+            </Grid>
+            <TextBox Name="TagSearchBox" DockPanel.Dock="Top" AutomationProperties.Name="Find a tag" PlaceholderText="Find a tag"
+                     Text="{Binding Tags.Search}" Margin="0,0,6,6" />
+            <ListBox Name="TagList" Classes="tags" ItemsSource="{Binding Tags.Choices}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:ITagChoice">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
+                            ToolTip.Tip="Only games with this tag" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
+                            Command="{Binding IncludeCommand}" />
+                    <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
+                            ToolTip.Tip="Hide games with this tag" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
+                            Command="{Binding ExcludeCommand}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Column="1" Margin="12,0">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,260" ColumnSpacing="12" Margin="0,10">
+            <TextBlock Name="TitleText" Text="{Binding Title}" FontSize="16" Foreground="White" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBox Name="FilterBox" Grid.Column="1" AutomationProperties.Name="Search by name" PlaceholderText="Search by name"
+                     Text="{Binding NameFilter}" />
+          </Grid>
+
+          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,0,1" Padding="8,0,8,4">
+            <Grid ColumnDefinitions="*,150,100,120,90">
+              <TextBlock Classes="label" Text="NAME" />
+              <TextBlock Classes="label" Grid.Column="1" Text="RATING" />
+              <TextBlock Classes="label" Grid.Column="2" Text="LAST PLAYED" />
+            </Grid>
+          </Border>
+
+          <Button Name="LoadMoreButton" DockPanel.Dock="Bottom" Content="Load more" HorizontalAlignment="Center" Margin="0,8"
+                  Command="{Binding LoadMoreCommand}" IsVisible="{Binding CanLoadMore}" />
+
+          <ListBox Name="Games" Classes="games" ItemsSource="{Binding Games}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="app:IGameEntry">
+                <Grid ColumnDefinitions="*,120,90">
+                  <Button Classes="row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name}">
+                    <Grid ColumnDefinitions="*,150,100" ColumnSpacing="0">
+                      <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="14" Foreground="White" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding RatingText}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding RatingLabel}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding LastPlayedText}" FontSize="12" />
+                        <TextBlock Text="{Binding PlaytimeText}" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                  <Button Grid.Column="1" Classes="action wishlist" Classes.active="{Binding IsWishlisted}" Content="{Binding WishlistText}"
+                          Command="{Binding ToggleWishlistCommand}" IsVisible="{Binding CanWishlist}" />
+                  <Button Grid.Column="2" Classes="action ignore" Classes.active="{Binding IsIgnored}" Content="{Binding IgnoreText}"
+                          Command="{Binding ToggleIgnoreCommand}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Grid>
+
+      <DockPanel IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Button Name="BackButton" DockPanel.Dock="Top" Classes="link" Content="← Back to list" HorizontalAlignment="Left" Margin="16,8"
+                Command="{Binding CloseDetailsCommand}" />
+        <app:DetailsView x:Name="DetailsPage" DataContext="{Binding Details}" />
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

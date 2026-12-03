@@ -71,7 +71,7 @@ public sealed class WindowChromeTests
     {
         MainWindow window = new()
         {
-            DataContext = new MainViewModel(Mock.Of<ISteamLibrary>(), new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>())
+            DataContext = new MainViewModel(Mock.Of<ISteamLibrary>(), new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>(), new TestLibrary().Create())
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();

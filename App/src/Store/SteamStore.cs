@@ -1,0 +1,248 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>Reads the public catalog of the Steam store, which needs no sign in.</summary>
+internal interface ISteamStore
+{
+    /// <summary>Reads the names of all store tags.</summary>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The tags, sorted by name.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<IReadOnlyList<StoreTag>> GetTags(CancellationToken cancellation = default);
+
+    /// <summary>Reads the tags and ratings of games.</summary>
+    /// <param name="appIds">The games.</param>
+    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The games the store knows, which may be fewer than asked for.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<IReadOnlyList<StoreGame>> GetGames(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default);
+
+    /// <summary>Reads everything about one game.</summary>
+    /// <param name="appId">The game.</param>
+    /// <param name="country">The two letter country code, which decides the price.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The details, or null if the store no longer shows the game.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<StoreGameDetails?> GetDetails(uint appId, string country, CancellationToken cancellation = default);
+
+    /// <summary>Searches all games, highest rated first.</summary>
+    /// <param name="term">Text the game must match, or empty for any.</param>
+    /// <param name="includedTags">Tags the game must all have.</param>
+    /// <param name="excludedTags">Tags the game must not have any of.</param>
+    /// <param name="start">The number of matches to skip, a multiple of <paramref name="count"/>.</param>
+    /// <param name="count">The size of the page.</param>
+    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The page.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int start, int count, string country, CancellationToken cancellation = default);
+}
+
+/// <summary>Reads the catalog from Steam's web API and, for searches, the store's search page.</summary>
+/// <param name="http">Sends the requests.</param>
+internal sealed class SteamStore(HttpClient http) : ISteamStore
+{
+    // The most the store answers in one request; it silently drops the rest.
+    private readonly int batchSize = 100;
+    private readonly string assetRoot = "https://shared.akamai.steamstatic.com/store_item_assets/";
+    private readonly Regex searchResult = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StoreTag>> GetTags(CancellationToken cancellation = default)
+    {
+        using JsonDocument document = await Fetch("https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english", cancellation);
+        return Items(Child(document.RootElement, "response"), "tags")
+            .Select(tag => new StoreTag { Id = Number(tag, "tagid") ?? 0, Name = Text(tag, "name") ?? string.Empty })
+            .Where(tag => tag.Id != 0 && tag.Name.Length > 0)
+            .OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StoreGame>> GetGames(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default)
+    {
+        List<StoreGame> games = [];
+        foreach (uint[] batch in appIds.Chunk(batchSize))
+        {
+            using JsonDocument document = await Browse(batch, country, new { include_tag_count = 20, include_reviews = true }, cancellation);
+            games.AddRange(Found(document).Select(ReadGame));
+        }
+
+        return games;
+    }
+
+    /// <inheritdoc />
+    public async Task<StoreGameDetails?> GetDetails(uint appId, string country, CancellationToken cancellation = default)
+    {
+        object request = new
+        {
+            include_tag_count = 20,
+            include_reviews = true,
+            include_basic_info = true,
+            include_assets = true,
+            include_release = true,
+            include_full_description = true,
+            include_screenshots = true
+        };
+        using JsonDocument document = await Browse([appId], country, request, cancellation);
+        return Found(document).Select(ReadDetails).FirstOrDefault();
+    }
+
+    /// <inheritdoc />
+    public async Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int start, int count, string country, CancellationToken cancellation = default)
+    {
+        // category1=998 limits the results to games.
+        StringBuilder url = new("https://store.steampowered.com/search/results/?infinite=1&category1=998&sort_by=Reviews_DESC&l=english");
+        url.Append(CultureInfo.InvariantCulture, $"&start={start}&count={count}&cc={Uri.EscapeDataString(country)}&term={Uri.EscapeDataString(term)}");
+        if (includedTags.Count > 0)
+        {
+            url.Append("&tags=").AppendJoin(',', includedTags);
+        }
+
+        if (excludedTags.Count > 0)
+        {
+            url.Append("&untags=").AppendJoin(',', excludedTags);
+        }
+
+        using JsonDocument document = await Fetch(url.ToString(), cancellation);
+        int? total = Number(document.RootElement, "total_count");
+        List<uint> appIds = searchResult.Matches(Text(document.RootElement, "results_html") ?? string.Empty)
+            .Select(match => uint.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))
+            .Distinct()
+            .ToList();
+
+        // Matches without any readable result mean the page changed shape, which must not look like an empty search.
+        return total is null || (appIds.Count == 0 && total > start)
+            ? throw new SteamStoreException("The Steam store search sent an unexpected response.")
+            : new() { AppIds = appIds, Total = total.Value };
+    }
+
+    private string ToPlainText(string markup)
+    {
+        string text = Regex.Replace(markup, @"\[img[^\]]*\].*?\[/img\]|\[video[^\]]*\].*?\[/video\]", string.Empty, RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"\[\*\]", "\n• ");
+        text = Regex.Replace(text, @"\[/?(p|h[1-6]|list|olist|table|tr|quote|code|hr)[^\]]*\]|\[br\]", "\n", RegexOptions.IgnoreCase);
+
+        // Only known tags are removed, so that bracketed words in the description survive.
+        text = Regex.Replace(text, @"\[/?(\*|b|i|u|s|strike|url|img|video|td|th|spoiler|noparse|color|size|center|expand|previewyoutube|dynamiclink)(=[^\]]*|\s[^\]]*)?\]", string.Empty, RegexOptions.IgnoreCase);
+        text = WebUtility.HtmlDecode(text);
+        text = Regex.Replace(text, @"[ \t\r]*\n[ \t\r]*", "\n");
+        return Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
+    }
+
+    private Task<JsonDocument> Browse(IEnumerable<uint> appIds, string country, object dataRequest, CancellationToken cancellation = default)
+    {
+        string input = JsonSerializer.Serialize(new
+        {
+            ids = appIds.Select(appId => new { appid = appId }),
+            context = new { language = "english", country_code = country },
+            data_request = dataRequest
+        });
+        return Fetch($"https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json={Uri.EscapeDataString(input)}", cancellation);
+    }
+
+    private async Task<JsonDocument> Fetch(string url, CancellationToken cancellation = default)
+    {
+        try
+        {
+            using HttpResponseMessage response = await http.GetAsync(url, cancellation);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                throw new SteamStoreException("Steam is limiting requests. Wait a minute and try again.");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new SteamStoreException($"The Steam store returned an error: {(int)response.StatusCode}.");
+            }
+
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new SteamStoreException("Could not reach the Steam store. Check your network and try again.", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellation.IsCancellationRequested)
+        {
+            throw new SteamStoreException("The Steam store did not respond in time. Try again.", exception);
+        }
+        catch (JsonException exception)
+        {
+            throw new SteamStoreException("The Steam store sent an unexpected response.", exception);
+        }
+    }
+
+    // Items the store no longer shows come back unsuccessful and without a name.
+    private IEnumerable<JsonElement> Found(JsonDocument document)
+        => Items(Child(document.RootElement, "response"), "store_items")
+            .Where(item => Number(item, "success") == 1 && Number(item, "appid") is not null && !string.IsNullOrEmpty(Text(item, "name")));
+
+    private StoreGame ReadGame(JsonElement item)
+    {
+        JsonElement reviews = Child(Child(item, "reviews"), "summary_filtered");
+        int count = Number(reviews, "review_count") ?? 0;
+        return new()
+        {
+            AppId = (uint)Number(item, "appid")!.Value,
+            Name = Text(item, "name")!,
+            TagIds = Items(item, "tags").Select(tag => Number(tag, "tagid")).OfType<int>().ToList(),
+            ReviewPercent = count > 0 ? Number(reviews, "percent_positive") : null,
+            ReviewCount = count,
+            ReviewLabel = Text(reviews, "review_score_label")
+        };
+    }
+
+    private StoreGameDetails ReadDetails(JsonElement item)
+    {
+        JsonElement info = Child(item, "basic_info");
+        JsonElement assets = Child(item, "assets");
+        JsonElement release = Child(item, "release");
+        string? format = Text(assets, "asset_url_format");
+        string? banner = Text(assets, "library_hero") ?? Text(assets, "header");
+        long? released = Number(release, "steam_release_date");
+        return new()
+        {
+            Game = ReadGame(item),
+            ShortDescription = WebUtility.HtmlDecode(Text(info, "short_description") ?? string.Empty),
+            Description = ToPlainText(Text(item, "full_description_bbcode") ?? string.Empty),
+            BannerUrl = format is null || banner is null ? null : assetRoot + format.Replace("${FILENAME}", banner),
+            ScreenshotUrls = Items(Child(item, "screenshots"), "all_ages_screenshots")
+                .Select(screenshot => Text(screenshot, "filename"))
+                .OfType<string>()
+                .Take(6)
+                .Select(file => assetRoot + file.Replace(".jpg", ".600x338.jpg"))
+                .ToList(),
+            Developers = Names(info, "developers"),
+            Publishers = Names(info, "publishers"),
+            ReleaseDate = released is > 0 ? DateTimeOffset.FromUnixTimeSeconds(released.Value) : null,
+            Price = Flag(item, "is_free") ? "Free" : Text(Child(item, "best_purchase_option"), "formatted_final_price")
+        };
+    }
+
+    private IReadOnlyList<string> Names(JsonElement parent, string property)
+        => Items(parent, property).Select(entry => Text(entry, "name")).OfType<string>().ToList();
+
+    private JsonElement Child(JsonElement parent, string property)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement child) ? child : default;
+
+    private IEnumerable<JsonElement> Items(JsonElement parent, string property)
+    {
+        JsonElement child = Child(parent, property);
+        return child.ValueKind == JsonValueKind.Array ? child.EnumerateArray() : [];
+    }
+
+    private string? Text(JsonElement parent, string property)
+    {
+        JsonElement child = Child(parent, property);
+        return child.ValueKind == JsonValueKind.String ? child.GetString() : null;
+    }
+
+    private int? Number(JsonElement parent, string property)
+    {
+        JsonElement child = Child(parent, property);
+        return child.ValueKind == JsonValueKind.Number && child.TryGetInt32(out int value) ? value : null;
+    }
+
+    private bool Flag(JsonElement parent, string property)
+        => Child(parent, property).ValueKind == JsonValueKind.True;
+}

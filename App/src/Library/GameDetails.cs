@@ -1,0 +1,150 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>The state of one game's information screen.</summary>
+internal interface IGameDetails : INotifyPropertyChanged
+{
+    /// <summary>Gets the game.</summary>
+    IGameEntry Entry { get; }
+
+    /// <summary>Gets whether the information is still being read.</summary>
+    bool IsLoading { get; }
+
+    /// <summary>Gets why the information could not be shown.</summary>
+    string? ErrorMessage { get; }
+
+    /// <summary>Gets the store's information, once read.</summary>
+    StoreGameDetails? Details { get; }
+
+    /// <summary>Gets the banner graphic, once downloaded.</summary>
+    Bitmap? Banner { get; }
+
+    /// <summary>Gets the screenshots downloaded so far.</summary>
+    ObservableCollection<Bitmap> Screenshots { get; }
+
+    /// <summary>Gets the tag names.</summary>
+    IReadOnlyList<string> Tags { get; }
+
+    /// <summary>Gets the rating in words and numbers.</summary>
+    string RatingText { get; }
+
+    /// <summary>Gets the release date.</summary>
+    string ReleaseText { get; }
+
+    /// <summary>Gets the developers.</summary>
+    string DeveloperText { get; }
+
+    /// <summary>Gets the publishers.</summary>
+    string PublisherText { get; }
+
+    /// <summary>Gets the price.</summary>
+    string PriceText { get; }
+
+    /// <summary>Gets the address of the game's store page.</summary>
+    Uri StoreUrl { get; }
+
+    /// <summary>Reads the information and then the pictures.</summary>
+    /// <param name="cancellation">Abandons the reading.</param>
+    /// <returns>A task that completes when everything available is shown.</returns>
+    Task Load(CancellationToken cancellation = default);
+}
+
+/// <inheritdoc cref="IGameDetails" />
+/// <param name="entry">The game.</param>
+/// <param name="store">Reads the information.</param>
+/// <param name="images">Downloads the pictures.</param>
+/// <param name="tags">Names the tags.</param>
+/// <param name="country">The country the store is viewed from.</param>
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, string country) : ObservableObject, IGameDetails
+{
+    /// <inheritdoc />
+    public IGameEntry Entry => entry;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial string? ErrorMessage { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial StoreGameDetails? Details { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial Bitmap? Banner { get; private set; }
+
+    /// <inheritdoc />
+    public ObservableCollection<Bitmap> Screenshots { get; } = [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Tags => (Details?.Game.TagIds ?? []).Select(tags.Name).OfType<string>().ToList();
+
+    /// <inheritdoc />
+    public string RatingText => Details?.Game switch
+    {
+        null => string.Empty,
+        { ReviewLabel: string label, ReviewCount: > 0 } game => $"{label} ({game.RatingText} reviews positive)",
+        _ => "No reviews"
+    };
+
+    /// <inheritdoc />
+    public string ReleaseText => Details?.ReleaseDate?.ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "-";
+
+    /// <inheritdoc />
+    public string DeveloperText => Join(Details?.Developers);
+
+    /// <inheritdoc />
+    public string PublisherText => Join(Details?.Publishers);
+
+    /// <inheritdoc />
+    public string PriceText => Details?.Price ?? "-";
+
+    /// <inheritdoc />
+    public Uri StoreUrl => new($"https://store.steampowered.com/app/{entry.AppId}/");
+
+    /// <inheritdoc />
+    public async Task Load(CancellationToken cancellation = default)
+    {
+        IsLoading = true;
+        try
+        {
+            Details = await store.GetDetails(entry.AppId, country, cancellation);
+            OnPropertyChanged(string.Empty);
+            if (Details is null)
+            {
+                ErrorMessage = "The Steam store has no page for this game any more.";
+                return;
+            }
+
+            IsLoading = false;
+            if (Details.BannerUrl is string banner)
+            {
+                Banner = await images.Load(banner, cancellation);
+            }
+
+            foreach (string url in Details.ScreenshotUrls)
+            {
+                if (await images.Load(url, cancellation) is Bitmap screenshot)
+                {
+                    Screenshots.Add(screenshot);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (SteamStoreException exception)
+        {
+            ErrorMessage = exception.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private string Join(IReadOnlyList<string>? names)
+        => names is { Count: > 0 } ? string.Join(", ", names) : "-";
+}

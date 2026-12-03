@@ -1,0 +1,116 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class SteamStoreTests
+{
+    private readonly string items = """
+        {"response":{"store_items":[
+          {"success":1,"appid":620,"name":"Portal 2","tags":[{"tagid":1664,"weight":9},{"tagid":3859,"weight":8}],
+           "reviews":{"summary_filtered":{"review_count":393682,"percent_positive":98,"review_score_label":"Overwhelmingly Positive"}},
+           "basic_info":{"short_description":"Portals &amp; cake","developers":[{"name":"Valve"}],"publishers":[{"name":"Valve"}]},
+           "assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1","header":"h/header.jpg","library_hero":"l/library_hero.jpg"},
+           "release":{"steam_release_date":1303171200},
+           "best_purchase_option":{"formatted_final_price":"$9.99"},
+           "screenshots":{"all_ages_screenshots":[{"filename":"steam/apps/620/ss_a.jpg?t=1"}]},
+           "full_description_bbcode":"[h2]Story[/h2][p]A [b]sequel[/b] [sic].[/p][img src=\"x\"][/img][list][*]One[*]Two[/list]"},
+          {"success":15,"appid":999,"name":""}
+        ]}}
+        """;
+
+    [Fact]
+    public async Task ReadsTagsSortedByName()
+    {
+        SteamStore store = Create("""{"response":{"tags":[{"tagid":2,"name":"Puzzle"},{"tagid":1,"name":"Action"}]}}""", out _);
+
+        IReadOnlyList<StoreTag> tags = await store.GetTags(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Action", "Puzzle"], tags.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task ReadsGamesAndSkipsOnesTheStoreNoLongerShows()
+    {
+        SteamStore store = Create(items, out _);
+
+        StoreGame game = Assert.Single(await store.GetGames([620, 999], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal("Portal 2", game.Name);
+        Assert.Equal([1664, 3859], game.TagIds);
+        Assert.Equal("98% of 393,682", game.RatingText);
+        Assert.Equal("Overwhelmingly Positive", game.ReviewLabel);
+    }
+
+    [Fact]
+    public async Task AsksForNoMoreThanAHundredGamesAtATime()
+    {
+        SteamStore store = Create("""{"response":{}}""", out FakeHttp http);
+
+        await store.GetGames(Enumerable.Range(1, 201).Select(x => (uint)x).ToList(), "US", TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ReadsDetails()
+    {
+        SteamStore store = Create(items, out _);
+
+        StoreGameDetails details = (await store.GetDetails(620, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal("Portals & cake", details.ShortDescription);
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/l/library_hero.jpg?t=1", details.BannerUrl);
+        Assert.Equal(["https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/ss_a.600x338.jpg?t=1"], details.ScreenshotUrls);
+        Assert.Equal(["Valve"], details.Developers);
+        Assert.Equal(2011, details.ReleaseDate!.Value.Year);
+        Assert.Equal("$9.99", details.Price);
+        Assert.Equal("Story\n\nA sequel [sic].\n\n• One\n• Two", details.Description);
+    }
+
+    [Fact]
+    public async Task SearchSendsTheFiltersAndReadsTheIds()
+    {
+        SteamStore store = Create("""{"success":1,"total_count":80,"results_html":"<a data-ds-appid=\"10\"></a><a data-ds-appid=\"20\"></a>"}""", out FakeHttp http);
+
+        StoreSearchPage page = await store.Search("half life", [1, 2], [3], 50, 50, "CA", TestContext.Current.CancellationToken);
+
+        Assert.Equal([10u, 20u], page.AppIds);
+        Assert.Equal(80, page.Total);
+        string url = Assert.Single(http.Requests).Url;
+        Assert.Contains("sort_by=Reviews_DESC", url);
+        Assert.Contains("start=50&count=50&cc=CA&term=half%20life&tags=1,2&untags=3", url);
+    }
+
+    [Fact]
+    public async Task SearchWithNoMatchesIsEmpty()
+    {
+        SteamStore store = Create("""{"success":1,"total_count":0,"results_html":"none"}""", out _);
+
+        Assert.Empty((await store.Search("zzz", [], [], 0, 50, "US", TestContext.Current.CancellationToken)).AppIds);
+    }
+
+    [Fact]
+    public async Task UnreadableSearchResultsAreAnErrorRatherThanEmpty()
+    {
+        SteamStore store = Create("""{"success":1,"total_count":5,"results_html":"<a></a>"}""", out _);
+
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.Search("", [], [], 0, 50, "US", TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, "{}", "limiting")]
+    [InlineData(HttpStatusCode.InternalServerError, "{}", "500")]
+    [InlineData(HttpStatusCode.OK, "<html>", "unexpected")]
+    public async Task FailuresAreExplained(HttpStatusCode status, string body, string expected)
+    {
+        SteamStore store = new(new HttpClient(new FakeHttp(_ => (status, body))));
+
+        SteamStoreException exception = await Assert.ThrowsAsync<SteamStoreException>(() => store.GetTags(TestContext.Current.CancellationToken));
+
+        Assert.Contains(expected, exception.Message);
+    }
+
+    private SteamStore Create(string body, out FakeHttp http)
+    {
+        http = new(_ => (HttpStatusCode.OK, body));
+        return new(new HttpClient(http));
+    }
+}

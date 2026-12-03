@@ -14,7 +14,13 @@ internal sealed partial class App : Application
         {
             // LocalApplicationData does not roam: a session belongs to the machine it was made on.
             string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-            MainViewModel viewModel = new(new SteamLibrary(), new SteamGuardPrompt(new UiDispatcher()), new SessionStore(Path.Combine(data, "SteamCurator")));
+            SteamLibrary library = new();
+            HttpClient web = CreateClient(new HttpClientHandler());
+
+            // The signed in client sends only the cookie it is given, and never carries it on to wherever a redirect points.
+            HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+            LibraryViewModel lists = new(library, new SteamStore(web), new SteamAccount(signedIn), new ImageLoader(web), TimeSpan.FromMilliseconds(600));
+            MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(Path.Combine(data, "SteamCurator")), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);
 
@@ -23,5 +29,12 @@ internal sealed partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private HttpClient CreateClient(HttpMessageHandler handler)
+    {
+        HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("SteamCurator");
+        return client;
     }
 }

@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The outcome of signing in with a password.</summary>
+/// <summary>The outcome of signing in to Steam.</summary>
 internal sealed record SteamSignIn
 {
     /// <summary>Gets the session that can sign in again.</summary>
@@ -8,4 +8,10 @@ internal sealed record SteamSignIn
 
     /// <summary>Gets the owned games, sorted by name.</summary>
     public required IReadOnlyList<OwnedGame> Games { get; init; }
+
+    /// <summary>Gets the sign in to Steam's websites, or null if Steam did not issue one.</summary>
+    public WebSignIn? Web { get; init; }
+
+    /// <summary>Gets the two letter code of the country Steam sees the account in.</summary>
+    public string Country { get; init; } = "US";
 }

@@ -1,0 +1,69 @@
+namespace Markwardt.SteamCurator.Tests;
+
+/// <summary>Builds a library view model over mocked Steam services.</summary>
+internal sealed class TestLibrary
+{
+    private readonly Dictionary<uint, StoreGame> catalog = [];
+
+    /// <summary>Initializes a new instance of the <see cref="TestLibrary"/> class.</summary>
+    public TestLibrary()
+    {
+        Store.Setup(x => x.GetTags(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new StoreTag { Id = 1, Name = "Action" }, new StoreTag { Id = 2, Name = "Puzzle" }, new StoreTag { Id = 3, Name = "Horror" }]);
+        Store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).Select(id => catalog[id]).ToList());
+        Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AccountLists { Wishlist = Wishlist, Ignored = Ignored });
+    }
+
+    /// <summary>Gets the mocked sign in.</summary>
+    public Mock<ISteamLibrary> Library { get; } = new();
+
+    /// <summary>Gets the mocked catalog.</summary>
+    public Mock<ISteamStore> Store { get; } = new();
+
+    /// <summary>Gets the mocked account.</summary>
+    public Mock<ISteamAccount> Account { get; } = new();
+
+    /// <summary>Gets the mocked picture downloads.</summary>
+    public Mock<IImageLoader> Images { get; } = new();
+
+    /// <summary>Gets the wishlist the account reports.</summary>
+    public List<uint> Wishlist { get; } = [];
+
+    /// <summary>Gets the ignored games the account reports.</summary>
+    public List<uint> Ignored { get; } = [];
+
+    /// <summary>Gets the saved session.</summary>
+    public SteamSession Session { get; } = new() { AccountName = "user", RefreshToken = "token" };
+
+    /// <summary>Gets the web sign in.</summary>
+    public WebSignIn Web { get; } = new() { SteamId = 7, AccessToken = "access" };
+
+    /// <summary>Creates the view model under test.</summary>
+    /// <returns>The view model, which searches without delay.</returns>
+    public LibraryViewModel Create()
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, TimeSpan.Zero);
+
+    /// <summary>Puts a game in the store's catalog.</summary>
+    /// <param name="appId">The game.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="percent">Its share of positive reviews.</param>
+    /// <param name="reviews">Its number of reviews.</param>
+    /// <param name="tags">Its tags.</param>
+    public void Add(uint appId, string name, int percent = 80, int reviews = 100, params int[] tags)
+        => catalog[appId] = new() { AppId = appId, Name = name, ReviewPercent = percent, ReviewCount = reviews, TagIds = tags };
+
+    /// <summary>Builds what signing in returns.</summary>
+    /// <param name="games">The owned games.</param>
+    /// <returns>The result.</returns>
+    public SteamSignIn SignIn(params OwnedGame[] games)
+        => new() { Session = Session, Games = games, Web = Web, Country = "CA" };
+
+    /// <summary>Sets what the store search finds.</summary>
+    /// <param name="total">The number of matches.</param>
+    /// <param name="appIds">The games on the page.</param>
+    public void Found(int total, params uint[] appIds)
+        => Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
+}

@@ -45,4 +45,5 @@
 ## Steam
 
 - Never persist passwords or Steam Guard codes, and never log them or tokens, including in exception messages. The only secret persisted is the refresh token, through `ISessionStore`, and signing out or Steam rejecting it deletes it.
-- All Steam network access goes through `ISteamLibrary`, so everything above it stays testable without a Steam account. Surface its failures as `SteamLibraryException` with a message fit to show the user.
+- Keep the web access token out of URLs and send it only through `ISteamAccount`. Change the user's Steam account only on their explicit action.
+- All Steam network access goes through `ISteamLibrary` (Steam protocol), `ISteamStore` (public catalog), `ISteamAccount` (signed in store requests) or `IImageLoader`, so everything above them stays testable without a Steam account. Surface failures as `SteamLibraryException` (`ISteamLibrary`) or `SteamStoreException` (store and account) with a message fit to show the user; a missing picture is just left out.

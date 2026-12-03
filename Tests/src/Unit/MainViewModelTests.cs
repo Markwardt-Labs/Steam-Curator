@@ -6,10 +6,11 @@ public sealed class MainViewModelTests
     private readonly Mock<ISteamGuardPrompt> guard = new();
     private readonly Mock<ISessionStore> store = new();
     private readonly SteamSession session = new() { AccountName = "saved", RefreshToken = "token" };
+    private readonly Mock<ILibraryViewModel> lists = new();
     private readonly MainViewModel viewModel;
 
     public MainViewModelTests()
-        => viewModel = new(library.Object, guard.Object, store.Object) { Username = " user ", Password = "secret" };
+        => viewModel = new(library.Object, guard.Object, store.Object, lists.Object) { Username = " user ", Password = "secret" };
 
     [Theory]
     [InlineData("", "secret")]
@@ -24,34 +25,23 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task SignInListsGamesAndForgetsThePassword()
+    public async Task SignInOpensTheLibraryAndForgetsThePassword()
     {
-        Returns().ReturnsAsync(Result(Game("Alpha"), Game("Beta")));
+        SteamSignIn result = Result(Game("Alpha"));
+        Returns().ReturnsAsync(result);
 
         await viewModel.SignInCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsSignedIn);
         Assert.False(viewModel.IsBusy);
         Assert.Empty(viewModel.Password);
-        Assert.Equal("2 games", viewModel.Summary);
+        lists.Verify(x => x.Open(session, result));
         library.Verify(x => x.SignIn("user", "secret", guard.Object, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()));
         guard.Verify(x => x.Reset());
     }
 
     [Fact]
-    public async Task FilterMatchesNamesIgnoringCase()
-    {
-        Returns().ReturnsAsync(Result(Game("Alpha"), Game("Beta")));
-        await viewModel.SignInCommand.ExecuteAsync(null);
-
-        viewModel.Filter = "ALP";
-
-        Assert.Equal(["Alpha"], viewModel.Games.Select(x => x.Name));
-        Assert.Equal("1 of 2 games", viewModel.Summary);
-    }
-
-    [Fact]
-    public async Task SignOutDiscardsGamesAndTheSavedSession()
+    public async Task SignOutClosesTheLibraryAndDeletesTheSavedSession()
     {
         Returns().ReturnsAsync(Result(Game("Alpha")));
         await viewModel.SignInCommand.ExecuteAsync(null);
@@ -59,9 +49,22 @@ public sealed class MainViewModelTests
         await viewModel.SignOutCommand.ExecuteAsync(null);
 
         Assert.False(viewModel.IsSignedIn);
-        Assert.Empty(viewModel.Games);
         Assert.Empty(viewModel.Username);
         Assert.Null(viewModel.SavedAccountName);
+        lists.Verify(x => x.Close());
+        store.Verify(x => x.Delete(It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task ASessionRejectedWhileRefreshingSignsOut()
+    {
+        Returns().ReturnsAsync(Result());
+        await viewModel.SignInCommand.ExecuteAsync(null);
+
+        lists.Raise(x => x.SessionRejected += null, "Expired.");
+
+        Assert.False(viewModel.IsSignedIn);
+        Assert.Equal("Expired.", viewModel.ErrorMessage);
         store.Verify(x => x.Delete(It.IsAny<CancellationToken>()));
     }
 
@@ -129,7 +132,7 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task FailingToSaveStillListsTheGamesAndWarns()
+    public async Task FailingToSaveStillOpensTheLibraryAndWarns()
     {
         Returns().ReturnsAsync(Result(Game("Alpha")));
         store.Setup(x => x.Save(It.IsAny<SteamSession>(), It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("disk full"));
@@ -142,16 +145,17 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
-    public async Task ResumeListsGamesWithoutAPassword()
+    public async Task ResumeOpensTheLibraryWithoutAPassword()
     {
         Saved();
-        Resumes().ReturnsAsync([Game("Alpha")]);
+        SteamSignIn result = Result(Game("Alpha"));
+        Resumes().ReturnsAsync(result);
 
         await viewModel.ResumeCommand.ExecuteAsync(null);
 
         Assert.True(viewModel.IsSignedIn);
         Assert.Equal("saved", viewModel.Username);
-        Assert.Equal(["Alpha"], viewModel.Games.Select(x => x.Name));
+        lists.Verify(x => x.Open(session, result));
     }
 
     [Fact]
@@ -198,7 +202,7 @@ public sealed class MainViewModelTests
         Resumes().Returns(async (SteamSession _, IProgress<string>? _, CancellationToken cancellation) =>
         {
             await Task.Delay(Timeout.Infinite, cancellation);
-            return [];
+            return Result();
         });
         Task resume = viewModel.ResumeCommand.ExecuteAsync(null);
         Assert.False(viewModel.SignInCommand.CanExecute(null));
@@ -230,7 +234,7 @@ public sealed class MainViewModelTests
     private SteamSignIn Result(params OwnedGame[] games)
         => new() { Session = session, Games = games };
 
-    private ISetup<ISteamLibrary, Task<IReadOnlyList<OwnedGame>>> Resumes()
+    private ISetup<ISteamLibrary, Task<SteamSignIn>> Resumes()
         => library.Setup(x => x.Resume(session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()));
 
     private ISetup<ISteamLibrary, Task<SteamSignIn>> Returns()
