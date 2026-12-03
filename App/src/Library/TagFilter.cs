@@ -24,6 +24,9 @@ internal interface ITagFilter : INotifyPropertyChanged
     /// <summary>Gets how many tags are chosen, included and excluded together.</summary>
     int ChosenCount { get; }
 
+    /// <summary>Gets a few words for what is chosen, or empty.</summary>
+    string Summary { get; }
+
     /// <summary>Gets a tag's name.</summary>
     /// <param name="tagId">The tag.</param>
     /// <returns>The name, or null if the tag is not known.</returns>
@@ -78,6 +81,15 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
     /// <inheritdoc />
     public int ChosenCount => Included.Count + Excluded.Count;
+
+    /// <inheritdoc />
+    public string Summary => (Included.Count, Excluded.Count) switch
+    {
+        (0, 0) => string.Empty,
+        (1, 0) => Name(Included[0])!,
+        (0, 1) => $"no {Name(Excluded[0])}",
+        _ => $"{ChosenCount} chosen"
+    };
 
     /// <inheritdoc />
     public string? Name(int tagId)
@@ -194,5 +206,6 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
             .ToList();
         OnPropertyChanged(nameof(HasChosen));
         OnPropertyChanged(nameof(ChosenCount));
+        OnPropertyChanged(nameof(Summary));
     }
 }

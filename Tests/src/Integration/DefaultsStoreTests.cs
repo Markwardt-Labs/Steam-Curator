@@ -31,6 +31,41 @@ public sealed class DefaultsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task KeepsTheAppraisalRatingReleaseAndPriceFilters()
+    {
+        FilterDefaults defaults = new()
+        {
+            Appraisals = new() { Minimum = Appraisal.Like },
+            Rating = new() { Minimum = 70, Maximum = 90 },
+            Release = new() { From = new(2020, 1, 2), To = new(2021, 3, 4) },
+            Price = new() { Maximum = 9.99m }
+        };
+        await store.Save("user", defaults, TestContext.Current.CancellationToken);
+        await store.Save("other", new() { Release = new() { Period = ReleasePeriod.Upcoming } }, TestContext.Current.CancellationToken);
+
+        FilterDefaults saved = await new DefaultsStore(directory).Load("user", TestContext.Current.CancellationToken);
+
+        Assert.Equal(defaults.Appraisals, saved.Appraisals);
+        Assert.Equal(defaults.Rating, saved.Rating);
+        Assert.Equal(defaults.Release, saved.Release);
+        Assert.Equal(defaults.Price, saved.Price);
+        Assert.Equal(ReleasePeriod.Upcoming, (await store.Load("other", TestContext.Current.CancellationToken)).Release.Period);
+    }
+
+    [Fact]
+    public async Task ReadsDefaultsSavedWithOnlyTagsAndTraits()
+    {
+        Directory.CreateDirectory(directory);
+        string earlier = """{"user":{"IncludedTags":[{"Id":1,"Name":"Action"}],"ExcludedTags":[],"IncludedTraits":4,"ExcludedTraits":0}}""";
+        await File.WriteAllTextAsync(Path.Combine(directory, "defaults.json"), earlier, TestContext.Current.CancellationToken);
+
+        FilterDefaults saved = await store.Load("user", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Action", saved.IncludedTags.Single().Name);
+        Assert.True(saved.Appraisals.IsEmpty && saved.Rating.IsEmpty && saved.Release.IsEmpty && saved.Price.IsEmpty);
+    }
+
+    [Fact]
     public async Task SavingReplacesAnAccountsDefaults()
     {
         await store.Save("user", new() { IncludedTraits = GameTraits.CoOp }, TestContext.Current.CancellationToken);
@@ -50,6 +85,10 @@ public sealed class DefaultsStoreTests : IDisposable
     [InlineData("null")]
     [InlineData("""{"user":null}""")]
     [InlineData("""{"user":{"IncludedTags":null}}""")]
+    [InlineData("""{"user":{"Appraisals":null}}""")]
+    [InlineData("""{"user":{"Rating":null}}""")]
+    [InlineData("""{"user":{"Release":null}}""")]
+    [InlineData("""{"user":{"Price":null}}""")]
     [InlineData("""{"user":{"ExcludedTags":[null]}}""")]
     [InlineData("""{"user":{"IncludedTags":[{"Id":1,"Name":null}]}}""")]
     [InlineData("""{"user":{"IncludedTags":[{"Id":1}]}}""")]

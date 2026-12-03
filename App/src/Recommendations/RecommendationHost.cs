@@ -1,16 +1,10 @@
 namespace Markwardt.SteamCurator;
 
 /// <summary>What the recommendation screen needs from the library it is part of.</summary>
-internal interface IRecommendationHost
+internal interface IRecommendationHost : IFilterChoices
 {
     /// <summary>Gets whether the account's games are loaded far enough to search.</summary>
     bool CanRecommend { get; }
-
-    /// <summary>Gets the tag filter.</summary>
-    ITagFilter Tags { get; }
-
-    /// <summary>Gets the trait filter.</summary>
-    ITraitFilter Traits { get; }
 
     /// <summary>Gets the text that game names must contain.</summary>
     string NameFilter { get; }

@@ -30,9 +30,9 @@ as above. The trade-off is reliance on requests Valve does not document.
 ## One entry per game
 
 Lists are views over a single set of entries rather than copies, so wishlisting or ignoring a game in one place
-needs no synchronizing. The names, ratings and tags of owned, wishlisted and ignored games are read whole, since
-sorting and filtering them needs all of it. All games number in the tens of thousands, so the store filters and
-sorts them.
+needs no synchronizing. The names, ratings, tags, prices and release dates of owned, wishlisted and ignored games
+are read whole, since sorting and filtering them needs all of it. All games number in the tens of thousands, so
+the store filters and sorts them as far as it can.
 
 ## Types from store categories
 
@@ -55,10 +55,21 @@ scrolled, which would hold everything passed.
 A card shows what its entry knows before the store answers, and without it if the store cannot be read or no
 longer knows the game, so no game is missing from its list.
 
-Ignored games and excluded types are removed from search results on this machine, since the store cannot do
-either. The store is therefore asked for more until a page is full, which is why the number of pages of all games
-is only an estimate. Excluding a type can leave very few games, so one reading stops after 10 requests and the
-user chooses whether to go on, rather than reading the whole store and being throttled.
+Ignored games, excluded types and the rating, release date and price limits are applied to search results on this
+machine, since the store search cannot do them. The store is therefore asked for more until a page is full, which
+is why the number of pages of all games is only an estimate. With limits applied here its count means so little
+that only one unread page is offered. Such filters can leave very few games, so one reading stops after 10
+requests and the user chooses whether to go on, rather than reading the whole store and being throttled. A recently
+starting release window is searched newest first, which finds its games at once and shows where to stop.
+
+Only this machine knows appraisals, so all games filtered by one are listed from the appraised games, without a
+search.
+
+## Filters are values
+
+Besides tags and types, each filter's choice is one immutable value that says what passes it. The sidebar, the
+lists, the recommendations and the saved defaults all use that value, so they cannot disagree. A release period is
+kept as the period, not as dates, so that a saved "this week" stays this week.
 
 ## Videos through the system's GStreamer
 

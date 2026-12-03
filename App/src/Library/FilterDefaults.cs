@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The tags and traits an account's lists are filtered by to begin with.</summary>
+/// <summary>What an account's lists are filtered by to begin with.</summary>
 internal sealed record FilterDefaults
 {
     /// <summary>Gets the tags games must all have. Their names are kept to show them before the store has been read.</summary>
@@ -15,8 +15,21 @@ internal sealed record FilterDefaults
     /// <summary>Gets the traits games must not have any of.</summary>
     public GameTraits ExcludedTraits { get; init; }
 
+    /// <summary>Gets the appraisals games may have.</summary>
+    public AppraisalRange Appraisals { get; init; } = new();
+
+    /// <summary>Gets the percentage of positive reviews games may have.</summary>
+    public NumberRange Rating { get; init; } = new();
+
+    /// <summary>Gets when games may have been released.</summary>
+    public ReleaseWindow Release { get; init; } = new();
+
+    /// <summary>Gets the price games may have.</summary>
+    public NumberRange Price { get; init; } = new();
+
     /// <summary>Gets whether nothing is filtered by.</summary>
-    public bool IsEmpty => IncludedTags.Count == 0 && ExcludedTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None;
+    public bool IsEmpty => IncludedTags.Count == 0 && ExcludedTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
+        && Appraisals.IsEmpty && Rating.IsEmpty && Release.IsEmpty && Price.IsEmpty;
 
     /// <summary>Takes down what filters have chosen.</summary>
     /// <param name="choices">The filters.</param>
@@ -31,7 +44,11 @@ internal sealed record FilterDefaults
             IncludedTags = Named(choices.Tags.Included),
             ExcludedTags = Named(choices.Tags.Excluded),
             IncludedTraits = choices.Traits.Included,
-            ExcludedTraits = choices.Traits.Excluded
+            ExcludedTraits = choices.Traits.Excluded,
+            Appraisals = choices.Appraisals.Value,
+            Rating = choices.Rating.Value,
+            Release = choices.Release.Value,
+            Price = choices.Price.Value
         };
     }
 
@@ -42,6 +59,10 @@ internal sealed record FilterDefaults
         choices.Tags.Reset();
         choices.Tags.Choose(IncludedTags, ExcludedTags);
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
+        choices.Appraisals.Choose(Appraisals);
+        choices.Rating.Choose(Rating);
+        choices.Release.Choose(Release);
+        choices.Price.Choose(Price);
     }
 
     /// <summary>Tells whether filters have exactly these chosen.</summary>
@@ -49,7 +70,8 @@ internal sealed record FilterDefaults
     /// <returns>Whether applying these would change nothing that is filtered by.</returns>
     public bool IsChosenIn(IFilterChoices choices)
         => choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
-            && Same(choices.Tags.Included, IncludedTags) && Same(choices.Tags.Excluded, ExcludedTags);
+            && Same(choices.Tags.Included, IncludedTags) && Same(choices.Tags.Excluded, ExcludedTags)
+            && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.Release.Value == Release && choices.Price.Value == Price;
 
     private bool Same(IReadOnlyList<int> ids, IReadOnlyList<StoreTag> tags)
         => ids.Order().SequenceEqual(tags.Select(x => x.Id).Order());

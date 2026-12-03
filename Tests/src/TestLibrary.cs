@@ -14,8 +14,8 @@ internal sealed class TestLibrary
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).Select(id => catalog[id]).ToList());
         Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AccountLists { Wishlist = Wishlist, Ignored = Ignored });
-        Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, string _, CancellationToken _) =>
+        Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, bool _, int _, string _, CancellationToken _) =>
                 (Similar.GetValueOrDefault(appId) ?? []).Select(id => catalog[id]).ToList());
         Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey)
@@ -92,6 +92,19 @@ internal sealed class TestLibrary
     public void Trait(uint appId, GameTraits traits)
         => catalog[appId] = catalog[appId] with { Traits = traits };
 
+    /// <summary>Sets what a game in the catalog costs and when it was or is to be released.</summary>
+    /// <param name="appId">The game.</param>
+    /// <param name="price">Its price.</param>
+    /// <param name="daysAgo">How many days before today it was released, or null for no date.</param>
+    /// <param name="isComingSoon">Whether it is yet to be released.</param>
+    public void Sell(uint appId, decimal? price, int? daysAgo = null, bool isComingSoon = false)
+        => catalog[appId] = catalog[appId] with
+        {
+            Price = price,
+            ReleaseDate = daysAgo is int days ? DateTimeOffset.Now.AddDays(-days) : null,
+            IsComingSoon = isComingSoon
+        };
+
     /// <summary>Builds what reading from Steam returns.</summary>
     /// <param name="games">The owned games.</param>
     /// <returns>The result.</returns>
@@ -127,6 +140,6 @@ internal sealed class TestLibrary
     /// <param name="total">The number of matches.</param>
     /// <param name="appIds">The games on the page.</param>
     public void Found(int total, params uint[] appIds)
-        => Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        => Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
 }

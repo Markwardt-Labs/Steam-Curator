@@ -18,9 +18,9 @@ public sealed class PagingTests
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids
                 .Select(id => new StoreGameDetails { Game = new() { AppId = id, Name = $"Game {id:000}" }, ShortDescription = $"About {id}" })
                 .ToList());
-        test.Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, GameTraits _, int start, int count, string _, CancellationToken _) =>
-                new StoreSearchPage { AppIds = Ids(start + 1, Math.Min(count, 200 - start)), Total = 200 });
+        test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((StoreSearchQuery query, CancellationToken _) =>
+                new StoreSearchPage { AppIds = Ids(query.Start + 1, Math.Min(query.Count, 200 - query.Start)), Total = 200 });
         library = test.Create();
     }
 
@@ -152,8 +152,8 @@ public sealed class PagingTests
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
         await library.Searching;
-        test.Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(async (string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, GameTraits _, int _, int _, string _, CancellationToken cancellation) =>
+        test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(async (StoreSearchQuery _, CancellationToken cancellation) =>
             {
                 await Task.Delay(Timeout.Infinite, cancellation);
                 return new StoreSearchPage { AppIds = [], Total = 0 };
@@ -182,7 +182,7 @@ public sealed class PagingTests
         library.ShowCommand.Execute(GameList.All);
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
-        test.Store.SetupSequence(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        test.Store.SetupSequence(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."))
             .ReturnsAsync(new StoreSearchPage { AppIds = Ids(51, 50), Total = 200 });
 

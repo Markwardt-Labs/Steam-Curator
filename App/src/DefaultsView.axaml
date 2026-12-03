@@ -4,7 +4,7 @@
              x:Class="Markwardt.SteamCurator.DefaultsView"
              x:ClassModifier="internal"
              x:DataType="app:IDefaultsEditor">
-  <!-- Kept compact, since every line above and below the tags is one fewer of them in a small window. -->
+  <!-- Kept compact, since every line above and below the filters is one fewer of them in a small window. -->
   <DockPanel Width="360" Margin="16,10" HorizontalAlignment="Center">
     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,8">
       <TextBlock Text="Default filters" FontSize="16" Foreground="White" />
@@ -16,12 +16,12 @@
       <Button Name="SaveDefaultsButton" Classes="primary" Content="Save and apply" Command="{Binding SaveCommand}" />
       <Button Name="CancelDefaultsButton" Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" VerticalAlignment="Stretch" />
       <Button Name="ClearDefaultsButton" Grid.Column="3" Classes="link" Content="Clear" VerticalAlignment="Center"
-              ToolTip.Tip="Start with no filtering by type or tag" Command="{Binding ClearCommand}" />
+              ToolTip.Tip="Start with no filters" Command="{Binding ClearCommand}" />
     </Grid>
     <TextBlock Name="DefaultsErrorText" DockPanel.Dock="Bottom" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
                TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-    <Border Background="#66171A21" Padding="10,10,4,0">
+    <Border Background="#66171A21" Padding="10,10,0,0">
       <app:FilterPanelView x:Name="DefaultFilters" />
     </Border>
   </DockPanel>

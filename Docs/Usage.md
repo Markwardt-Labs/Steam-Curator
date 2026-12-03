@@ -49,7 +49,7 @@ right click its card, or focus the card and press the Menu key. The information 
 | --- | --- | --- |
 | `Library` | Games you own or have shared with you | Most recently played first, never played last |
 | `Wishlist` | Games you have wishlisted | Highest rated first |
-| `All games` | Every game on the store except ignored ones | Highest rated first |
+| `All games` | Every game on the store except ignored ones | Highest rated first, unless a release date filter says otherwise |
 
 The quiet `Ignored games` button at the bottom right lists the games you have ignored, by name.
 
@@ -86,29 +86,54 @@ The filters are in a sidebar on the left, collapsed each time the app starts. Cl
 it and `«` to collapse it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
 there are.
 
-The sidebar offers the four types and the store's tags. Press `+` beside one to show only games that have it, or
-`−` to hide games that have it. Any number can be chosen: a game must have all the `+` ones and none of the `−`
-ones. Press the same button again to undo one, or `Clear` to unchoose everything. `Reset` goes back to your default
-filters, and is dimmed while they are what is chosen. `Find a tag` narrows the tags offered, and
-`Search by name` narrows the games. The filters stay in place when you switch lists.
+The filters are divided into sections that open and close. A closed section shows what is chosen in it.
+
+| Section | Chooses | Shortcuts |
+| --- | --- | --- |
+| `Type` | Types to require or hide | |
+| `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
+| `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
+| `Release date` | Earliest and latest release date | `This year`, `This month`, `This week`, `Upcoming` |
+| `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
+| `Tags` | Store tags to require or hide | |
+
+- Press `+` beside a type or tag to show only games that have it, or `−` to hide games that have it: a game must
+  have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
+- Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
+- While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
+  `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release date` or `Price`.
+- Dates and the year, month and week shortcuts show released games only. `Upcoming` shows only games yet to be
+  released. A picked date and a shortcut replace each other. Weeks start as your system's calendar has them.
+- Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
+  account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
+
+Press `Clear` to unchoose everything. `Reset` goes back to your default filters, and is dimmed while they are what
+is chosen. `Search by name` narrows the games further. The filters stay in place when you switch lists.
 
 `All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
 approximate, since your ignored games are left out as they are met. Also:
 
+- A release date range starting within the last three months, `This week` and `This month` among them, lists the
+  newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types, so a `−` type is applied by the app: the game count then reads `Up to`, and
   there may be far fewer pages than shown.
+- The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown: the count
+  says how many were `found so far`, and only one more page is offered at a time.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
+  A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
+  again can make Steam ask you to wait.
+- With `Appraisal` set, only your appraised games can pass, so they are listed at once without searching.
 
 ## Default filters
 
-Choose `Defaults` from the menu under your account name to set the types and tags your lists start with. The screen
-has the same controls as the filter sidebar. `Save and apply` keeps the choices and filters the shown list by them
-at once; `Cancel`, or any tab, leaves without changing anything; `Clear` unchooses everything, which saved means no
-default filters.
+Choose `Defaults` from the menu under your account name to set what your lists are filtered by to begin with. The
+screen has the same sections as the filter sidebar. `Save and apply` keeps the choices and filters the shown list
+by them at once; `Cancel`, or any tab, leaves without changing anything; `Clear` unchooses everything, which saved
+means no default filters.
 
 The filters are the same for every list, so the defaults are what each list shows when you first open it after
 starting the app or signing in. What you change in the sidebar afterwards lasts until then. `Search by name` has no
-default.
+default. A default `This year`, `This month` or `This week` always means the present one.
 
 Defaults are kept on this machine, separately for each account, in a file that signing out leaves in place.
 
@@ -154,22 +179,26 @@ refresh.
 
 ## Recommendations
 
-Open `Recommended`, choose any types, tags and name text as for the lists, and press `Find recommendations`. Games like
+Open `Recommended`, choose any filters and name text as for the lists, and press `Find recommendations`. Games like
 your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, in
 pages like the lists.
 
-- The filters apply to both sides: only your appraised games that pass them are compared against, and only games
-  that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
+- Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
+  only games that pass them are suggested.
+- `Appraisal` chooses which of your games are compared against. If none of your `Like`, `Love` or `Favorite` games
+  passes it and the filters above, nothing is searched.
+- `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam considers
+  similar, so a narrow release date range may leave very few.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
 - Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be.
-- Only released games are suggested.
+- Only released games are suggested, unless `Upcoming` is chosen.
 - After changing filters or appraisals, press `Find recommendations` again.
 
 ## Wishlist and ignored games
 
 The wishlist and ignore choices in a card's menu, and the `Wishlist` and `Ignore` buttons on the information
-screen, change your Steam account right away. Choose again to undo. A game you take off the wishlist or ignore
-stays on screen until you change lists or filters. Games you own cannot be added to the wishlist.
+screen, change your Steam account right away. Choose again to undo. A game you take off the wishlist or ignore,
+or whose appraisal no longer passes the filter, stays on screen until you change lists or filters. Games you own cannot be added to the wishlist.
 
 Cards do not show whether a game is appraised, wishlisted or ignored. Its menu does: the appraisal is ticked, and
 the other choices read as what they would undo.

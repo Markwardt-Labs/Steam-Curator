@@ -144,7 +144,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
 
-        await store.Search("", [], [], (GameTraits)traits, 0, 50, "US", TestContext.Current.CancellationToken);
+        await store.Search(new() { RequiredTraits = (GameTraits)traits, Count = 50, Country = "US" }, TestContext.Current.CancellationToken);
 
         string url = Assert.Single(http.Requests).Url;
         // Sent with every search, so that the store hides nothing.
@@ -158,7 +158,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = Create("""{"success":1,"total_count":80,"results_html":"<a data-ds-appid=\"10\"></a><a data-ds-appid=\"20\"></a>"}""", out FakeHttp http);
 
-        StoreSearchPage page = await store.Search("half life", [1, 2], [3], GameTraits.None, 50, 50, "CA", TestContext.Current.CancellationToken);
+        StoreSearchPage page = await store.Search(new() { Term = "half life", IncludedTags = [1, 2], ExcludedTags = [3], Start = 50, Count = 50, Country = "CA" }, TestContext.Current.CancellationToken);
 
         Assert.Equal([10u, 20u], page.AppIds);
         Assert.Equal(80, page.Total);
@@ -167,12 +167,91 @@ public sealed class SteamStoreTests
         Assert.Contains("start=50&count=50&cc=CA&term=half%20life&tags=1,2&untags=3", url);
     }
 
+    [Theory]
+    [InlineData("\"best_purchase_option\":{\"final_price_in_cents\":\"599\"}", "5.99", false)]
+    [InlineData("\"is_free\":true", "0", false)]
+    [InlineData("\"best_purchase_option\":{}", null, false)]
+    [InlineData("\"is_coming_soon\":true", null, true)]
+    [InlineData("\"release\":{\"is_coming_soon\":true}", null, true)]
+    public async Task ReadsThePriceAndWhetherTheGameIsStillToCome(string properties, string? price, bool isComingSoon)
+    {
+        SteamStore store = Create($$$"""{"response":{"store_items":[{"success":1,"appid":1,"name":"Game",{{{properties}}}}]}}""", out FakeHttp http);
+
+        StoreGame game = Assert.Single(await store.GetGames([1], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal(price is null ? null : decimal.Parse(price, CultureInfo.InvariantCulture), game.Price);
+        Assert.Equal(isComingSoon, game.IsComingSoon);
+        Assert.Contains("\"include_release\":true", Uri.UnescapeDataString(Assert.Single(http.Requests).Url));
+    }
+
+    [Fact]
+    public async Task ReadsWhenAGameWasReleased()
+    {
+        SteamStore store = Create("""{"response":{"store_items":[{"success":1,"appid":1,"name":"Game","release":{"steam_release_date":1303171200}}]}}""", out _);
+
+        StoreGame game = Assert.Single(await store.GetGames([1], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1303171200), game.ReleaseDate);
+    }
+
+    [Theory]
+    [InlineData("Rating", "&sort_by=Reviews_DESC", "filter=")]
+    [InlineData("Newest", "&sort_by=Released_DESC", "filter=")]
+    [InlineData("Upcoming", "&filter=comingsoon&sort_by=Released_ASC", "Reviews")]
+    public async Task SearchListsInTheOrderAskedFor(string order, string expected, string absent)
+    {
+        SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
+
+        await store.Search(new() { Order = Enum.Parse<StoreSearchOrder>(order), Count = 50, Country = "US" }, TestContext.Current.CancellationToken);
+
+        string url = Assert.Single(http.Requests).Url;
+        Assert.Contains(expected, url);
+        Assert.DoesNotContain(absent, url);
+    }
+
+    [Theory]
+    [InlineData("US", 0, "&maxprice=free")]
+    [InlineData("US", 10, "&maxprice=10")]
+    [InlineData("US", 12, "&maxprice=15")]
+    [InlineData("US", 60, "&maxprice=60")]
+    [InlineData("US", 61, null)]
+    [InlineData("CA", 10, null)]
+    [InlineData("US", null, null)]
+    public async Task SearchNarrowsByPriceOnlyWhereTheStoreMeansTheSameByIt(string country, int? highest, string? expected)
+    {
+        SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
+
+        await store.Search(new() { MaximumPrice = highest, Count = 50, Country = country }, TestContext.Current.CancellationToken);
+
+        string url = Assert.Single(http.Requests).Url;
+        if (expected is null)
+        {
+            Assert.DoesNotContain("maxprice", url);
+        }
+        else
+        {
+            Assert.EndsWith(expected, url);
+        }
+    }
+
+    [Fact]
+    public async Task AsksForSimilarGamesStillToCome()
+    {
+        SteamStore store = Create("{\"response\":{}}", out FakeHttp http);
+
+        await store.GetSimilar(620, [], [], true, 200, "US", TestContext.Current.CancellationToken);
+
+        string url = Uri.UnescapeDataString(Assert.Single(http.Requests).Url);
+        Assert.Contains("\"released_only\":false,\"coming_soon_only\":true", url);
+        Assert.Contains("\"include_release\":true", url);
+    }
+
     [Fact]
     public async Task SearchWithNoMatchesIsEmpty()
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":"none"}""", out _);
 
-        Assert.Empty((await store.Search("zzz", [], [], GameTraits.None, 0, 50, "US", TestContext.Current.CancellationToken)).AppIds);
+        Assert.Empty((await store.Search(new() { Term = "zzz", Count = 50, Country = "US" }, TestContext.Current.CancellationToken)).AppIds);
     }
 
     [Fact]
@@ -180,7 +259,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = Create("""{"success":1,"total_count":5,"results_html":"<a></a>"}""", out _);
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => store.Search("", [], [], GameTraits.None, 0, 50, "US", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.Search(new() { Count = 50, Country = "US" }, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -194,13 +273,13 @@ public sealed class SteamStoreTests
             """;
         SteamStore store = Create(similar, out FakeHttp http);
 
-        IReadOnlyList<StoreGame> games = await store.GetSimilar(620, [1, 2], [3], 200, "CA", TestContext.Current.CancellationToken);
+        IReadOnlyList<StoreGame> games = await store.GetSimilar(620, [1, 2], [3], false, 200, "CA", TestContext.Current.CancellationToken);
 
         Assert.Equal(["Close"], games.Select(x => x.Name));
         string url = Uri.UnescapeDataString(Assert.Single(http.Requests).Url);
         Assert.Contains("IStoreQueryService/MoreLikeThis", url);
         Assert.Contains("\"item_id\":{\"appid\":620},\"count\":200", url);
-        Assert.Contains("\"released_only\":true,\"tagids_must_match\":[{\"tagids\":[1]},{\"tagids\":[2]}],\"tagids_exclude\":[3]", url);
+        Assert.Contains("\"released_only\":true,\"coming_soon_only\":false,\"tagids_must_match\":[{\"tagids\":[1]},{\"tagids\":[2]}],\"tagids_exclude\":[3]", url);
     }
 
     [Fact]
@@ -208,7 +287,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "42" }));
 
-        Assert.Empty(await store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
+        Assert.Empty(await store.GetSimilar(1, [], [], false, 10, "US", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -216,7 +295,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "15" }));
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.GetSimilar(1, [], [], false, 10, "US", TestContext.Current.CancellationToken));
     }
 
     [Fact]

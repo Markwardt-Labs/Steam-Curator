@@ -88,7 +88,7 @@ internal sealed class DefaultsStore(string directory) : IDefaultsStore
 
     // JSON can put a null wherever the types say there is none.
     private bool IsWhole(FilterDefaults? defaults)
-        => defaults is { IncludedTags: not null, ExcludedTags: not null }
+        => defaults is { IncludedTags: not null, ExcludedTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
             && defaults.IncludedTags.Concat(defaults.ExcludedTags).All(x => x is { Name: not null });
 
     private async Task Write(Dictionary<string, FilterDefaults> accounts, CancellationToken cancellation = default)

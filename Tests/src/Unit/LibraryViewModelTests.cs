@@ -127,7 +127,7 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Gamma"], Names());
         Assert.Equal("Up to 2 games", library.Summary);
         Assert.False(library.CanRetry);
-        test.Store.Verify(x => x.Search(string.Empty, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), GameTraits.CoOp, 0, 50, "CA", It.IsAny<CancellationToken>()));
+        test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == string.Empty && q.RequiredTraits == GameTraits.CoOp && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -172,7 +172,8 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Gamma", "Delta"], Names());
         Assert.Equal("120 games", library.Summary);
         Assert.Null(library.Status);
-        test.Store.Verify(x => x.Search("a", It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 1 })), It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 3 })), GameTraits.None, 0, 50, "CA", It.IsAny<CancellationToken>()));
+        test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "a" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
+            && q.RequiredTraits == GameTraits.None && q.Order == StoreSearchOrder.Rating && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -196,8 +197,8 @@ public sealed class LibraryViewModelTests
     public async Task LeavingAllGamesDuringASearchClearsItsStatus()
     {
         test.Store
-            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(async (string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, GameTraits _, int _, int _, string _, CancellationToken cancellation) =>
+            .Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(async (StoreSearchQuery _, CancellationToken cancellation) =>
             {
                 await Task.Delay(Timeout.Infinite, cancellation);
                 return new StoreSearchPage { AppIds = [], Total = 0 };
@@ -217,7 +218,7 @@ public sealed class LibraryViewModelTests
     public async Task AFailedSearchIsShownAndCanBeRetried()
     {
         test.Store
-            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."));
         await Open();
 

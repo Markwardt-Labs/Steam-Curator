@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>Something whose tag and trait filters the user can choose.</summary>
+/// <summary>Something whose filters the user can choose.</summary>
 internal interface IFilterChoices
 {
     /// <summary>Gets the tag filter.</summary>
@@ -8,4 +8,16 @@ internal interface IFilterChoices
 
     /// <summary>Gets the trait filter.</summary>
     ITraitFilter Traits { get; }
+
+    /// <summary>Gets the appraisal filter.</summary>
+    IAppraisalFilter Appraisals { get; }
+
+    /// <summary>Gets the filter on the percentage of positive reviews.</summary>
+    IRangeFilter Rating { get; }
+
+    /// <summary>Gets the release date filter.</summary>
+    IReleaseFilter Release { get; }
+
+    /// <summary>Gets the price filter.</summary>
+    IRangeFilter Price { get; }
 }

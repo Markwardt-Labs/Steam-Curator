@@ -9,7 +9,7 @@ internal interface ISteamStore
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
     Task<IReadOnlyList<StoreTag>> GetTags(CancellationToken cancellation = default);
 
-    /// <summary>Reads the tags and ratings of games.</summary>
+    /// <summary>Reads the tags, ratings, prices and release dates of games.</summary>
     /// <param name="appIds">The games.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="cancellation">Abandons the request.</param>
@@ -33,29 +33,24 @@ internal interface ISteamStore
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
     Task<IReadOnlyList<StoreGameDetails>> GetCards(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default);
 
-    /// <summary>Reads the released games Steam considers similar to one, closest first.</summary>
+    /// <summary>Reads the games Steam considers similar to one, closest first.</summary>
     /// <param name="appId">The game to resemble.</param>
     /// <param name="includedTags">Tags the games must all have.</param>
     /// <param name="excludedTags">Tags the games should not have. The store only applies this to a game's foremost tags.</param>
+    /// <param name="isUpcoming">Whether to read games yet to be released, rather than released ones.</param>
     /// <param name="count">The most games to return.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The games, which is empty if the store knows none.</returns>
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
-    Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default);
+    Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, bool isUpcoming, int count, string country, CancellationToken cancellation = default);
 
-    /// <summary>Searches all games, whatever their content, highest rated first.</summary>
-    /// <param name="term">Text the game must match, or empty for any.</param>
-    /// <param name="includedTags">Tags the game must all have.</param>
-    /// <param name="excludedTags">Tags the game must not have any of.</param>
-    /// <param name="requiredTraits">Traits the game must all have.</param>
-    /// <param name="start">The number of matches to skip, a multiple of <paramref name="count"/>.</param>
-    /// <param name="count">The size of the page.</param>
-    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <summary>Searches all games, whatever their content.</summary>
+    /// <param name="query">What to search for.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The page.</returns>
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
-    Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, GameTraits requiredTraits, int start, int count, string country, CancellationToken cancellation = default);
+    Task<StoreSearchPage> Search(StoreSearchQuery query, CancellationToken cancellation = default);
 }
 
 /// <summary>Reads the catalog from Steam's web API and, for searches, the store's search page.</summary>
@@ -67,6 +62,9 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     private readonly string assetRoot = "https://shared.akamai.steamstatic.com/store_item_assets/";
     private readonly string videoRoot = "https://video.akamai.steamstatic.com/store_trailers/";
     private readonly int adultDescriptor = 3;
+
+    // The only highest prices the store search narrows by; it ignores any other.
+    private readonly int[] searchPrices = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60];
     private readonly (GameTraits Trait, int Category)[] playerCategories = [(GameTraits.SinglePlayer, 2), (GameTraits.Multiplayer, 1), (GameTraits.CoOp, 9)];
     private readonly Regex searchResult = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
 
@@ -87,7 +85,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         List<StoreGame> games = [];
         foreach (uint[] batch in appIds.Chunk(batchSize))
         {
-            using JsonDocument document = await Browse(batch, country, new { include_tag_count = 20, include_reviews = true }, cancellation);
+            using JsonDocument document = await Browse(batch, country, new { include_tag_count = 20, include_reviews = true, include_release = true }, cancellation);
             games.AddRange(Found(document).Select(ReadGame));
         }
 
@@ -121,6 +119,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             include_reviews = true,
             include_basic_info = true,
             include_assets = true,
+            include_release = true,
             include_full_description = true,
             include_screenshots = true
         };
@@ -135,7 +134,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default)
+    public async Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, bool isUpcoming, int count, string country, CancellationToken cancellation = default)
     {
         // The store silently ignores filters under any other names.
         string input = JsonSerializer.Serialize(new
@@ -146,11 +145,12 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             count,
             filters = new
             {
-                released_only = true,
+                released_only = !isUpcoming,
+                coming_soon_only = isUpcoming,
                 tagids_must_match = includedTags.Select(tag => new { tagids = new[] { tag } }),
                 tagids_exclude = excludedTags
             },
-            data_request = new { include_tag_count = 20, include_reviews = true }
+            data_request = new { include_tag_count = 20, include_reviews = true, include_release = true }
         });
         using JsonDocument document = await Fetch($"https://api.steampowered.com/IStoreQueryService/MoreLikeThis/v1/?input_json={Uri.EscapeDataString(input)}", cancellation);
 
@@ -162,30 +162,42 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     }
 
     /// <inheritdoc />
-    public async Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, GameTraits requiredTraits, int start, int count, string country, CancellationToken cancellation = default)
+    public async Task<StoreSearchPage> Search(StoreSearchQuery query, CancellationToken cancellation = default)
     {
+        string order = query.Order switch
+        {
+            StoreSearchOrder.Newest => "sort_by=Released_DESC",
+            StoreSearchOrder.Upcoming => "filter=comingsoon&sort_by=Released_ASC",
+            _ => "sort_by=Reviews_DESC"
+        };
+
         // category1=998 limits the results to games. Without ignore_preferences, an anonymous search hides sexual content.
-        StringBuilder url = new("https://store.steampowered.com/search/results/?infinite=1&category1=998&sort_by=Reviews_DESC&l=english&ignore_preferences=1");
-        url.Append(CultureInfo.InvariantCulture, $"&start={start}&count={count}&cc={Uri.EscapeDataString(country)}&term={Uri.EscapeDataString(term)}");
-        if (includedTags.Count > 0)
+        StringBuilder url = new($"https://store.steampowered.com/search/results/?infinite=1&category1=998&{order}&l=english&ignore_preferences=1");
+        url.Append(CultureInfo.InvariantCulture, $"&start={query.Start}&count={query.Count}&cc={Uri.EscapeDataString(query.Country)}&term={Uri.EscapeDataString(query.Term)}");
+        if (query.IncludedTags.Count > 0)
         {
-            url.Append("&tags=").AppendJoin(',', includedTags);
+            url.Append("&tags=").AppendJoin(',', query.IncludedTags);
         }
 
-        if (excludedTags.Count > 0)
+        if (query.ExcludedTags.Count > 0)
         {
-            url.Append("&untags=").AppendJoin(',', excludedTags);
+            url.Append("&untags=").AppendJoin(',', query.ExcludedTags);
         }
 
-        List<int> categories = playerCategories.Where(x => requiredTraits.HasFlag(x.Trait)).Select(x => x.Category).ToList();
+        List<int> categories = playerCategories.Where(x => query.RequiredTraits.HasFlag(x.Trait)).Select(x => x.Category).ToList();
         if (categories.Count > 0)
         {
             url.Append("&category3=").AppendJoin(',', categories);
         }
 
-        if (requiredTraits.HasFlag(GameTraits.Adult))
+        if (query.RequiredTraits.HasFlag(GameTraits.Adult))
         {
             url.Append(CultureInfo.InvariantCulture, $"&descids={adultDescriptor}");
+        }
+
+        if (SearchPrice(query) is string price)
+        {
+            url.Append("&maxprice=").Append(price);
         }
 
         using JsonDocument document = await Fetch(url.ToString(), cancellation);
@@ -196,9 +208,25 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             .ToList();
 
         // Matches without any readable result mean the page changed shape, which must not look like an empty search.
-        return total is null || (appIds.Count == 0 && total > start)
+        return total is null || (appIds.Count == 0 && total > query.Start)
             ? throw new SteamStoreException("The Steam store search sent an unexpected response.")
             : new() { AppIds = appIds, Total = total.Value };
+    }
+
+    // The store's price steps are in US dollars, so elsewhere they would not mean the amount asked for.
+    private string? SearchPrice(StoreSearchQuery query)
+    {
+        if (query.Country != "US" || query.MaximumPrice is not decimal highest)
+        {
+            return null;
+        }
+
+        if (highest == 0)
+        {
+            return "free";
+        }
+
+        return searchPrices.Where(x => x >= highest).Select(x => x.ToString(CultureInfo.InvariantCulture)).FirstOrDefault();
     }
 
     private string ToPlainText(string markup)
@@ -270,6 +298,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     private StoreGame ReadGame(JsonElement item)
     {
         JsonElement reviews = Child(Child(item, "reviews"), "summary_filtered");
+        JsonElement release = Child(item, "release");
         int count = Number(reviews, "review_count") ?? 0;
         return new()
         {
@@ -279,9 +308,27 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             Traits = ReadTraits(item),
             ReviewPercent = count > 0 ? Number(reviews, "percent_positive") : null,
             ReviewCount = count,
-            ReviewLabel = Text(reviews, "review_score_label")
+            ReviewLabel = Text(reviews, "review_score_label"),
+            Price = ReadPrice(item),
+            ReleaseDate = ReadReleaseDate(release),
+            IsComingSoon = Flag(item, "is_coming_soon") || Flag(release, "is_coming_soon")
         };
     }
+
+    // The amount is in hundredths of the currency whatever the currency, and is sent as text.
+    private decimal? ReadPrice(JsonElement item)
+    {
+        if (Flag(item, "is_free"))
+        {
+            return 0;
+        }
+
+        string? cents = Text(Child(item, "best_purchase_option"), "final_price_in_cents");
+        return long.TryParse(cents, NumberStyles.None, CultureInfo.InvariantCulture, out long amount) ? amount / 100m : null;
+    }
+
+    private DateTimeOffset? ReadReleaseDate(JsonElement release)
+        => Number(release, "steam_release_date") is int released && released > 0 ? DateTimeOffset.FromUnixTimeSeconds(released) : null;
 
     private GameTraits ReadTraits(JsonElement item)
     {
@@ -299,10 +346,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     {
         JsonElement info = Child(item, "basic_info");
         JsonElement assets = Child(item, "assets");
-        JsonElement release = Child(item, "release");
         string? format = Text(assets, "asset_url_format");
         string? banner = Text(assets, "library_hero") ?? Text(assets, "header");
-        long? released = Number(release, "steam_release_date");
         return new()
         {
             Game = ReadGame(item),
@@ -319,7 +364,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             Media = ReadVideos(item).Concat(ReadPictures(item)).ToList(),
             Developers = Names(info, "developers"),
             Publishers = Names(info, "publishers"),
-            ReleaseDate = released is > 0 ? DateTimeOffset.FromUnixTimeSeconds(released.Value) : null,
+            ReleaseDate = ReadReleaseDate(Child(item, "release")),
             Price = Flag(item, "is_free") ? "Free" : Text(Child(item, "best_purchase_option"), "formatted_final_price")
         };
     }

@@ -43,6 +43,18 @@ internal sealed partial class DefaultsEditor : ObservableObject, IDefaultsEditor
     public ITraitFilter Traits { get; } = new TraitFilter();
 
     /// <inheritdoc />
+    public IAppraisalFilter Appraisals { get; } = new AppraisalFilter();
+
+    /// <inheritdoc />
+    public IRangeFilter Rating { get; } = new RatingFilter();
+
+    /// <inheritdoc />
+    public IReleaseFilter Release { get; } = new ReleaseFilter();
+
+    /// <inheritdoc />
+    public IRangeFilter Price { get; } = new PriceFilter();
+
+    /// <inheritdoc />
     [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
 

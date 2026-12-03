@@ -1,7 +1,7 @@
 namespace Markwardt.SteamCurator;
 
 /// <summary>The choice of traits that listed games must and must not have.</summary>
-internal interface ITraitFilter
+internal interface ITraitFilter : INotifyPropertyChanged
 {
     /// <summary>Raised when the chosen traits change.</summary>
     event Action? Changed;
@@ -17,6 +17,9 @@ internal interface ITraitFilter
 
     /// <summary>Gets how many traits are chosen, included and excluded together.</summary>
     int ChosenCount { get; }
+
+    /// <summary>Gets a few words for what is chosen, or empty.</summary>
+    string Summary { get; }
 
     /// <summary>Includes and excludes exactly the given traits, without raising <see cref="Changed"/>.</summary>
     /// <param name="included">The traits games must all have.</param>
@@ -38,7 +41,7 @@ internal interface ITraitFilter
 }
 
 /// <inheritdoc cref="ITraitFilter" />
-internal sealed class TraitFilter : ITraitFilter
+internal sealed class TraitFilter : ObservableObject, ITraitFilter
 {
     /// <summary>Initializes a new instance of the <see cref="TraitFilter"/> class.</summary>
     public TraitFilter()
@@ -62,6 +65,11 @@ internal sealed class TraitFilter : ITraitFilter
     public int ChosenCount => Choices.Count(x => x.IsIncluded || x.IsExcluded);
 
     /// <inheritdoc />
+    public string Summary => ChosenCount > 2
+        ? $"{ChosenCount} chosen"
+        : string.Join(", ", Choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"no {x.Name}"));
+
+    /// <inheritdoc />
     public void Choose(GameTraits included, GameTraits excluded)
     {
         foreach (ITagChoice choice in Choices)
@@ -69,6 +77,8 @@ internal sealed class TraitFilter : ITraitFilter
             bool isExcluded = (excluded & (GameTraits)choice.Id) != GameTraits.None;
             choice.Set(!isExcluded && (included & (GameTraits)choice.Id) != GameTraits.None, isExcluded);
         }
+
+        Count();
     }
 
     /// <inheritdoc />
@@ -86,13 +96,25 @@ internal sealed class TraitFilter : ITraitFilter
         {
             choice.Reset();
         }
+
+        Count();
     }
 
     private ITagChoice Choice(GameTraits trait, string name)
     {
         TagChoice choice = new(new() { Id = (int)trait, Name = name });
-        choice.Changed += () => Changed?.Invoke();
+        choice.Changed += () =>
+        {
+            Count();
+            Changed?.Invoke();
+        };
         return choice;
+    }
+
+    private void Count()
+    {
+        OnPropertyChanged(nameof(ChosenCount));
+        OnPropertyChanged(nameof(Summary));
     }
 
     private GameTraits Combine(Func<ITagChoice, bool> isChosen)

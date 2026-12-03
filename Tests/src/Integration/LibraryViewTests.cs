@@ -118,6 +118,7 @@ public sealed class LibraryViewTests
     {
         Open();
         Click(Find<Button>("ShowFiltersButton"));
+        Expand(Find<FilterPanelView>("Filters"), "TagSection");
 
         Button include = Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
@@ -150,6 +151,7 @@ public sealed class LibraryViewTests
         test.Trait(1, GameTraits.SinglePlayer);
         Open();
         Click(Find<Button>("ShowFiltersButton"));
+        Expand(Find<FilterPanelView>("Filters"), "TypeSection");
         ItemsControl traits = Sidebar<ItemsControl>("TraitList");
         Assert.True(traits.IsEffectivelyVisible);
         Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
@@ -169,6 +171,100 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheFiltersAreInSectionsThatStartClosedAndSayWhatIsChosen()
+    {
+        Open();
+        Click(Find<Button>("ShowFiltersButton"));
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
+
+        Assert.Equal(["TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.All(sections, x => Assert.False(x.IsExpanded));
+        Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
+
+        library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
+        Dispatcher.UIThread.RunJobs();
+
+        TextBlock summary = sections[3].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
+        Assert.True(summary.IsEffectivelyVisible);
+        Assert.True(summary.Bounds.Width > 0);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void RatingShortcutsAndTypedBoundsFilterTheList()
+    {
+        Open();
+        Click(Find<Button>("WishlistTab"));
+        Click(Find<Button>("ShowFiltersButton"));
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "RatingSection");
+        List<Button> chips = filters.FindControl<ItemsControl>("RatingShortcuts")!.GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal(["60%+", "70%+", "80%+", "90%+"], chips.Select(x => x.Content));
+        Click(chips[3]);
+
+        Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        Assert.Contains("active", chips[3].Classes);
+        TextBox minimum = filters.FindControl<TextBox>("RatingMinimumBox")!;
+        Assert.Equal("90", minimum.Text);
+        TextBox maximum = filters.FindControl<TextBox>("RatingMaximumBox")!;
+
+        minimum.Text = string.Empty;
+        maximum.Text = "50";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Empty(library.Games);
+        Assert.DoesNotContain("active", chips[3].Classes);
+
+        maximum.Text = "lots";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("lots", maximum.Text);
+        Assert.Contains("invalid", maximum.Classes);
+        Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheAppraisalListsAndDatePickersChooseTheirBounds()
+    {
+        Open();
+        Click(Find<Button>("ShowFiltersButton"));
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "AppraisalSection");
+        ComboBox minimum = filters.FindControl<ComboBox>("AppraisalMinimumBox")!;
+        ComboBox maximum = filters.FindControl<ComboBox>("AppraisalMaximumBox")!;
+        Assert.Equal(0, minimum.SelectedIndex);
+        Assert.Equal(0, maximum.SelectedIndex);
+        Assert.False(library.Appraisals.IsActive);
+
+        minimum.SelectedIndex = (int)Appraisal.Love;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new AppraisalRange { Minimum = Appraisal.Love }, library.Appraisals.Value);
+
+        Click(filters.FindControl<ItemsControl>("AppraisalShortcuts")!.GetVisualDescendants().OfType<Button>().Single(x => x.Content is "Hate"));
+        Assert.Equal((int)Appraisal.Hate, minimum.SelectedIndex);
+        Assert.Equal((int)Appraisal.Hate, maximum.SelectedIndex);
+
+        Expand(filters, "ReleaseSection");
+        CalendarDatePicker from = filters.FindControl<CalendarDatePicker>("ReleaseFromPicker")!;
+        CalendarDatePicker to = filters.FindControl<CalendarDatePicker>("ReleaseToPicker")!;
+        from.SelectedDate = new DateTime(2020, 1, 2);
+        to.SelectedDate = new DateTime(2020, 3, 4);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new ReleaseWindow { From = new(2020, 1, 2), To = new(2020, 3, 4) }, library.Release.Value);
+
+        library.ClearFiltersCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Null(from.SelectedDate);
+        Assert.Null(to.SelectedDate);
+        Assert.Equal(0, minimum.SelectedIndex);
+        Assert.False(library.HasChosenFilters);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void DefaultsChosenFromTheAccountMenuFilterTheListAndAreWhatResetReturnsTo()
     {
         Open();
@@ -184,8 +280,9 @@ public sealed class LibraryViewTests
         Assert.True(page.IsEffectivelyVisible);
         Assert.False(Games().IsEffectivelyVisible);
         FilterPanelView filters = page.FindControl<FilterPanelView>("DefaultFilters")!;
+        Expand(filters, "TagSection");
         ListBox tags = filters.FindControl<ListBox>("TagList")!;
-        Assert.True(tags.Bounds.Height > 100);
+        Assert.True(tags.Bounds.Height > 50);
         Click(tags.GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
         Assert.Equal(81, library.Games.Count);
@@ -243,7 +340,7 @@ public sealed class LibraryViewTests
 
         Click(Find<Button>("ShowFiltersButton"));
 
-        Assert.True(Sidebar<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.True(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
         Assert.False(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         Assert.Equal(220, sidebar.Bounds.Width);
         Assert.True(Games().Bounds.Width < list);
@@ -511,7 +608,17 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    // The type and tag controls are a view of their own, with its own names.
+    private void Expand(FilterPanelView filters, string section)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Expander expander = filters.FindControl<Expander>(section)!;
+        ToggleButton header = expander.GetVisualDescendants().OfType<ToggleButton>().First();
+        header.BringIntoView();
+        Click(header);
+        Assert.True(expander.IsExpanded);
+    }
+
+    // The filter controls are a view of their own, with its own names.
     private T Sidebar<T>(string name)
         where T : Control
         => Find<T>(name) ?? Find<FilterPanelView>("Filters").FindControl<T>(name)!;

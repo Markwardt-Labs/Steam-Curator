@@ -40,7 +40,8 @@ public sealed class FilterDefaultsTests
         library.ShowCommand.Execute(GameList.All);
         await library.Searching;
 
-        test.Store.Verify(x => x.Search("", new[] { 1 }, new[] { 3 }, GameTraits.CoOp, 0, 50, "CA", It.IsAny<CancellationToken>()));
+        test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
+            && q.RequiredTraits == GameTraits.CoOp && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -84,6 +85,50 @@ public sealed class FilterDefaultsTests
         Assert.True(library.ResetFiltersCommand.CanExecute(null));
         library.ResetFiltersCommand.Execute(null);
         Assert.Equal([1], library.Tags.Included);
+    }
+
+    [Fact]
+    public async Task EveryKindOfFilterCanBeADefault()
+    {
+        FilterDefaults? saved = null;
+        test.DefaultsStore.Setup(x => x.Save("user", It.IsAny<FilterDefaults>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, FilterDefaults defaults, CancellationToken _) => saved = defaults)
+            .Returns(Task.CompletedTask);
+        await Open();
+        library.EditDefaultsCommand.Execute(null);
+        IDefaultsEditor editor = library.DefaultsEditor!;
+        editor.Appraisals.MaximumIndex = (int)Appraisal.Love;
+        editor.Rating.MinimumText = "80";
+        editor.Release.Shortcuts.Single(x => x.Label == "This year").ToggleCommand.Execute(null);
+        editor.Price.MaximumText = "20";
+
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(new AppraisalRange { Maximum = Appraisal.Love }, saved!.Appraisals);
+        Assert.Equal(new NumberRange { Minimum = 80 }, saved.Rating);
+        Assert.Equal(new ReleaseWindow { Period = ReleasePeriod.ThisYear }, saved.Release);
+        Assert.Equal(new NumberRange { Maximum = 20 }, saved.Price);
+        Assert.False(saved.IsEmpty);
+        Assert.Equal(4, library.ChosenFilterCount);
+        Assert.Equal("80", library.Rating.MinimumText);
+        Assert.False(library.ResetFiltersCommand.CanExecute(null));
+
+        library.Price.MaximumText = "30";
+        Assert.True(library.ResetFiltersCommand.CanExecute(null));
+        library.ClearFiltersCommand.Execute(null);
+        Assert.Equal(0, library.ChosenFilterCount);
+        Assert.Empty(library.Price.MaximumText);
+        library.ResetFiltersCommand.Execute(null);
+        Assert.Equal("20", library.Price.MaximumText);
+        Assert.Equal("This year", library.Release.Summary);
+
+        library.EditDefaultsCommand.Execute(null);
+        Assert.Equal("80% and up", library.DefaultsEditor!.Rating.Summary);
+        library.DefaultsEditor.ClearCommand.Execute(null);
+        Assert.False(library.DefaultsEditor.Rating.IsActive);
+        Assert.False(library.DefaultsEditor.Appraisals.IsActive);
+        Assert.False(library.DefaultsEditor.Release.IsActive);
+        Assert.False(library.DefaultsEditor.Price.IsActive);
     }
 
     [Fact]

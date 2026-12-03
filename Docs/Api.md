@@ -16,9 +16,10 @@ and `ILibraryCache` a copy of the lists. Appraisals and default filters never le
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game of the shown page, turned by an `IPager`; the lists and the recommendations each
-have their own. `ITagFilter` and `ITraitFilter`, for
-how games are played and whom they are for, are shared by the lists. An `IDefaultsEditor` has a pair of its own, so
-that nothing changes before it is saved; both are `IFilterChoices`, which one view presents. `IGameDetails` is the state of an information screen,
+have their own. The filters are shared by the lists:
+`ITagFilter`, `ITraitFilter` for how games are played and whom they are for, and an `IChoiceFilter` each for
+appraisal, rating, release date and price. An `IDefaultsEditor` has a set of its own, so that nothing changes
+before it is saved; both are `IFilterChoices`, which one view presents. `IGameDetails` is the state of an information screen,
 with an `IMediaGallery` for its videos and screenshots. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
@@ -46,9 +47,9 @@ onto the UI thread.
 
 Refreshing repeats steps 5 to 7, without reading defaults, appraisals or the cache again. All of it runs asynchronously on
 the UI thread's context, so entries change between the user's actions and need no locking. The filters apply on screen to the owned, wishlisted and
-ignored games. For all games they are sent with a store search, which is read further as later pages are turned
-to, and a newer search cancels the one before it. Excluded traits and ignored games are left out of its results
-on this machine.
+ignored games. For all games they go into a `StoreSearchQuery`, read further as later pages are turned to, and a
+newer search cancels the one before it. What the search cannot apply is left out of its results on this machine.
+With an appraisal filter, all games are arranged like the other lists instead.
 
 An `ICardPage` makes cards at once from what the entries know, then reads the descriptions of those on the page
 and downloads their pictures.

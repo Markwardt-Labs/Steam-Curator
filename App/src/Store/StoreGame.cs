@@ -25,6 +25,18 @@ internal sealed record StoreGame
     public string? ReviewLabel { get; init; }
 
     /// <summary>
+    /// Gets what the game costs now, in the currency of the country it was read for. Zero for a free game, and null
+    /// when the store names no price.
+    /// </summary>
+    public decimal? Price { get; init; }
+
+    /// <summary>Gets when the game was or is to be released, or null if the store does not say.</summary>
+    public DateTimeOffset? ReleaseDate { get; init; }
+
+    /// <summary>Gets whether the game is yet to be released.</summary>
+    public bool IsComingSoon { get; init; }
+
+    /// <summary>
     /// Gets the value games are ranked by: the lower bound of the 95% Wilson interval of the positive share, so that a
     /// few perfect reviews do not outrank thousands of nearly perfect ones. Unreviewed games rank below all others.
     /// </summary>

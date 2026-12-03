@@ -1,4 +1,5 @@
 global using System.Collections.ObjectModel;
+global using System.Globalization;
 global using System.Net;
 global using Avalonia;
 global using Avalonia.Controls;

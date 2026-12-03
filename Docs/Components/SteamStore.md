@@ -7,8 +7,11 @@ clients, so catalog requests can never carry the sign in.
 ## Catalog (no sign in)
 
 - Tag names come from `IStoreService/GetTagList`.
-- Names, tags, ratings and details come from `IStoreBrowseService/GetItems`. It takes at most 100 games per
+- Names, tags, ratings, prices, release dates and details come from `IStoreBrowseService/GetItems`. It takes at most 100 games per
   request and silently drops the rest. Games the store no longer shows come back unsuccessful and unnamed.
+- The price is `best_purchase_option.final_price_in_cents`, sent as a string, in hundredths of the country's
+  currency even where it has no such unit. Free games have `is_free` instead. Release data needs
+  `include_release`. Games still to come mostly lack a price, and many a date.
 - How a game is played comes with it, as player category ids (2 single-player, 1 multiplayer, 9 co-op) and
   content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
 - `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order. A file
@@ -19,14 +22,21 @@ clients, so catalog requests can never carry the sign in.
   `trailer_url_format`, and not every trailer has a full sized one.
 - Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
   are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
-  and demos come back whatever type is asked for, so both are checked again on arrival. It reports failure in the
+  and demos come back whatever type is asked for, so both are checked again on arrival. It returns either released
+  games (`released_only`) or ones still to come (`coming_soon_only`). It reports failure in the
   `X-eresult` header of an otherwise empty success, where 42 means nothing matched.
-- Searching all games uses the store's search page results (`store.steampowered.com/search/results`), sorted
-  by reviews, which takes tags to require and to exclude. The game ids are read out of the returned HTML.
+- Searching all games uses the store's search page results (`store.steampowered.com/search/results`), which takes
+  tags to require and to exclude. The game ids are read out of the returned HTML.
   Player categories can only be required (`category3`, comma separated meaning all of them), and content
   descriptors likewise (`descids`). An anonymous search leaves out games with sexual content unless
   `ignore_preferences=1` is sent, so it always is.
   Matches with no readable id are treated as an error, so a changed page does not look like an empty search.
+- The search is sorted by reviews (`Reviews_DESC`), newest released first (`Released_DESC`), or for games still to
+  come soonest first (`filter=comingsoon`, `Released_ASC`). The review order is not an order of the percentage of
+  positive reviews, so a rating limit cannot end a search early.
+- It has no parameter for rating, release date or lowest price. `maxprice` is only honored for `free` and certain
+  steps (5 to 35 by fives, then 40, 45, 50 and 60), which are US dollar amounts, so it is only sent for the US and
+  the price is checked again on arrival. The Web API's `IStoreQueryService/Query` ignores these limits too.
 - Steam answers HTTP 429 after a burst of searches, so a changed filter is searched only once it has rested.
 
 ## Account (signed in)
