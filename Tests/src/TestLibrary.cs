@@ -23,6 +23,8 @@ internal sealed class TestLibrary
                 .ToList());
         AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new Dictionary<uint, Appraisal>(Appraisals));
+        DefaultsStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Defaults);
     }
 
     /// <summary>Gets the mocked sign in.</summary>
@@ -52,6 +54,12 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked video playing.</summary>
     public Mock<IVideoPlayer> Videos { get; } = new();
 
+    /// <summary>Gets the mocked default filters file.</summary>
+    public Mock<IDefaultsStore> DefaultsStore { get; } = new();
+
+    /// <summary>Gets or sets the saved default filters.</summary>
+    public FilterDefaults Defaults { get; set; } = new();
+
     /// <summary>Gets the saved appraisals.</summary>
     public Dictionary<uint, Appraisal> Appraisals { get; } = [];
 
@@ -67,7 +75,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, DefaultsStore.Object, TimeSpan.Zero);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

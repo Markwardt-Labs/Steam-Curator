@@ -81,14 +81,14 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Defaults", "Sign out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[1]);
+        Choose(items[2]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
@@ -119,7 +119,7 @@ public sealed class LibraryViewTests
         Open();
         Click(Find<Button>("ShowFiltersButton"));
 
-        Button include = Find<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
+        Button include = Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
         Click(include);
 
@@ -150,7 +150,7 @@ public sealed class LibraryViewTests
         test.Trait(1, GameTraits.SinglePlayer);
         Open();
         Click(Find<Button>("ShowFiltersButton"));
-        ItemsControl traits = Find<ItemsControl>("TraitList");
+        ItemsControl traits = Sidebar<ItemsControl>("TraitList");
         Assert.True(traits.IsEffectivelyVisible);
         Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
 
@@ -169,20 +169,81 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void DefaultsChosenFromTheAccountMenuFilterTheListAndAreWhatResetReturnsTo()
+    {
+        Open();
+        Button account = Find<Button>("AccountButton");
+        Click(account);
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
+
+        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Defaults"));
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        DefaultsView page = window.FindControl<LibraryView>("Lists")!.FindControl<DefaultsView>("DefaultsPage")!;
+        Assert.True(page.IsEffectivelyVisible);
+        Assert.False(Games().IsEffectivelyVisible);
+        FilterPanelView filters = page.FindControl<FilterPanelView>("DefaultFilters")!;
+        ListBox tags = filters.FindControl<ListBox>("TagList")!;
+        Assert.True(tags.Bounds.Height > 100);
+        Click(tags.GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
+        Assert.Equal(81, library.Games.Count);
+
+        Click(page.FindControl<Button>("SaveDefaultsButton")!);
+
+        Assert.False(page.IsEffectivelyVisible);
+        Assert.True(Games().IsEffectivelyVisible);
+        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+        test.DefaultsStore.Verify(x => x.Save("user", It.Is<FilterDefaults>(d => d.IncludedTags.Single().Name == "Action"), It.IsAny<CancellationToken>()));
+
+        Click(Find<Button>("ShowFiltersButton"));
+        Button reset = Sidebar<Button>("ResetFiltersButton");
+        Assert.True(reset.IsEffectivelyVisible);
+        Assert.False(reset.IsEffectivelyEnabled);
+
+        Point place = reset.TranslatePoint(default, window)!.Value;
+        Click(Sidebar<Button>("ClearFiltersButton"));
+        Assert.Equal(81, library.Games.Count);
+        Assert.True(reset.IsEffectivelyEnabled);
+
+        // Not moved under the pointer by Clear going away.
+        Assert.Equal(place, reset.TranslatePoint(default, window)!.Value);
+
+        Click(reset);
+
+        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+        Assert.False(reset.IsEffectivelyEnabled);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SavedDefaultsFilterTheListFromTheStartAndShowInTheCollapsedSidebar()
+    {
+        test.Defaults = new() { IncludedTags = [new() { Id = 1, Name = "Action" }] };
+
+        Open();
+
+        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+        Assert.Equal(["1"], Texts(Find<Border>("ChosenFiltersBadge")));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheFilterSidebarStartsCollapsedAndOpensAndCloses()
     {
         Open();
         Border sidebar = Find<Border>("FilterSidebar");
         double collapsed = sidebar.Bounds.Width;
         double list = Games().Bounds.Width;
-        Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.False(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
         Assert.True(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         Assert.False(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
         Assert.InRange(collapsed, 1, 40);
 
         Click(Find<Button>("ShowFiltersButton"));
 
-        Assert.True(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.True(Sidebar<ListBox>("TagList").IsEffectivelyVisible);
         Assert.False(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         Assert.Equal(220, sidebar.Bounds.Width);
         Assert.True(Games().Bounds.Width < list);
@@ -191,7 +252,7 @@ public sealed class LibraryViewTests
         library.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
         Click(Find<Button>("HideFiltersButton"));
 
-        Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.False(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
         Assert.Equal(collapsed, sidebar.Bounds.Width);
         Border badge = Find<Border>("ChosenFiltersBadge");
         Assert.True(badge.IsEffectivelyVisible);
@@ -449,6 +510,11 @@ public sealed class LibraryViewTests
         window.MouseUp(center, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
+
+    // The type and tag controls are a view of their own, with its own names.
+    private T Sidebar<T>(string name)
+        where T : Control
+        => Find<T>(name) ?? Find<FilterPanelView>("Filters").FindControl<T>(name)!;
 
     private T Find<T>(string name)
         where T : Control

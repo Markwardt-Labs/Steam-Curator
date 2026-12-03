@@ -33,6 +33,14 @@ internal interface ITagFilter : INotifyPropertyChanged
     /// <param name="tags">The tags.</param>
     void SetTags(IReadOnlyList<StoreTag> tags);
 
+    /// <summary>
+    /// Includes and excludes exactly the given tags, without raising <see cref="Changed"/>. Tags not offered yet are
+    /// added under the given names.
+    /// </summary>
+    /// <param name="included">The tags games must all have.</param>
+    /// <param name="excluded">The tags games must not have any of.</param>
+    void Choose(IReadOnlyList<StoreTag> included, IReadOnlyList<StoreTag> excluded);
+
     /// <summary>Tells whether a game with the given tags passes the filter.</summary>
     /// <param name="tagIds">The game's tags.</param>
     /// <returns>Whether it has every included tag and no excluded one.</returns>
@@ -88,13 +96,16 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
         Dictionary<int, ITagChoice> replaced = [];
         foreach (StoreTag tag in tags)
         {
-            if (!all.TryGetValue(tag.Id, out ITagChoice? choice))
+            ITagChoice? known = all.GetValueOrDefault(tag.Id);
+            if (known is null || known.Name != tag.Name)
             {
-                choice = new TagChoice(tag);
-                choice.Changed += OnChoiceChanged;
+                // A tag chosen before the tags were read can have an outdated name.
+                ITagChoice choice = Create(tag);
+                choice.Set(known?.IsIncluded == true, known?.IsExcluded == true);
+                known = choice;
             }
 
-            replaced[tag.Id] = choice;
+            replaced[tag.Id] = known;
         }
 
         // A chosen tag stays even if the store no longer lists it, so that it can still be unchosen.
@@ -104,6 +115,27 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
         }
 
         all = replaced;
+        Offer();
+    }
+
+    /// <inheritdoc />
+    public void Choose(IReadOnlyList<StoreTag> included, IReadOnlyList<StoreTag> excluded)
+    {
+        foreach (ITagChoice choice in all.Values)
+        {
+            choice.Reset();
+        }
+
+        foreach (StoreTag tag in included)
+        {
+            Find(tag).Set(true, false);
+        }
+
+        foreach (StoreTag tag in excluded)
+        {
+            Find(tag).Set(false, true);
+        }
+
         Offer();
     }
 
@@ -125,6 +157,24 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
     partial void OnSearchChanged(string value)
         => Offer();
+
+    private ITagChoice Create(StoreTag tag)
+    {
+        TagChoice choice = new(tag);
+        choice.Changed += OnChoiceChanged;
+        return choice;
+    }
+
+    private ITagChoice Find(StoreTag tag)
+    {
+        if (!all.TryGetValue(tag.Id, out ITagChoice? choice))
+        {
+            choice = Create(tag);
+            all.Add(tag.Id, choice);
+        }
+
+        return choice;
+    }
 
     private void OnChoiceChanged()
     {

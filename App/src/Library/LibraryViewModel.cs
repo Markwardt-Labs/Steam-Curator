@@ -1,7 +1,7 @@
 namespace Markwardt.SteamCurator;
 
 /// <summary>The state behind the lists of games of a signed in account.</summary>
-internal interface ILibraryViewModel : INotifyPropertyChanged
+internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 {
     /// <summary>Raised, with a message for the user, when Steam no longer accepts the saved session.</summary>
     event Action<string>? SessionRejected;
@@ -32,12 +32,6 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
 
     /// <summary>Gets or sets the text that game names must contain.</summary>
     string NameFilter { get; set; }
-
-    /// <summary>Gets the tag filter, which applies to whichever list is shown.</summary>
-    ITagFilter Tags { get; }
-
-    /// <summary>Gets the trait filter, which applies to whichever list is shown.</summary>
-    ITraitFilter Traits { get; }
 
     /// <summary>Gets how many tags and traits are chosen.</summary>
     int ChosenFilterCount { get; }
@@ -77,6 +71,12 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the open information screen, or null when a list is shown.</summary>
     IGameDetails? Details { get; }
 
+    /// <summary>Gets the screen where the default filters are chosen, or null when it is not open.</summary>
+    IDefaultsEditor? DefaultsEditor { get; }
+
+    /// <summary>Gets whether a list is shown, rather than an information screen or the default filters.</summary>
+    bool IsBrowsing { get; }
+
     /// <summary>Gets the latest reading of the list of all games, completed when none is under way.</summary>
     Task Searching { get; }
 
@@ -85,6 +85,12 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
 
     /// <summary>Gets the command that stops filtering by tags and traits.</summary>
     IRelayCommand ClearFiltersCommand { get; }
+
+    /// <summary>Gets the command that filters by the default tags and traits again.</summary>
+    IRelayCommand ResetFiltersCommand { get; }
+
+    /// <summary>Gets the command that opens the screen where the default filters are chosen.</summary>
+    IRelayCommand EditDefaultsCommand { get; }
 
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
@@ -121,6 +127,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IAppraisalStore appraisalStore;
     private readonly ILibraryCache cache;
     private readonly IVideoPlayer videos;
+    private readonly IDefaultsStore defaultsStore;
     private readonly TimeSpan searchDelay;
     private readonly int searchSize = 50;
     private readonly int infoBatchSize = 100;
@@ -134,6 +141,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly Dictionary<uint, bool> wishlistChanges = [];
     private readonly Dictionary<uint, bool> ignoreChanges = [];
     private bool areAppraisalsLoaded;
+    private FilterDefaults defaults = new();
+    private bool areDefaultsLoaded;
     private bool isCacheRead;
     private bool isRefreshing;
     private SteamSession? session;
@@ -158,8 +167,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="recommender">Finds recommendations.</param>
     /// <param name="cache">Keeps the lists between runs.</param>
     /// <param name="videos">Plays the videos of an information screen.</param>
+    /// <param name="defaultsStore">Keeps the user's default filters.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IDefaultsStore defaultsStore, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
@@ -168,6 +178,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.appraisalStore = appraisalStore;
         this.cache = cache;
         this.videos = videos;
+        this.defaultsStore = defaultsStore;
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
@@ -175,6 +186,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Traits.Changed += Apply;
         ToggleFiltersCommand = new RelayCommand(() => AreFiltersOpen = !AreFiltersOpen);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
+        ResetFiltersCommand = new RelayCommand(ResetFilters, () => !defaults.IsChosenIn(this));
+        EditDefaultsCommand = new RelayCommand(EditDefaults, () => areDefaultsLoaded);
         ShowCommand = new RelayCommand<GameList>(Show);
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
@@ -276,7 +289,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing))]
     public partial IGameDetails? Details { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing))]
+    public partial IDefaultsEditor? DefaultsEditor { get; private set; }
+
+    /// <inheritdoc />
+    public bool IsBrowsing => Details is null && DefaultsEditor is null;
 
     /// <inheritdoc />
     public Task Searching { get; private set; } = Task.CompletedTask;
@@ -286,6 +308,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public IRelayCommand ClearFiltersCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand ResetFiltersCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand EditDefaultsCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand<GameList> ShowCommand { get; }
@@ -349,6 +377,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         NameFilter = string.Empty;
         Tags.Reset();
         Traits.Reset();
+        defaults = new();
+        areDefaultsLoaded = false;
+        DefaultsEditor = null;
+        EditDefaultsCommand.NotifyCanExecuteChanged();
         CountFilters();
         AreFiltersOpen = false;
         CanRetry = false;
@@ -532,6 +564,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         described.Clear();
         try
         {
+            // First, so that a list is already filtered when it first has games.
+            await ReadDefaults(current, problems, cancellation);
             await ReadAppraisals(current, problems, cancellation);
             await ReadCache(current, cancellation);
             await ReadSteam(current, problems, cancellation);
@@ -568,6 +602,38 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (problems.Count > 0)
         {
             ErrorMessage = string.Join(" ", problems.Distinct());
+        }
+    }
+
+    // Read once per account, so that a refresh leaves the filters as the user has them.
+    private async Task ReadDefaults(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        if (areDefaultsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            FilterDefaults saved = await defaultsStore.Load(current.AccountName, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            defaults = saved;
+            areDefaultsLoaded = true;
+            EditDefaultsCommand.NotifyCanExecuteChanged();
+
+            // Filters chosen while the defaults could not be read are the user's, and stay.
+            if (HasChosenFilters || saved.IsEmpty)
+            {
+                CountFilters();
+            }
+            else
+            {
+                ResetFilters();
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            problems.Add($"Your default filters could not be read. {exception.Message}");
         }
     }
 
@@ -765,6 +831,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         storeTags = tags;
         Tags.SetTags(tags);
+        DefaultsEditor?.Tags.SetTags(tags);
         foreach (IGameEntry entry in entries.Values)
         {
             entry.RefreshTags();
@@ -899,6 +966,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private void Show(GameList list)
     {
+        CloseDefaults();
         CloseDetails();
         if (List == list)
         {
@@ -941,10 +1009,54 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Apply();
     }
 
+    private void ResetFilters()
+    {
+        defaults.ApplyTo(this);
+        Apply();
+    }
+
+    private void EditDefaults()
+    {
+        if (session is not SteamSession current || !areDefaultsLoaded || DefaultsEditor is not null)
+        {
+            return;
+        }
+
+        CloseDetails();
+        DefaultsEditor = new DefaultsEditor(defaults, storeTags, x => SaveDefaults(current, x), CloseDefaults);
+    }
+
+    private async Task SaveDefaults(SteamSession current, FilterDefaults chosen)
+    {
+        // Not canceled by signing out: what the user has chosen should be kept.
+        await defaultsStore.Save(current.AccountName, chosen);
+        if (session != current)
+        {
+            return;
+        }
+
+        defaults = chosen;
+        CloseDefaults();
+
+        // Filtering anew goes back to the first page, which is not worth it when nothing would change.
+        if (defaults.IsChosenIn(this))
+        {
+            CountFilters();
+        }
+        else
+        {
+            ResetFilters();
+        }
+    }
+
+    private void CloseDefaults()
+        => DefaultsEditor = null;
+
     private void CountFilters()
     {
         OnPropertyChanged(nameof(ChosenFilterCount));
         OnPropertyChanged(nameof(HasChosenFilters));
+        ResetFiltersCommand.NotifyCanExecuteChanged();
     }
 
     private void Apply()

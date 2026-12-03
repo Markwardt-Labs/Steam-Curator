@@ -88,7 +88,8 @@ there are.
 
 The sidebar offers the four types and the store's tags. Press `+` beside one to show only games that have it, or
 `−` to hide games that have it. Any number can be chosen: a game must have all the `+` ones and none of the `−`
-ones. Press the same button again, or `Clear`, to undo. `Find a tag` narrows the tags offered, and
+ones. Press the same button again to undo one, or `Clear` to unchoose everything. `Reset` goes back to your default
+filters, and is dimmed while they are what is chosen. `Find a tag` narrows the tags offered, and
 `Search by name` narrows the games. The filters stay in place when you switch lists.
 
 `All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
@@ -97,6 +98,25 @@ approximate, since your ignored games are left out as they are met. Also:
 - The store cannot exclude types, so a `−` type is applied by the app: the game count then reads `Up to`, and
   there may be far fewer pages than shown.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
+
+## Default filters
+
+Choose `Defaults` from the menu under your account name to set the types and tags your lists start with. The screen
+has the same controls as the filter sidebar. `Save and apply` keeps the choices and filters the shown list by them
+at once; `Cancel`, or any tab, leaves without changing anything; `Clear` unchooses everything, which saved means no
+default filters.
+
+The filters are the same for every list, so the defaults are what each list shows when you first open it after
+starting the app or signing in. What you change in the sidebar afterwards lasts until then. `Search by name` has no
+default.
+
+Defaults are kept on this machine, separately for each account, in a file that signing out leaves in place.
+
+- Linux: `~/.local/share/SteamCurator/defaults.json`
+- Windows: `%LOCALAPPDATA%\SteamCurator\defaults.json`
+
+If the file is damaged, the app says so, disables `Defaults` and leaves it untouched. Repair or remove it, then
+refresh.
 
 ## Game information
 

@@ -24,6 +24,11 @@ internal interface ITagChoice : INotifyPropertyChanged
     /// <summary>Gets the command that toggles forbidding it.</summary>
     IRelayCommand ExcludeCommand { get; }
 
+    /// <summary>Includes it, excludes it or neither, without raising <see cref="Changed"/>.</summary>
+    /// <param name="isIncluded">Whether games must have it.</param>
+    /// <param name="isExcluded">Whether games must not have it. Never together with <paramref name="isIncluded"/>.</param>
+    void Set(bool isIncluded, bool isExcluded);
+
     /// <summary>Stops including or excluding it, without raising <see cref="Changed"/>.</summary>
     void Reset();
 }
@@ -65,16 +70,19 @@ internal sealed partial class TagChoice : ObservableObject, ITagChoice
     public IRelayCommand ExcludeCommand { get; }
 
     /// <inheritdoc />
-    public void Reset()
+    public void Set(bool isIncluded, bool isExcluded)
     {
-        IsIncluded = false;
-        IsExcluded = false;
+        IsIncluded = isIncluded;
+        IsExcluded = isExcluded;
     }
+
+    /// <inheritdoc />
+    public void Reset()
+        => Set(false, false);
 
     private void Choose(bool include, bool exclude)
     {
-        IsIncluded = include;
-        IsExcluded = exclude;
+        Set(include, exclude);
         Changed?.Invoke();
     }
 }

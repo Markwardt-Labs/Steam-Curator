@@ -129,6 +129,8 @@
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                       <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}"
                                 ToolTip.Tip="Reread your owned, wishlisted and ignored games" />
+                      <MenuItem Header="Defaults" Command="{Binding Library.EditDefaultsCommand}"
+                                ToolTip.Tip="Choose the filters your lists start with" />
                       <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
                     </MenuFlyout>
                   </Button.Flyout>

@@ -77,6 +77,14 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <Style Selector="Button.link:disabled">
+    <Setter Property="Opacity" Value="0.4" />
+  </Style>
+  <Style Selector="Button.link:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+
   <Style Selector="Button.caption">
     <Setter Property="Width" Value="46" />
     <Setter Property="MinHeight" Value="0" />

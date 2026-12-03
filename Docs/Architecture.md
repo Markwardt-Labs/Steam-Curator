@@ -90,6 +90,18 @@ dozen games, so it runs when the user asks and earlier results are marked as out
 Cards carry no buttons, only what describes the game, and their actions are in a context menu. The trade-off is
 that the menu has to be discovered, and that a card does not show the game's appraisal, wishlist or ignored state.
 
+## One set of default filters
+
+The lists share one set of filters, so there is one set of defaults rather than one for each list. It is applied
+when an account is opened, before its lists have games, and again only when the user asks by `Reset` or by saving
+new ones: a refresh must not undo what the user has chosen since.
+
+Like appraisals, defaults are kept in a local file keyed by account name. Tag names are saved with their ids, so
+that chosen tags can be shown before the store has been read.
+
+They are chosen on a screen of their own rather than saved from the sidebar, so that setting them does not require
+first filtering the shown list that way.
+
 ## Toggled games stay until the list is rebuilt
 
 Removing a card as soon as its game is toggled would move another game under the pointer and take away the way

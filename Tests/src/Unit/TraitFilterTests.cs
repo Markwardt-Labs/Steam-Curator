@@ -41,6 +41,19 @@ public sealed class TraitFilterTests
         Assert.Equal(0, changes);
     }
 
+    [Fact]
+    public void ChoosingReplacesWhatWasChosenWithExcludingWinning()
+    {
+        Choice("Multiplayer").IncludeCommand.Execute(null);
+        changes = 0;
+
+        filter.Choose(GameTraits.SinglePlayer | GameTraits.Adult, GameTraits.Adult);
+
+        Assert.Equal(GameTraits.SinglePlayer, filter.Included);
+        Assert.Equal(GameTraits.Adult, filter.Excluded);
+        Assert.Equal(0, changes);
+    }
+
     private ITagChoice Choice(string name)
         => filter.Choices.Single(x => x.Name == name);
 }

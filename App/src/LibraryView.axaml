@@ -4,21 +4,6 @@
              x:Class="Markwardt.SteamCurator.LibraryView"
              x:ClassModifier="internal"
              x:DataType="app:ILibraryViewModel">
-  <UserControl.Resources>
-    <!-- A tag or trait that can be required or forbidden. -->
-    <DataTemplate x:Key="FilterChoice" x:DataType="app:ITagChoice">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
-        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
-                ToolTip.Tip="Only games with this" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
-                Command="{Binding IncludeCommand}" />
-        <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
-                ToolTip.Tip="Hide games with this" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
-                Command="{Binding ExcludeCommand}" />
-      </Grid>
-    </DataTemplate>
-  </UserControl.Resources>
-
   <DockPanel>
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" Padding="16,4">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
@@ -38,7 +23,7 @@
 
     <Panel>
       <!-- Hidden rather than removed while details are open, so the list is where it was on returning. -->
-      <Grid Name="Browser" ColumnDefinitions="Auto,*" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNull}}">
+      <Grid Name="Browser" ColumnDefinitions="Auto,*" IsVisible="{Binding IsBrowsing}">
         <Border Name="FilterSidebar" Background="#66171A21">
           <Panel>
             <Button Name="ShowFiltersButton" Classes="strip" ToolTip.Tip="Show the filters" AutomationProperties.Name="Show the filters"
@@ -60,27 +45,17 @@
             </Button>
 
             <DockPanel Width="206" Margin="10,10,4,0" IsVisible="{Binding AreFiltersOpen}">
-              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="2,0,6,6">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Margin="2,0,6,6">
                 <TextBlock Classes="label accent" Text="FILTERS" VerticalAlignment="Center" />
+                <!-- Clear comes first, so that hiding it moves nothing else under the pointer. -->
                 <Button Name="ClearFiltersButton" Grid.Column="1" Classes="link" Content="Clear" FontSize="11"
-                        Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasChosenFilters}" />
-                <Button Name="HideFiltersButton" Grid.Column="2" Classes="link" Content="«" FontSize="14" ToolTip.Tip="Hide the filters"
+                        ToolTip.Tip="Stop filtering by type and tag" Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasChosenFilters}" />
+                <Button Name="ResetFiltersButton" Grid.Column="2" Classes="link" Content="Reset" FontSize="11"
+                        ToolTip.Tip="Go back to your default filters" Command="{Binding ResetFiltersCommand}" />
+                <Button Name="HideFiltersButton" Grid.Column="3" Classes="link" Content="«" FontSize="14" ToolTip.Tip="Hide the filters"
                         AutomationProperties.Name="Hide the filters" Command="{Binding ToggleFiltersCommand}" />
               </Grid>
-              <TextBlock DockPanel.Dock="Top" Classes="label" Text="TYPE" Margin="2,0,0,4" />
-              <ItemsControl Name="TraitList" DockPanel.Dock="Top" ItemsSource="{Binding Traits.Choices}"
-                            ItemTemplate="{StaticResource FilterChoice}" Margin="2,0,12,12">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <StackPanel Spacing="4" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-              </ItemsControl>
-              <TextBlock DockPanel.Dock="Top" Classes="label" Text="TAGS" Margin="2,0,0,4" />
-              <TextBox Name="TagSearchBox" DockPanel.Dock="Top" AutomationProperties.Name="Find a tag" PlaceholderText="Find a tag"
-                       Text="{Binding Tags.Search}" Margin="0,0,6,6" />
-              <ListBox Name="TagList" Classes="tags" ItemsSource="{Binding Tags.Choices}" ItemTemplate="{StaticResource FilterChoice}"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+              <app:FilterPanelView x:Name="Filters" />
             </DockPanel>
           </Panel>
         </Border>
@@ -118,6 +93,10 @@
                 Command="{Binding CloseDetailsCommand}" />
         <app:DetailsView x:Name="DetailsPage" DataContext="{Binding Details}" />
       </DockPanel>
+
+      <Panel IsVisible="{Binding DefaultsEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <app:DefaultsView x:Name="DefaultsPage" DataContext="{Binding DefaultsEditor}" />
+      </Panel>
     </Panel>
   </DockPanel>
 </UserControl>

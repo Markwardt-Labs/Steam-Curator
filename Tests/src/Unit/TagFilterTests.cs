@@ -84,6 +84,37 @@ public sealed class TagFilterTests
         Assert.Same(choices, filter.Choices);
     }
 
+    [Fact]
+    public void ChoosingReplacesWhatWasChosenWithoutSayingSo()
+    {
+        Choice("Action").IncludeCommand.Execute(null);
+        changes = 0;
+
+        filter.Choose([new() { Id = 2, Name = "Puzzle" }], [new() { Id = 3, Name = "Horror" }]);
+
+        Assert.Equal([2], filter.Included);
+        Assert.Equal([3], filter.Excluded);
+        Assert.False(Choice("Action").IsIncluded);
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void ATagChosenBeforeItIsOfferedKeepsItsChoiceUnderTheStoresName()
+    {
+        filter.Choose([new() { Id = 9, Name = "Old name" }], []);
+        Assert.Equal("Old name", filter.Name(9));
+
+        filter.SetTags([new() { Id = 9, Name = "New name" }]);
+
+        Assert.Equal("New name", filter.Name(9));
+        Assert.Equal([9], filter.Included);
+
+        // The renamed choice still reports being changed.
+        Choice("New name").IncludeCommand.Execute(null);
+        Assert.Empty(filter.Included);
+        Assert.Equal(1, changes);
+    }
+
     private ITagChoice Choice(string name)
         => filter.Choices.Single(x => x.Name == name);
 }

@@ -18,6 +18,11 @@ internal interface ITraitFilter
     /// <summary>Gets how many traits are chosen, included and excluded together.</summary>
     int ChosenCount { get; }
 
+    /// <summary>Includes and excludes exactly the given traits, without raising <see cref="Changed"/>.</summary>
+    /// <param name="included">The traits games must all have.</param>
+    /// <param name="excluded">The traits games must not have any of, which wins over including them.</param>
+    void Choose(GameTraits included, GameTraits excluded);
+
     /// <summary>Tells whether a game with the given traits passes the filter.</summary>
     /// <param name="traits">The game's traits.</param>
     /// <returns>Whether it has every included trait and no excluded one.</returns>
@@ -55,6 +60,16 @@ internal sealed class TraitFilter : ITraitFilter
 
     /// <inheritdoc />
     public int ChosenCount => Choices.Count(x => x.IsIncluded || x.IsExcluded);
+
+    /// <inheritdoc />
+    public void Choose(GameTraits included, GameTraits excluded)
+    {
+        foreach (ITagChoice choice in Choices)
+        {
+            bool isExcluded = (excluded & (GameTraits)choice.Id) != GameTraits.None;
+            choice.Set(!isExcluded && (included & (GameTraits)choice.Id) != GameTraits.None, isExcluded);
+        }
+    }
 
     /// <inheritdoc />
     public bool Matches(GameTraits traits)

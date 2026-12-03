@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.FilterPanelView"
+             x:ClassModifier="internal"
+             x:DataType="app:IFilterChoices">
+  <UserControl.Resources>
+    <!-- A tag or trait that can be required or forbidden. -->
+    <DataTemplate x:Key="FilterChoice" x:DataType="app:ITagChoice">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
+                ToolTip.Tip="Only games with this" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
+                Command="{Binding IncludeCommand}" />
+        <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
+                ToolTip.Tip="Hide games with this" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
+                Command="{Binding ExcludeCommand}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="label" Text="TYPE" Margin="2,0,0,4" />
+    <ItemsControl Name="TraitList" DockPanel.Dock="Top" ItemsSource="{Binding Traits.Choices}"
+                  ItemTemplate="{StaticResource FilterChoice}" Margin="2,0,12,12">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+    </ItemsControl>
+    <TextBlock DockPanel.Dock="Top" Classes="label" Text="TAGS" Margin="2,0,0,4" />
+    <TextBox Name="TagSearchBox" DockPanel.Dock="Top" AutomationProperties.Name="Find a tag" PlaceholderText="Find a tag"
+             Text="{Binding Tags.Search}" Margin="0,0,6,6" />
+    <ListBox Name="TagList" Classes="tags" ItemsSource="{Binding Tags.Choices}" ItemTemplate="{StaticResource FilterChoice}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+  </DockPanel>
+</UserControl>
