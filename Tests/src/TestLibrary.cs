@@ -49,6 +49,9 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked lists kept between runs, which hold nothing unless set up.</summary>
     public Mock<ILibraryCache> Cache { get; } = new();
 
+    /// <summary>Gets the mocked video playing.</summary>
+    public Mock<IVideoPlayer> Videos { get; } = new();
+
     /// <summary>Gets the saved appraisals.</summary>
     public Dictionary<uint, Appraisal> Appraisals { get; } = [];
 
@@ -64,7 +67,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, TimeSpan.Zero);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

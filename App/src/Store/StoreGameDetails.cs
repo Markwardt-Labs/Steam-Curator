@@ -18,8 +18,11 @@ internal sealed record StoreGameDetails
     /// <summary>Gets the address of the small banner that carries the game's title.</summary>
     public string? HeaderUrl { get; init; }
 
-    /// <summary>Gets the addresses of the screenshot thumbnails.</summary>
+    /// <summary>Gets the addresses of the first screenshot thumbnails, which cards show.</summary>
     public IReadOnlyList<string> ScreenshotUrls { get; init; } = [];
+
+    /// <summary>Gets every video and screenshot of the store page, videos first. Cards are not told of videos.</summary>
+    public IReadOnlyList<StoreMedia> Media { get; init; } = [];
 
     /// <summary>Gets the developers' names.</summary>
     public IReadOnlyList<string> Developers { get; init; } = [];

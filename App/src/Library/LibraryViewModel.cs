@@ -120,6 +120,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IImageLoader images;
     private readonly IAppraisalStore appraisalStore;
     private readonly ILibraryCache cache;
+    private readonly IVideoPlayer videos;
     private readonly TimeSpan searchDelay;
     private readonly int searchSize = 50;
     private readonly int infoBatchSize = 100;
@@ -156,8 +157,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="appraisalStore">Keeps the user's appraisals.</param>
     /// <param name="recommender">Finds recommendations.</param>
     /// <param name="cache">Keeps the lists between runs.</param>
+    /// <param name="videos">Plays the videos of an information screen.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
@@ -165,6 +167,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.images = images;
         this.appraisalStore = appraisalStore;
         this.cache = cache;
+        this.videos = videos;
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
@@ -467,7 +470,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         details.Cancel();
         details = new();
-        Details = new GameDetails(entry, store, images, Tags, country);
+        IGameDetails? previous = Details;
+        Details = new GameDetails(entry, store, images, Tags, videos, country);
+        previous?.Close();
         _ = Details.Load(details.Token);
     }
 
@@ -1187,6 +1192,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private void CloseDetails()
     {
         details.Cancel();
+        IGameDetails? closing = Details;
         Details = null;
+        closing?.Close();
     }
 }

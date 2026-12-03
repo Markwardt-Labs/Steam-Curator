@@ -9,14 +9,15 @@ Three types talk to Steam. `ISteamLibrary` signs in over the Steam network proto
 login into a `SteamSession`, and another takes a session and returns the owned and shared games, a web sign in
 and the account's country, handing over the first of these before it is done. No connection outlives a call.
 `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
-wishlist and ignored games. `IImageLoader` downloads pictures. `ISessionStore` keeps the session between runs
+wishlist and ignored games. `IImageLoader` downloads pictures and `IVideoPlayer` streams trailers. `ISessionStore` keeps the session between runs
 and `ILibraryCache` a copy of the lists. Appraisals never leave the machine and are kept by `IAppraisalStore`.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game of the shown page, turned by an `IPager`; the lists and the recommendations each
 have their own. `ITagFilter` and `ITraitFilter`, for
-how games are played and whom they are for, are shared by the lists, and `IGameDetails` is the state of an information screen. `ISteamGuardPrompt` is both the
+how games are played and whom they are for, are shared by the lists, and `IGameDetails` is the state of an information screen,
+with an `IMediaGallery` for its videos and screenshots. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
 
@@ -50,10 +51,16 @@ on this machine.
 An `ICardPage` makes cards at once from what the entries know, then reads the descriptions of those on the page
 and downloads their pictures.
 
+An `IMediaGallery` holds one `IVideoPlayback` at most, started when the user asks and disposed when another item is
+chosen or the screen is left. Its view calls `Update` on a timer, which is when the playback's pictures, position and
+errors are read, all on the UI thread. The screen's owner closes it, since a playing video would otherwise go on
+unseen.
+
 ## Failures and cancellation
 
 Every Steam network failure surfaces as `SteamLibraryException`, and every store failure as
-`SteamStoreException`; both messages are shown as is. While loading, a failed part is reported without
+`SteamStoreException`; both messages are shown as is. A video that cannot be started throws `VideoException`, and one
+that fails later says so through `IVideoPlayback.Error`; both are shown over the viewer. While loading, a failed part is reported without
 stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
 store has accepted it, and an appraisal only once it is saved.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt

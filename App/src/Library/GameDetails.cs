@@ -18,8 +18,8 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the banner graphic, once downloaded.</summary>
     Bitmap? Banner { get; }
 
-    /// <summary>Gets the screenshots downloaded so far.</summary>
-    ObservableCollection<Bitmap> Screenshots { get; }
+    /// <summary>Gets the screenshots and videos, or null while there are none to show.</summary>
+    IMediaGallery? Gallery { get; }
 
     /// <summary>Gets the tag names.</summary>
     IReadOnlyList<string> Tags { get; }
@@ -46,6 +46,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <param name="cancellation">Abandons the reading.</param>
     /// <returns>A task that completes when everything available is shown.</returns>
     Task Load(CancellationToken cancellation = default);
+
+    /// <summary>Stops any playing video and frees the screenshots, once the screen is left.</summary>
+    void Close();
 }
 
 /// <inheritdoc cref="IGameDetails" />
@@ -53,8 +56,9 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="store">Reads the information.</param>
 /// <param name="images">Downloads the pictures.</param>
 /// <param name="tags">Names the tags.</param>
+/// <param name="videos">Plays the videos.</param>
 /// <param name="country">The country the store is viewed from.</param>
-internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, string country) : ObservableObject, IGameDetails
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country) : ObservableObject, IGameDetails
 {
     /// <inheritdoc />
     public IGameEntry Entry => entry;
@@ -76,7 +80,8 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
     public partial Bitmap? Banner { get; private set; }
 
     /// <inheritdoc />
-    public ObservableCollection<Bitmap> Screenshots { get; } = [];
+    [ObservableProperty]
+    public partial IMediaGallery? Gallery { get; private set; }
 
     /// <inheritdoc />
     public IReadOnlyList<string> Tags => (Details?.Game.TagIds ?? []).Select(tags.Name).OfType<string>().ToList();
@@ -119,17 +124,16 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
             }
 
             IsLoading = false;
+            cancellation.ThrowIfCancellationRequested();
+            Gallery = Details.Media.Count > 0 ? new MediaGallery(Details.Media, images, videos) : null;
             if (Details.BannerUrl is string banner)
             {
                 Banner = await images.Load(banner, cancellation);
             }
 
-            foreach (string url in Details.ScreenshotUrls)
+            if (Gallery is not null)
             {
-                if (await images.Load(url, cancellation) is Bitmap screenshot)
-                {
-                    Screenshots.Add(screenshot);
-                }
+                await Gallery.LoadThumbnails(cancellation);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -143,6 +147,14 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         {
             IsLoading = false;
         }
+    }
+
+    /// <inheritdoc />
+    public void Close()
+    {
+        IMediaGallery? gallery = Gallery;
+        Gallery = null;
+        gallery?.Dispose();
     }
 
     private string Join(IReadOnlyList<string>? names)

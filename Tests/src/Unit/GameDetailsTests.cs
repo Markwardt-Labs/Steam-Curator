@@ -7,7 +7,7 @@ public sealed class GameDetailsTests
     private readonly GameDetails details;
 
     public GameDetailsTests()
-        => details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), "US");
+        => details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), Mock.Of<IVideoPlayer>(), "US");
 
     [Fact]
     public async Task FormatsWhatTheStoreSays()
@@ -49,6 +49,34 @@ public sealed class GameDetailsTests
 
         Assert.Equal("Busy.", details.ErrorMessage);
         Assert.False(details.IsLoading);
+    }
+
+    [Fact]
+    public async Task ShowsTheStoresMediaUntilClosed()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails
+        {
+            Game = new() { AppId = 620, Name = "Portal 2" },
+            Media = [new() { ThumbnailUrl = "small", ImageUrl = "large" }]
+        });
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Equal("large", Assert.Single(details.Gallery!.Items).Media.ImageUrl);
+        images.Verify(x => x.LoadThumbnail("small", It.IsAny<int>(), It.IsAny<CancellationToken>()));
+
+        details.Close();
+
+        Assert.Null(details.Gallery);
+    }
+
+    [Fact]
+    public async Task HasNoGalleryForAGameWithoutMedia()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 620, Name = "Portal 2" } });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Null(details.Gallery);
     }
 
     private ISetup<ISteamStore, Task<StoreGameDetails?>> Returns()

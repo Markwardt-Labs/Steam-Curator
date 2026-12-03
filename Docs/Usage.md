@@ -100,8 +100,22 @@ approximate, since your ignored games are left out as they are met. Also:
 
 ## Game information
 
-Click a game's card to see its banner, rating, tags, description, release date, developer, publisher, price and
-screenshots, and a link to its store page. `Back to list` returns to the page and place you were at.
+Click a game's card to see its banner, rating, tags, videos and screenshots, description, release date,
+developer, publisher and price, and a link to its store page. `Back to list` returns to the page and place you were
+at.
+
+## Videos and screenshots
+
+The viewer on the information screen cycles through every video and screenshot of the game's store page, videos
+first. Use the arrows at its sides or the Left and Right keys, which go round from the last to the first, or click a
+thumbnail below it.
+
+Videos do not start by themselves. Click the picture or `Play` to start and pause one. Below it you can move
+through the video and set the volume, which is kept for the next video until you close the app. Showing something
+else or leaving the screen stops it.
+
+Videos are played with GStreamer, which the app does not include. If it, or a plugin it needs, is missing, a
+message over the video says what to install. Screenshots work without it.
 
 ## Appraisals
 

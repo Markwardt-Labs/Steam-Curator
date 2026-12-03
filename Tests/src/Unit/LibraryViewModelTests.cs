@@ -408,6 +408,32 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task LeavingTheInformationScreenStopsItsVideo()
+    {
+        test.Store.Setup(x => x.GetDetails(It.IsAny<uint>(), "CA", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreGameDetails
+            {
+                Game = new() { AppId = 1, Name = "Alpha" },
+                Media = [new() { ThumbnailUrl = "small", ImageUrl = "large", VideoUrl = "video" }]
+            });
+        Mock<IVideoPlayback> playback = new();
+        test.Videos.Setup(x => x.Play("video")).Returns(playback.Object);
+        await Open(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
+        library.Games[0].OpenCommand.Execute(null);
+        library.Details!.Gallery!.PlayPauseCommand.Execute(null);
+
+        library.CloseDetailsCommand.Execute(null);
+
+        playback.Verify(x => x.Dispose(), Times.Once);
+
+        library.Games[0].OpenCommand.Execute(null);
+        library.Details!.Gallery!.PlayPauseCommand.Execute(null);
+        library.Games[1].OpenCommand.Execute(null);
+
+        playback.Verify(x => x.Dispose(), Times.Exactly(2));
+    }
+
+    [Fact]
     public async Task SaysWhenTheOwnedGamesMayBeIncomplete()
     {
         test.Resumes(test.SignIn(Owned(1, "Alpha", 1)) with { Problem = "Some may be missing." });

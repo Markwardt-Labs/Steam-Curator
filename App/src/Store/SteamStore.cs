@@ -65,6 +65,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     // The most the store answers in one request; it silently drops the rest.
     private readonly int batchSize = 100;
     private readonly string assetRoot = "https://shared.akamai.steamstatic.com/store_item_assets/";
+    private readonly string videoRoot = "https://video.akamai.steamstatic.com/store_trailers/";
     private readonly int adultDescriptor = 3;
     private readonly (GameTraits Trait, int Category)[] playerCategories = [(GameTraits.SinglePlayer, 2), (GameTraits.Multiplayer, 1), (GameTraits.CoOp, 9)];
     private readonly Regex searchResult = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
@@ -104,7 +105,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             include_assets = true,
             include_release = true,
             include_full_description = true,
-            include_screenshots = true
+            include_screenshots = true,
+            include_trailers = true
         };
         using JsonDocument document = await Browse([appId], country, request, cancellation);
         return Found(document).Select(ReadDetails).FirstOrDefault();
@@ -314,11 +316,51 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
                 .Take(6)
                 .Select(file => assetRoot + file.Replace(".jpg", ".600x338.jpg"))
                 .ToList(),
+            Media = ReadVideos(item).Concat(ReadPictures(item)).ToList(),
             Developers = Names(info, "developers"),
             Publishers = Names(info, "publishers"),
             ReleaseDate = released is > 0 ? DateTimeOffset.FromUnixTimeSeconds(released.Value) : null,
             Price = Flag(item, "is_free") ? "Free" : Text(Child(item, "best_purchase_option"), "formatted_final_price")
         };
+    }
+
+    private IEnumerable<StoreMedia> ReadPictures(JsonElement item)
+        => Screenshots(item)
+            .Select(screenshot => Text(screenshot, "filename"))
+            .OfType<string>()
+            .Select(file => new StoreMedia { ThumbnailUrl = assetRoot + file.Replace(".jpg", ".116x65.jpg"), ImageUrl = assetRoot + file });
+
+    // The foremost trailers come first, as on the store page.
+    private IEnumerable<StoreMedia> ReadVideos(JsonElement item)
+    {
+        JsonElement trailers = Child(item, "trailers");
+        foreach (JsonElement trailer in Items(trailers, "highlights").Concat(Items(trailers, "other_trailers")))
+        {
+            string? format = Text(trailer, "trailer_url_format");
+            string? thumbnail = Text(trailer, "screenshot_medium");
+
+            // Steam only streams whole trailers. HLS is asked for first, being the more widely playable.
+            string? stream = Items(trailer, "adaptive_trailers")
+                .Where(x => Text(x, "encoding") is "hls_h264" or "dash_h264")
+                .OrderByDescending(x => Text(x, "encoding") == "hls_h264")
+                .Select(x => Text(x, "cdn_path"))
+                .FirstOrDefault();
+            if (format is null || thumbnail is null || stream is null)
+            {
+                continue;
+            }
+
+            string Asset(string file)
+                => assetRoot + format.Replace("${FILENAME}", file);
+
+            yield return new()
+            {
+                ThumbnailUrl = Asset(thumbnail),
+                ImageUrl = Asset(Text(trailer, "screenshot_full") ?? thumbnail),
+                VideoUrl = videoRoot + stream,
+                Name = Text(trailer, "trailer_name")
+            };
+        }
     }
 
     // The store lists mature screenshots apart from the others, each numbered by its place among them all.

@@ -11,7 +11,12 @@ clients, so catalog requests can never carry the sign in.
   request and silently drops the rest. Games the store no longer shows come back unsuccessful and unnamed.
 - How a game is played comes with it, as player category ids (2 single-player, 1 multiplayer, 9 co-op) and
   content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
-- `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order.
+- `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order. A file
+  name gives the full picture, and with a size before its extension (`.600x338`, `.116x65`) a smaller one.
+- Trailers come from `GetItems` too, the highlights and then the others. Only adaptive streams are offered (HLS in
+  H.264, DASH in H.264 and AV1), under `video.akamai.steamstatic.com/store_trailers/`; the app takes HLS, else
+  H.264 DASH, and leaves out a trailer with neither. Their pictures are named through each trailer's own
+  `trailer_url_format`, and not every trailer has a full sized one.
 - Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
   are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
   and demos come back whatever type is asked for, so both are checked again on arrival. It reports failure in the

@@ -60,6 +60,18 @@ either. The store is therefore asked for more until a page is full, which is why
 is only an estimate. Excluding a type can leave very few games, so one reading stops after 10 requests and the
 user chooses whether to go on, rather than reading the whole store and being throttled.
 
+## Videos through the system's GStreamer
+
+The store offers trailers only as adaptive streams, and the UI toolkit has no video control. GStreamer is called
+directly, and its pictures are drawn by the app, so a video behaves like any other part of the screen on every
+platform. It was chosen because desktop Linux usually has most of it and nothing has to be shipped. Shipping LibVLC
+or FFmpeg with the app was rejected: either adds far more than the app weighs, and FFmpeg would also leave sound
+and its timing to be written. The trade-off is that videos depend on what the user has installed, which on Windows
+is usually nothing.
+
+The player starts no threads of its own and raises no events: the viewer asks it for news and the newest picture
+about 30 times a second. Pictures are scaled down to at most 1280 by 720 before they are copied to the screen.
+
 ## Appraisals in a local file
 
 Steam has no five step rating, and its reviews are public and only for owned games, so appraisals are kept by the

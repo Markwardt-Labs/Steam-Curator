@@ -83,6 +83,42 @@ public sealed class SteamStoreTests
         Assert.Equal(["a", "b", "c", "d"], details.ScreenshotUrls.Select(x => x.Split('/')[^1].Split('.')[0]));
     }
 
+    [Fact]
+    public async Task ReadsEveryVideoAndThenEveryScreenshot()
+    {
+        string screenshots = string.Join(",", Enumerable.Range(1, 8).Select(x => $$"""{"filename":"s{{x}}.jpg?t=1","ordinal":{{x}}}"""));
+        SteamStore store = Create(
+            $$$"""
+            {"response":{"store_items":[{"success":1,"appid":1,"name":"Game",
+              "screenshots":{"all_ages_screenshots":[{{{screenshots}}}]},
+              "trailers":{
+                "highlights":[
+                  {"trailer_name":"Launch","trailer_url_format":"t/1/${FILENAME}?t=2","screenshot_medium":"small.jpg","screenshot_full":"full.jpg",
+                   "adaptive_trailers":[{"cdn_path":"1/dash_av1.mpd","encoding":"dash_av1"},{"cdn_path":"1/dash_h264.mpd","encoding":"dash_h264"},{"cdn_path":"1/hls.m3u8","encoding":"hls_h264"}]},
+                  {"trailer_name":"Unplayable","trailer_url_format":"t/9/${FILENAME}","screenshot_medium":"small.jpg","adaptive_trailers":[{"cdn_path":"9/dash_av1.mpd","encoding":"dash_av1"}]}],
+                "other_trailers":[
+                  {"trailer_name":"Teaser","trailer_url_format":"t/2/${FILENAME}","screenshot_medium":"small.jpg",
+                   "adaptive_trailers":[{"cdn_path":"2/dash_h264.mpd","encoding":"dash_h264"}]}]}}]}}
+            """,
+            out FakeHttp http);
+
+        StoreGameDetails details = (await store.GetDetails(1, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Contains("include_trailers", Uri.UnescapeDataString(Assert.Single(http.Requests).Url));
+        Assert.Equal(10, details.Media.Count);
+        string assets = "https://shared.akamai.steamstatic.com/store_item_assets/";
+        string videos = "https://video.akamai.steamstatic.com/store_trailers/";
+        Assert.Equal(
+            new StoreMedia { Name = "Launch", ThumbnailUrl = assets + "t/1/small.jpg?t=2", ImageUrl = assets + "t/1/full.jpg?t=2", VideoUrl = videos + "1/hls.m3u8" },
+            details.Media[0]);
+        Assert.Equal(
+            new StoreMedia { Name = "Teaser", ThumbnailUrl = assets + "t/2/small.jpg", ImageUrl = assets + "t/2/small.jpg", VideoUrl = videos + "2/dash_h264.mpd" },
+            details.Media[1]);
+        Assert.Equal(new StoreMedia { ThumbnailUrl = assets + "s1.116x65.jpg?t=1", ImageUrl = assets + "s1.jpg?t=1" }, details.Media[2]);
+        Assert.Equal(assets + "s8.jpg?t=1", details.Media[^1].ImageUrl);
+        Assert.Equal(6, details.ScreenshotUrls.Count);
+    }
+
     [Theory]
     [InlineData("\"categories\":{\"supported_player_categoryids\":[2,1,9,38]}", GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.CoOp)]
     [InlineData("\"categories\":{\"supported_player_categoryids\":[2],\"feature_categoryids\":[1,9]}", GameTraits.SinglePlayer)]

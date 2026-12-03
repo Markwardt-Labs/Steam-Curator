@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Markwardt.SteamCurator"
-             xmlns:imaging="clr-namespace:Avalonia.Media.Imaging;assembly=Avalonia.Base"
              x:Class="Markwardt.SteamCurator.DetailsView"
              x:ClassModifier="internal"
              x:DataType="app:IGameDetails">
@@ -20,6 +19,10 @@
                 Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
         <HyperlinkButton Content="Open store page" NavigateUri="{Binding StoreUrl}" />
       </WrapPanel>
+
+      <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
+      </Panel>
 
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
       <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
@@ -54,19 +57,6 @@
           <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
           <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" />
         </Grid>
-
-        <ItemsControl ItemsSource="{Binding Screenshots}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel ItemSpacing="8" LineSpacing="8" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="imaging:Bitmap">
-              <Image Source="{Binding}" Width="262" Stretch="Uniform" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
 
         <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
         <SelectableTextBlock Name="DetailsDescription" Text="{Binding Details.Description}" TextWrapping="Wrap" />

@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.MediaGalleryView"
+             x:ClassModifier="internal"
+             x:DataType="app:IMediaGallery">
+  <StackPanel Spacing="6">
+    <!-- 16:9 at the width of the information screen, and the same for every picture so that nothing below it moves. -->
+    <Border Name="Viewer" Height="461" Background="Black">
+      <Panel>
+        <Image Name="MediaPicture" Source="{Binding Picture}" Stretch="Uniform" />
+        <Button Name="ScreenButton" Classes="screen" IsVisible="{Binding IsVideo}" Command="{Binding PlayPauseCommand}"
+                AutomationProperties.Name="Play or pause the video">
+          <Border Name="PlayBadge" Width="72" Height="72" CornerRadius="36" Background="#B3000000" IsVisible="{Binding !IsPlaying}">
+            <Path Data="M0,0 L24,14 L0,28 Z" Fill="White" Margin="6,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </Button>
+        <Button Name="PreviousMediaButton" Classes="arrow" Content="‹" HorizontalAlignment="Left" ToolTip.Tip="Previous (Left arrow)"
+                AutomationProperties.Name="Previous" Command="{Binding PreviousCommand}" />
+        <Button Name="NextMediaButton" Classes="arrow" Content="›" HorizontalAlignment="Right" ToolTip.Tip="Next (Right arrow)"
+                AutomationProperties.Name="Next" Command="{Binding NextCommand}" />
+        <Border Background="#CC000000" Padding="8,4" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8"
+                IsVisible="{Binding IsBuffering}" IsHitTestVisible="False">
+          <TextBlock Text="Buffering..." FontSize="12" Foreground="White" />
+        </Border>
+        <Border Background="#DD000000" Padding="12,8" VerticalAlignment="Bottom"
+                IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Name="MediaMessage" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" />
+        </Border>
+      </Panel>
+    </Border>
+
+    <Grid Name="VideoControls" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10" IsVisible="{Binding IsVideo}">
+      <Button Name="PlayButton" Content="{Binding PlayText}" MinWidth="72" Command="{Binding PlayPauseCommand}" VerticalAlignment="Center" />
+      <Slider Name="SeekSlider" Grid.Column="1" SmallChange="5" LargeChange="15" Maximum="{Binding SeekRange}" Value="{Binding Position, Mode=TwoWay}"
+              IsEnabled="{Binding CanSeek}" AutomationProperties.Name="Position in the video" VerticalAlignment="Center" />
+      <TextBlock Name="VideoTime" Grid.Column="2" Text="{Binding TimeText}" FontSize="12" VerticalAlignment="Center" />
+      <Button Name="MuteButton" Grid.Column="3" Content="{Binding MuteText}" MinWidth="80" Command="{Binding ToggleMuteCommand}"
+              VerticalAlignment="Center" />
+      <Slider Name="VolumeSlider" Grid.Column="4" Width="100" Maximum="1" SmallChange="0.05" LargeChange="0.2"
+              Value="{Binding Volume, Mode=TwoWay}" AutomationProperties.Name="Volume" VerticalAlignment="Center" />
+    </Grid>
+
+    <TextBlock Name="MediaCaption" Text="{Binding Caption}" FontSize="12" Foreground="{DynamicResource MutedBrush}"
+               TextTrimming="CharacterEllipsis" />
+
+    <ListBox Name="MediaStrip" Classes="media" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+             ScrollViewer.AllowAutoHide="False">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="app:IMediaItem">
+          <Border Classes="thumbnail" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+            <Panel Width="106" Height="60" Background="{DynamicResource ChromeBrush}">
+              <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+              <Border Width="24" Height="24" CornerRadius="12" Background="#B3000000" IsVisible="{Binding IsVideo}">
+                <Path Data="M0,0 L8,5 L0,10 Z" Fill="White" Margin="2,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Panel>
+          </Border>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>

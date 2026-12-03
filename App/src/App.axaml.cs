@@ -21,10 +21,13 @@ internal sealed partial class App : Application
             HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
             string folder = Path.Combine(data, "SteamCurator");
             SteamStore store = new(web);
-            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), new LibraryCache(folder), TimeSpan.FromMilliseconds(600));
+            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), new LibraryCache(folder), new VideoPlayer(), TimeSpan.FromMilliseconds(600));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);
+
+            // Stops any playing video while there is still a program to stop it.
+            desktop.Exit += (_, _) => lists.CloseDetailsCommand.Execute(null);
 
             // Posted, so that the automatic sign in starts once the dispatcher is running.
             Dispatcher.UIThread.Post(() => viewModel.ResumeCommand.Execute(null));

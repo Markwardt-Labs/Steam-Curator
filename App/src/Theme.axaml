@@ -224,6 +224,60 @@
     <Setter Property="Background" Value="#B03A3A" />
   </Style>
 
+  <!-- The arrows over the sides of the media viewer. -->
+  <Style Selector="Button.arrow">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="72" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="8,0" />
+    <Setter Property="FontSize" Value="32" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.arrow /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#99000000" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.arrow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#CC1A9FFF" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <!-- All of a video's picture, which starts and pauses it. -->
+  <Style Selector="Button.screen">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.screen /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.screen:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox.media">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0,0,0,12" />
+  </Style>
+  <Style Selector="ListBox.media ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ListBox.media ListBoxItem Border.thumbnail">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.media ListBoxItem:selected Border.thumbnail">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="ListBox.media ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <!-- The clickable part of a game's card, which should look like the card itself. -->
   <Style Selector="Button.card">
     <Setter Property="Padding" Value="0" />

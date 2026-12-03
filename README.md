@@ -6,7 +6,7 @@
 [![Coverage](.github/badges/badge_linecoverage.svg)](.github/badges/badge_linecoverage.svg)
 
 SteamCurator is a C#/.NET 10 desktop app for sorting through Steam games. Sign in to browse your library, your
-wishlist and the whole store, filter by tags and play type, read about a game, and wishlist or ignore it. Appraise games from
+wishlist and the whole store, filter by tags and play type, read about a game and see its trailers and screenshots, and wishlist or ignore it. Appraise games from
 `Favorite` to `Hate` and get recommendations based on the ones you like best. It is built on
 [Avalonia](https://avaloniaui.net) and [SteamKit2](https://github.com/SteamRE/SteamKit). It keeps you signed
 in until you sign out, without ever saving your password. Its look follows the Steam client, but it is not
@@ -19,6 +19,11 @@ affiliated with Valve. Licenses of redistributed components are in
   needed - the executable is self-contained.
 - On Linux, an X11 or XWayland desktop.
 - Internet access to Steam, and a Steam account.
+- To play trailers, [GStreamer](https://gstreamer.freedesktop.org) 1.x, which is not included. Without it
+  everything else works.
+  - Ubuntu: `sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav` (GStreamer older than 1.22 also needs
+    `gstreamer1.0-plugins-bad`).
+  - Windows: the 64-bit MSVC runtime installer, with the complete installation.
 
 ## Installing
 
