@@ -10,16 +10,17 @@ login into a `SteamSession`, and another takes a session and returns the owned a
 and the account's country, handing over the first of these before it is done. No connection outlives a call.
 `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
 wishlist and ignored games. `IImageLoader` downloads pictures and `IVideoPlayer` streams trailers. `ISessionStore` keeps the session between runs
-and `ILibraryCache` a copy of the lists. Appraisals and default filters never leave the machine and are kept by
-`IAppraisalStore` and `IDefaultsStore`.
+and `ILibraryCache` a copy of the lists. Appraisals and views never leave the machine and are kept by
+`IAppraisalStore` and `IViewStore`.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game of the shown page, turned by an `IPager`; the games and the recommendations each
 have their own. The filters are shared by them:
 `IOwnershipFilter`, `ITagFilter`, `ITraitFilter` for how games are played and whom they are for, and an `IChoiceFilter` each for
-appraisal, rating, release date and price. An `IDefaultsEditor` has a set of its own, so that nothing changes
-before it is saved; both are `IFilterChoices`, which one view presents. `IGameDetails` is the state of an information screen,
+appraisal, rating, release date and price. Together they are `IFilterChoices`. `IFilterViews` is the named sets of
+them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
+questions as an `IViewPrompt`. `IGameDetails` is the state of an information screen,
 with an `IMediaGallery` for its videos and screenshots. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
@@ -33,7 +34,7 @@ onto the UI thread.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
    A rejected code is asked for again. The view model then clears the password, resets the prompt, saves the
    session, where failing only shows a warning, and opens the library view model.
-5. The library view model reads the account's default filters and applies them, reads its appraisals and shows the
+5. The library view model reads the account's views and applies the Default one, reads its appraisals and shows the
    cached lists, then asks `ISteamLibrary` to read with the session.
 6. The library connects again, logs on with the token, requests the owned games and a web access token, and
    hands both over. It then adds any games that only the account's licenses show and those its family shares,
@@ -45,7 +46,7 @@ onto the UI thread.
 `IRecommendations` is the state of the recommendation screen, which reaches the library through
 `IRecommendationHost` and leaves the choosing and ranking to `IRecommender`.
 
-Refreshing repeats steps 5 to 7, without reading defaults, appraisals or the cache again. All of it runs asynchronously on
+Refreshing repeats steps 5 to 7, without reading views, appraisals or the cache again. All of it runs asynchronously on
 the UI thread's context, so entries change between the user's actions and need no locking.
 
 `GameList` names what is shown: the games, the ignored games or the recommendations. With an included kind of

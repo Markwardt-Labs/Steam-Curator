@@ -1,7 +1,7 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>What an account's games are filtered by to begin with.</summary>
-internal sealed record FilterDefaults
+/// <summary>A choice of every filter but the name, as a view keeps it.</summary>
+internal sealed record FilterSet
 {
     /// <summary>Gets what games must belong to the account by at least one of.</summary>
     public GameOwnership IncludedOwnership { get; init; }
@@ -40,7 +40,7 @@ internal sealed record FilterDefaults
     /// <summary>Takes down what filters have chosen.</summary>
     /// <param name="choices">The filters.</param>
     /// <returns>Their choices.</returns>
-    public static FilterDefaults From(IFilterChoices choices)
+    public static FilterSet From(IFilterChoices choices)
     {
         List<StoreTag> Named(IReadOnlyList<int> ids)
             => ids.Select(x => new StoreTag { Id = x, Name = choices.Tags.Name(x)! }).ToList();

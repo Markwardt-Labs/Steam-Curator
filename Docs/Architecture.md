@@ -80,7 +80,7 @@ starting release window is searched newest first, which finds its games at once 
 ## Filters are values
 
 Besides ownership, tags and types, each filter's choice is one immutable value that says what passes it. The
-sidebar, the grid, the recommendations and the saved defaults all use that value, so they cannot disagree. A
+sidebar, the grid, the recommendations and the saved views all use that value, so they cannot disagree. A
 release period is kept as the period, not as dates, so that a saved "this week" stays this week.
 
 ## Videos through the system's GStreamer
@@ -120,17 +120,21 @@ dozen games, so it runs when the user asks and earlier results are marked as out
 Cards carry no buttons, only what describes the game, and their actions are in a context menu. The trade-off is
 that the menu has to be discovered, and that a card does not show the game's appraisal, wishlist or ignored state.
 
-## One set of default filters
+## Views
 
-There is one set of filters, so there is one set of defaults. It is applied when an account is opened, before there
-are games to show, and again only when the user asks by `Reset` or by saving new ones: a refresh must not undo what
-the user has chosen since.
+The Default view is applied when an account is opened, before there are games to show, and afterwards the filters
+change only when the user changes them or chooses a view: a refresh must not undo what the user has chosen since.
 
-Like appraisals, defaults are kept in a local file keyed by account name. Tag names are saved with their ids, so
-that chosen tags can be shown before the store has been read.
+Changes are not saved to the selected view as they are made, since a view would then not survive being looked
+around from. Choosing the selected view again is how to go back to it, which is why the dropdown is a button with a
+menu: a combo box reports nothing when its selection is chosen again.
 
-They are chosen on a screen of their own rather than saved from the sidebar, so that setting them does not require
-first filtering the shown games that way.
+Prompts are drawn over the games rather than as windows of their own, which would need their own title bar and
+could not be placed the same way on every platform. A change shows only once it is saved.
+
+Like appraisals, views are kept in a local file keyed by account name. Tag names are saved with their ids, so that
+chosen tags can be shown before the store has been read. The file of the earlier single set of default filters is
+read when the new one has nothing for an account, and left in place.
 
 ## Toggled games stay until the list is rebuilt
 

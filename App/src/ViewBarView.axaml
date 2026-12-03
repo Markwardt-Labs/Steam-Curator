@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.ViewBarView"
+             x:ClassModifier="internal"
+             x:DataType="app:IFilterViews">
+  <StackPanel Spacing="4">
+    <!-- A button with a menu rather than a ComboBox, which would say nothing when the selected view is chosen again. -->
+    <Button Name="ViewButton" Classes="dropdown" AutomationProperties.Name="View" IsEnabled="{Binding IsLoaded}"
+            ToolTip.Tip="Choose a view. Choose the selected one again to bring back its filters.">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <!-- TextBlocks here and in the menu, so that underscores in names are not taken as access keys. -->
+        <TextBlock Name="ViewNameText" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Name="ViewChangedMark" Grid.Column="1" Text="●" Foreground="{DynamicResource WarningBrush}" IsVisible="{Binding IsChanged}"
+                   ToolTip.Tip="The filters have changed since this view was saved" />
+        <TextBlock Grid.Column="2" Text="▾" />
+      </Grid>
+      <Button.Flyout>
+        <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Choices}">
+          <MenuFlyout.ItemContainerTheme>
+            <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="app:IViewChoice">
+              <Setter Property="Command" Value="{Binding ChooseCommand}" />
+            </ControlTheme>
+          </MenuFlyout.ItemContainerTheme>
+          <MenuFlyout.ItemTemplate>
+            <DataTemplate x:DataType="app:IViewChoice">
+              <Grid ColumnDefinitions="18,*" MinWidth="160">
+                <TextBlock Text="✓" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" />
+              </Grid>
+            </DataTemplate>
+          </MenuFlyout.ItemTemplate>
+        </MenuFlyout>
+      </Button.Flyout>
+    </Button>
+
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button Name="SaveAsViewButton" Classes="icon add" ToolTip.Tip="Save as a new view" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Save as a new view" Command="{Binding SaveAsCommand}">
+        <Path Data="M7,2 V12 M2,7 H12" />
+      </Button>
+      <Button Name="SaveViewButton" Classes="icon save" ToolTip.Tip="Save the filters to this view" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Save the filters to this view" Command="{Binding SaveCommand}">
+        <Path Data="M1.5,1.5 H10 L12.5,4 V12.5 H1.5 Z M4,1.5 V5 H9 V1.5 M4,12.5 V8 H10 V12.5" />
+      </Button>
+      <Button Name="RenameViewButton" Classes="icon rename" ToolTip.Tip="Rename this view" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Rename this view" Command="{Binding RenameCommand}">
+        <Path Data="M2,12 L2.8,9 L9.8,2 L12,4.2 L5,11.2 Z M8.5,3.3 L10.7,5.5" />
+      </Button>
+      <Button Name="DeleteViewButton" Classes="icon delete" ToolTip.Tip="Delete this view" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Delete this view" Command="{Binding DeleteCommand}">
+        <Path Data="M2,3.5 H12 M5,3.5 V1.5 H9 V3.5 M3.5,3.5 L4.2,12.5 H9.8 L10.5,3.5 M6,6 V10 M8,6 V10" />
+      </Button>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

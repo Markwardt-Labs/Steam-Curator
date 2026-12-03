@@ -139,14 +139,14 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Defaults", "Ignored", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Ignored", "Sign out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[3]);
+        Choose(items[2]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
@@ -320,52 +320,100 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void DefaultsChosenFromTheAccountMenuFilterTheListAndAreWhatResetReturnsTo()
+    public void ViewsAreSavedRenamedAndDeletedFromTheTopOfTheSidebar()
     {
         Open();
-        Button account = Find<Button>("AccountButton");
-        Click(account);
-        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
+        ViewBarView bar = Find<ViewBarView>("ViewBar");
+        TextBlock name = bar.FindControl<TextBlock>("ViewNameText")!;
+        TextBlock mark = bar.FindControl<TextBlock>("ViewChangedMark")!;
+        Button save = bar.FindControl<Button>("SaveViewButton")!;
+        Button rename = bar.FindControl<Button>("RenameViewButton")!;
+        Button delete = bar.FindControl<Button>("DeleteViewButton")!;
+        ViewPromptView prompt = window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
+        Assert.True(bar.TranslatePoint(default, window)!.Value.Y < Find<FilterPanelView>("Filters").TranslatePoint(default, window)!.Value.Y);
+        Assert.Equal("Default", name.Text);
+        Assert.False(mark.IsEffectivelyVisible);
+        Assert.False(save.IsEffectivelyEnabled);
+        Assert.False(rename.IsEffectivelyEnabled);
+        Assert.False(delete.IsEffectivelyEnabled);
+        Assert.All(new[] { save, rename, delete }, x => Assert.True(x.Bounds.Width is > 0 and <= 32));
 
-        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Defaults"));
-        menu.Hide();
+        Expand(Find<FilterPanelView>("Filters"), "TagSection");
+        Click(Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
+        Assert.True(mark.IsEffectivelyVisible);
+        Assert.True(save.IsEffectivelyEnabled);
+
+        Click(bar.FindControl<Button>("SaveAsViewButton")!);
+        Assert.True(prompt.IsEffectivelyVisible);
+        TextBox box = prompt.FindControl<TextBox>("PromptNameBox")!;
+        Assert.True(box.IsFocused);
+        window.KeyTextInput("my_view");
+        Press(PhysicalKey.Enter);
+
+        Assert.False(prompt.IsEffectivelyVisible);
+        Assert.Equal("my_view", name.Text);
+        Assert.False(mark.IsEffectivelyVisible);
+        Assert.True(rename.IsEffectivelyEnabled);
+
+        // The menu offers both, and choosing one filters by it.
+        List<MenuItem> items = OpenViews(bar);
+        Assert.Equal(["Default", "my_view"], items.Select(x => ((IViewChoice)x.DataContext!).Name));
+        Assert.All(items, x => Assert.Contains(((IViewChoice)x.DataContext!).Name, Texts(x)));
+        Click(items[0]);
+        Assert.Equal("Default", name.Text);
+        Assert.Empty(library.Tags.Included);
+        Click(OpenViews(bar)[1]);
+        Assert.Equal([1], library.Tags.Included);
+
+        Click(rename);
+        Assert.Equal("my_view", box.Text);
+        Assert.Equal("my_view", box.SelectedText);
+        window.KeyTextInput("Other");
+        Press(PhysicalKey.Enter);
+        Assert.Equal("Other", name.Text);
+
+        // A confirmation starts on Cancel.
+        Click(delete);
+        Assert.False(box.IsEffectivelyVisible);
+        Assert.True(prompt.FindControl<Button>("PromptCancelButton")!.IsFocused);
+        Press(PhysicalKey.Enter);
+        Assert.False(prompt.IsEffectivelyVisible);
+        Assert.Equal("Other", name.Text);
+
+        library.Traits.Choices[0].ExcludeCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Click(save);
+        Press(PhysicalKey.Escape);
+        Assert.False(prompt.IsEffectivelyVisible);
+        Assert.True(mark.IsEffectivelyVisible);
+        Click(save);
+        Click(prompt.FindControl<Button>("PromptConfirmButton")!);
+        Assert.False(mark.IsEffectivelyVisible);
+
+        Click(delete);
+        Click(prompt.FindControl<Button>("PromptConfirmButton")!);
+        Assert.Equal("Default", name.Text);
+        Assert.Empty(library.Tags.Included);
+        Assert.False(delete.IsEffectivelyEnabled);
+        test.ViewStore.Verify(x => x.Save("user", It.IsAny<SavedViews>(), It.IsAny<CancellationToken>()), Times.Exactly(4));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ThePromptKeepsThePointerFromWhatIsBehindIt()
+    {
+        Open();
+        Button card = Cards().First();
+        Point place = card.TranslatePoint(new(20, 20), window)!.Value;
+        Click(Find<ViewBarView>("ViewBar").FindControl<Button>("SaveAsViewButton")!);
+
+        window.MouseDown(place, MouseButton.Left);
+        window.MouseUp(place, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
-        DefaultsView page = window.FindControl<LibraryView>("Lists")!.FindControl<DefaultsView>("DefaultsPage")!;
-        Assert.True(page.IsEffectivelyVisible);
-        Assert.False(Games().IsEffectivelyVisible);
-        FilterPanelView filters = page.FindControl<FilterPanelView>("DefaultFilters")!;
-        Expand(filters, "TagSection");
-        ListBox tags = filters.FindControl<ListBox>("TagList")!;
-        Assert.True(tags.Bounds.Height > 50);
-        Click(tags.GetVisualDescendants().OfType<Button>()
-            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
-        Assert.Equal(81, library.Games.Count);
-
-        Click(page.FindControl<Button>("SaveDefaultsButton")!);
-
-        Assert.False(page.IsEffectivelyVisible);
-        Assert.True(Games().IsEffectivelyVisible);
-        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
-        test.DefaultsStore.Verify(x => x.Save("user", It.Is<FilterDefaults>(d => d.IncludedTags.Single().Name == "Action" && d.IncludedOwnership == GameOwnership.Owned), It.IsAny<CancellationToken>()));
-
-        Button reset = Sidebar<Button>("ResetFiltersButton");
-        Assert.True(reset.IsEffectivelyVisible);
-        Assert.False(reset.IsEffectivelyEnabled);
-
-        Point place = reset.TranslatePoint(default, window)!.Value;
-        Click(Sidebar<Button>("ClearFiltersButton"));
-        Assert.Equal(GameOwnership.None, library.Ownership.Included);
-        Assert.Empty(library.Tags.Included);
-        Assert.True(reset.IsEffectivelyEnabled);
-
-        // Not moved under the pointer by Clear going away.
-        Assert.Equal(place, reset.TranslatePoint(default, window)!.Value);
-
-        Click(reset);
-
-        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
-        Assert.False(reset.IsEffectivelyEnabled);
+        Assert.Null(library.Details);
+        Assert.NotNull(library.Views.Prompt);
         window.Close();
     }
 
@@ -615,6 +663,29 @@ public sealed class LibraryViewTests
         window.Close();
     }
 
+    private List<MenuItem> OpenViews(ViewBarView bar)
+    {
+        Click(bar.FindControl<Button>("ViewButton")!);
+        Dispatcher.UIThread.RunJobs();
+        return window.GetVisualDescendants().OfType<MenuItem>().Where(x => x.DataContext is IViewChoice && x.IsEffectivelyVisible).ToList();
+    }
+
+    private void Press(PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Click(Control button)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Point center = button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(center, MouseButton.Left);
+        window.MouseUp(center, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private MenuFlyout RightClick(Control control)
     {
         Dispatcher.UIThread.RunJobs();
@@ -671,15 +742,6 @@ public sealed class LibraryViewTests
 
     private IEnumerable<string?> Texts(Control control)
         => control.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text);
-
-    private void Click(Button button)
-    {
-        Dispatcher.UIThread.RunJobs();
-        Point center = button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
-        window.MouseDown(center, MouseButton.Left);
-        window.MouseUp(center, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-    }
 
     private void Expand(FilterPanelView filters, string section)
     {

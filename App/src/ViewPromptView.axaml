@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.ViewPromptView"
+             x:ClassModifier="internal"
+             x:DataType="app:IViewPrompt">
+  <!-- The background dims what is behind and keeps the pointer from it. -->
+  <Border Background="#B0000000">
+    <Border Name="PromptBox" Width="340" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18" Background="{DynamicResource PanelBrush}"
+            BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" KeyboardNavigation.TabNavigation="Cycle">
+      <StackPanel Spacing="12">
+        <TextBlock Name="PromptTitle" Text="{Binding Title}" FontSize="16" Foreground="White" />
+        <TextBlock Name="PromptMessage" Text="{Binding Message}" TextWrapping="Wrap" />
+        <TextBox Name="PromptNameBox" AutomationProperties.Name="View name" PlaceholderText="Name" MaxLength="40" Text="{Binding Name}"
+                 IsVisible="{Binding IsNameAsked}" />
+        <TextBlock Name="PromptErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Name="PromptConfirmButton" Classes="primary" MinHeight="32" FontSize="13" Content="{Binding ConfirmText}"
+                  Command="{Binding ConfirmCommand}" />
+          <Button Name="PromptCancelButton" Content="Cancel" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

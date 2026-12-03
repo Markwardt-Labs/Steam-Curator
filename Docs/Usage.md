@@ -55,7 +55,8 @@ The filters decide which games it holds and how they are ordered:
 | `+` on `Wishlisted`, alone or with others | Your wishlist, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games except ignored ones | Highest rated first |
 
-The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` as a default filter.
+The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
+view.
 
 `Ignored`, in the menu under your account name, lists the games you have ignored, by name. The other filters apply
 to them, but `Ownership` does not. `Back to games` returns from there.
@@ -118,9 +119,8 @@ what is chosen in it even while closed.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-Press `Clear` to unchoose everything. `Reset` goes back to your default filters, and is dimmed while they are what
-is chosen. `Search by name` narrows the games further. The filters stay in place on the ignored and recommended
-screens.
+Press `Clear` to unchoose everything. `Search by name` narrows the games further. The filters stay in place on the
+ignored and recommended screens.
 
 Unless `Ownership` has a `+` or `Appraisal` is set, the games are searched on the store, which is read further as
 you move through its pages. The number of pages is approximate, since your ignored games are left out as they are
@@ -136,23 +136,40 @@ met. Also:
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
 
-## Default filters
+## Views
 
-Choose `Defaults` from the menu under your account name to set the filters you start with. The screen has the
-same sections as the filter sidebar. `Save and apply` keeps the choices and filters the games by them at once;
-`Cancel`, `Recommend` or `Ignored` leaves without changing anything; `Clear` unchooses everything, which saved
-means no default filters.
+A view is a set of filters under a name. The dropdown at the top of the filter sidebar selects one and filters by
+it. `Default` is listed first and the others by name. The app starts with `Default` selected, as it does after
+signing in.
 
-The defaults apply when the app starts or you sign in. What you change in the sidebar afterwards lasts until then.
-`Search by name` has no default. A default `This year`, `This month` or `This week` always means the present one.
+Changing a filter changes only what is shown: an amber dot then marks the view until you save, and choosing a view,
+the selected one included, discards the change.
 
-Defaults are kept on this machine, separately for each account, in a file that signing out leaves in place.
+The colored buttons under the dropdown:
 
-- Linux: `~/.local/share/SteamCurator/defaults.json`
-- Windows: `%LOCALAPPDATA%\SteamCurator\defaults.json`
+| Button | Does | Asks first |
+| --- | --- | --- |
+| Green plus | Saves the filters as a new view and selects it | For its name |
+| Blue disk | Replaces what the selected view filters by | To confirm |
+| Amber pencil | Renames the selected view | For the new name |
+| Red bin | Deletes the selected view, then selects `Default` | To confirm |
 
-If the file is damaged, the app says so, disables `Defaults` and leaves it untouched. Repair or remove it, then
-refresh.
+`Default` can be saved to, but not renamed or deleted. The disk is dimmed while there is nothing to save. Names
+differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
+confirmations start on `Cancel`.
+
+A view keeps every section of the sidebar but not `Search by name`. Its `This year`, `This month` or `This week`
+always means the present one.
+
+Views are kept on this machine, separately for each account, in a file that signing out leaves in place.
+
+- Linux: `~/.local/share/SteamCurator/views.json`
+- Windows: `%LOCALAPPDATA%\SteamCurator\views.json`
+
+Default filters saved by an earlier version, in `defaults.json` beside it, become your `Default` view.
+
+If a file is damaged, the app says so, disables the dropdown and buttons and leaves it untouched. Repair or remove
+it, then refresh.
 
 ## Game information
 

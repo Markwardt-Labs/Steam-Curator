@@ -247,12 +247,13 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
-    public async Task RecommendFromAnInformationScreenOfTheRecommendationsReturnsToThem()
+    public async Task RecommendFromAnInformationScreenReturnsToTheRecommendations()
     {
         await Open();
         library.Show(GameOwnership.Owned);
+        IGameEntry game = library.Games[0];
         library.ToggleRecommendationsCommand.Execute(null);
-        library.EditDefaultsCommand.Execute(null);
+        game.OpenCommand.Execute(null);
 
         library.ToggleRecommendationsCommand.Execute(null);
 
