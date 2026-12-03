@@ -1,0 +1,15 @@
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Headless;
+global using Avalonia.Headless.XUnit;
+global using Avalonia.Input;
+global using Avalonia.Threading;
+global using Avalonia.VisualTree;
+global using Markwardt.SteamCurator;
+global using Markwardt.SteamCurator.Tests;
+global using Moq;
+global using Moq.Language.Flow;
+global using SteamKit2;
+global using SteamKit2.Authentication;
+global using SteamKit2.Internal;
+global using Xunit;

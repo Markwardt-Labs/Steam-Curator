@@ -1,0 +1,27 @@
+# Architecture
+
+## Steam network protocol instead of the Web API
+
+SteamKit2 signs in as a Steam client would, so a user needs only their login. The Web API alternative needs
+an API key and a public or own profile id. The trade-off is that the app handles the user's password.
+
+## Owned games from the Player service
+
+The games come from the `Player.GetOwnedGames` service call, which returns names and playtime directly.
+Walking the account's licenses and resolving packages through PICS would also reveal DLC and tools, but takes
+many more requests and filtering to arrive at a list of games.
+
+## Nothing is persisted
+
+Neither the password nor the refresh token is stored, and the authentication session is not persistent. This
+costs a sign in (and Steam Guard) on every run and leaves no credential on disk to protect.
+
+## One connection per load
+
+Each load creates a client and tears it down afterwards, so there is no reconnect or session state to
+manage. Only establishing the connection is retried, since some Steam servers refuse or drop it and no
+credentials have been sent at that point.
+
+## Separate logon id
+
+The logon uses a random login id so that it does not replace a Steam client signed in on the same machine.

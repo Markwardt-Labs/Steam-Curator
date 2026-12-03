@@ -1,0 +1,37 @@
+# SteamCurator
+
+[![Release](https://img.shields.io/github/v/release/Markwardt-Labs/Steam-Curator)](https://github.com/Markwardt-Labs/Steam-Curator/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Build](https://github.com/Markwardt-Labs/Steam-Curator/actions/workflows/build.yml/badge.svg)](https://github.com/Markwardt-Labs/Steam-Curator/actions/workflows/build.yml)
+[![Coverage](.github/badges/badge_linecoverage.svg)](.github/badges/badge_linecoverage.svg)
+
+SteamCurator is a C#/.NET 10 desktop app that signs in to a Steam account and lists the games it owns, with
+playtime and last played date. It is built on [Avalonia](https://avaloniaui.net) and
+[SteamKit2](https://github.com/SteamRE/SteamKit). Your password and sign in are never saved. It is not
+affiliated with Valve. Licenses of redistributed components are in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+## Requirements
+
+- Windows 10/11, 64-bit, or Linux, x86-64 (glibc-based distro). No separate .NET runtime install
+  needed - the executable is self-contained.
+- On Linux, an X11 or XWayland desktop.
+- Internet access to Steam, and a Steam account.
+
+## Installing
+
+Download the executable for your platform from the latest
+[Release](https://github.com/Markwardt-Labs/Steam-Curator/releases/latest):
+
+- **Windows** - download `Markwardt.SteamCurator.exe` and run it.
+- **Linux** - download `Markwardt.SteamCurator`, mark it executable
+  (`chmod +x Markwardt.SteamCurator`), and run it.
+
+## Documentation
+
+| Doc | Covers |
+| --- | --- |
+| [Docs/Api.md](Docs/Api.md) | Design and flow of the types behind the UI |
+| [Docs/Usage.md](Docs/Usage.md) | Signing in and browsing games |
+| [Docs/Architecture.md](Docs/Architecture.md) | Design decisions |
+| [Docs/Project.md](Docs/Project.md) | Scripts, publishing and CI |

@@ -1,0 +1,69 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:Markwardt.SteamCurator"
+        x:Class="Markwardt.SteamCurator.MainWindow"
+        x:ClassModifier="internal"
+        x:DataType="app:IMainViewModel"
+        Title="Steam Curator"
+        Width="720"
+        Height="600"
+        MinWidth="480"
+        MinHeight="480">
+  <Panel>
+    <ScrollViewer IsVisible="{Binding !IsSignedIn}">
+      <StackPanel Width="340" Margin="16" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="Sign in to Steam" FontSize="24" HorizontalAlignment="Center" />
+        <TextBox Name="UsernameBox" PlaceholderText="Account name" Text="{Binding Username}" IsEnabled="{Binding !IsBusy}" />
+        <TextBox Name="PasswordBox" PlaceholderText="Password" PasswordChar="*" Text="{Binding Password}" IsEnabled="{Binding !IsBusy}" />
+        <Button Name="SignInButton" Content="Sign in" IsDefault="True" Command="{Binding SignInCommand}"
+                IsVisible="{Binding !IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
+                IsVisible="{Binding IsBusy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+        <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" />
+
+        <StackPanel Spacing="8" IsVisible="{Binding Guard.Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Name="GuardMessage" Text="{Binding Guard.Message}" TextWrapping="Wrap" />
+          <TextBox Name="CodeBox" PlaceholderText="Steam Guard code" Text="{Binding Guard.Code}" IsVisible="{Binding Guard.IsCodeRequested}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding Guard.SubmitCodeCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Name="SubmitCodeButton" Content="Submit code" Command="{Binding Guard.SubmitCodeCommand}" IsVisible="{Binding Guard.IsCodeRequested}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Guard.IsConfirmationRequested}">
+            <Button Name="ApproveButton" Content="Approve in app" Command="{Binding Guard.ApproveInAppCommand}" />
+            <Button Name="EnterCodeButton" Content="Enter a code" Command="{Binding Guard.EnterCodeCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Name="ErrorText" Text="{Binding ErrorMessage}" Foreground="OrangeRed" TextWrapping="Wrap"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="Your password and sign in are not saved." FontSize="12" Opacity="0.6" HorizontalAlignment="Center" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <DockPanel Margin="16" IsVisible="{Binding IsSignedIn}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+        <TextBox Name="FilterBox" PlaceholderText="Filter by name" Text="{Binding Filter}" />
+        <Button Name="SignOutButton" Grid.Column="1" Content="Sign out" Command="{Binding SignOutCommand}" />
+      </Grid>
+      <TextBlock Name="SummaryText" DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="0,8,0,0" />
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,100,100" Margin="12,0,24,4">
+        <TextBlock Text="Name" FontWeight="Bold" />
+        <TextBlock Grid.Column="1" Text="Playtime" FontWeight="Bold" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="2" Text="Last played" FontWeight="Bold" HorizontalAlignment="Right" />
+      </Grid>
+      <ListBox Name="GameList" ItemsSource="{Binding Games}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="app:OwnedGame">
+            <Grid ColumnDefinitions="*,100,100">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+              <TextBlock Grid.Column="1" Text="{Binding PlaytimeText}" HorizontalAlignment="Right" />
+              <TextBlock Grid.Column="2" Text="{Binding LastPlayedText}" HorizontalAlignment="Right" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+  </Panel>
+</Window>

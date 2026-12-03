@@ -1,0 +1,13 @@
+global using System.ComponentModel;
+global using System.Globalization;
+global using System.Runtime.CompilerServices;
+global using Avalonia;
+global using Avalonia.Controls;
+global using Avalonia.Controls.ApplicationLifetimes;
+global using Avalonia.Markup.Xaml;
+global using Avalonia.Threading;
+global using CommunityToolkit.Mvvm.ComponentModel;
+global using CommunityToolkit.Mvvm.Input;
+global using SteamKit2;
+global using SteamKit2.Authentication;
+global using SteamKit2.Internal;
