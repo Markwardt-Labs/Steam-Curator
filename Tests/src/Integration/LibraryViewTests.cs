@@ -37,7 +37,6 @@ public sealed class LibraryViewTests
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
         Assert.False(Find<Button>("ListBackButton").IsEffectivelyVisible);
 
-        Click(Find<Button>("ShowFiltersButton"));
         ItemsControl ownership = Sidebar<ItemsControl>("OwnershipList");
         Assert.True(ownership.IsEffectivelyVisible);
         Assert.Equal(["Owned", "Shared", "Wishlisted"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
@@ -177,7 +176,6 @@ public sealed class LibraryViewTests
     public void TagButtonsFilterTheList()
     {
         Open();
-        Click(Find<Button>("ShowFiltersButton"));
         Expand(Find<FilterPanelView>("Filters"), "TagSection");
 
         Button include = Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
@@ -210,7 +208,6 @@ public sealed class LibraryViewTests
     {
         test.Trait(1, GameTraits.SinglePlayer);
         Open();
-        Click(Find<Button>("ShowFiltersButton"));
         Expand(Find<FilterPanelView>("Filters"), "TypeSection");
         ItemsControl traits = Sidebar<ItemsControl>("TraitList");
         Assert.True(traits.IsEffectivelyVisible);
@@ -235,7 +232,6 @@ public sealed class LibraryViewTests
     public void TheFiltersAreInSectionsThatSayWhatIsChosenAndOnlyOwnershipStartsOpen()
     {
         Open();
-        Click(Find<Button>("ShowFiltersButton"));
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
@@ -257,7 +253,6 @@ public sealed class LibraryViewTests
     {
         Open();
         Show(GameOwnership.Wishlisted);
-        Click(Find<Button>("ShowFiltersButton"));
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "RatingSection");
         List<Button> chips = filters.FindControl<ItemsControl>("RatingShortcuts")!.GetVisualDescendants().OfType<Button>().ToList();
@@ -290,7 +285,6 @@ public sealed class LibraryViewTests
     public void TheAppraisalListsAndDatePickersChooseTheirBounds()
     {
         Open();
-        Click(Find<Button>("ShowFiltersButton"));
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "AppraisalSection");
         ComboBox minimum = filters.FindControl<ComboBox>("AppraisalMinimumBox")!;
@@ -355,7 +349,6 @@ public sealed class LibraryViewTests
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
         test.DefaultsStore.Verify(x => x.Save("user", It.Is<FilterDefaults>(d => d.IncludedTags.Single().Name == "Action" && d.IncludedOwnership == GameOwnership.Owned), It.IsAny<CancellationToken>()));
 
-        Click(Find<Button>("ShowFiltersButton"));
         Button reset = Sidebar<Button>("ResetFiltersButton");
         Assert.True(reset.IsEffectivelyVisible);
         Assert.False(reset.IsEffectivelyEnabled);
@@ -377,49 +370,53 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void SavedDefaultsFilterTheListFromTheStartAndShowInTheCollapsedSidebar()
+    public void SavedDefaultsFilterTheListFromTheStartAndShowInTheSidebarOnceCollapsed()
     {
         test.Defaults = new() { IncludedOwnership = GameOwnership.Owned, IncludedTags = [new() { Id = 1, Name = "Action" }] };
 
         Open();
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+        Click(Find<Button>("HideFiltersButton"));
         Assert.Equal(["2"], Texts(Find<Border>("ChosenFiltersBadge")));
         window.Close();
     }
 
     [AvaloniaFact]
-    public void TheFilterSidebarStartsCollapsedAndOpensAndCloses()
+    public void TheFilterSidebarStartsOpenAndCollapsesAndOpens()
     {
         test.Defaults = new();
         test.Found(1, 1);
         Open();
         Border sidebar = Find<Border>("FilterSidebar");
-        double collapsed = sidebar.Bounds.Width;
         double list = Games().Bounds.Width;
-        Assert.False(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
-        Assert.True(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
-        Assert.False(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
-        Assert.InRange(collapsed, 1, 40);
-
-        Click(Find<Button>("ShowFiltersButton"));
-
         Assert.True(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
         Assert.False(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         Assert.Equal(220, sidebar.Bounds.Width);
-        Assert.True(Games().Bounds.Width < list);
+
+        Click(Find<Button>("HideFiltersButton"));
+
+        Assert.False(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
+        Assert.True(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
+        Assert.False(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
+        Assert.InRange(sidebar.Bounds.Width, 1, 40);
+        Assert.True(Games().Bounds.Width > list);
 
         library.Show(GameOwnership.Owned);
         library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
         library.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
-        Click(Find<Button>("HideFiltersButton"));
+        Dispatcher.UIThread.RunJobs();
 
-        Assert.False(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
-        Assert.Equal(collapsed, sidebar.Bounds.Width);
         Border badge = Find<Border>("ChosenFiltersBadge");
         Assert.True(badge.IsEffectivelyVisible);
         Assert.Equal(["3"], Texts(badge));
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+
+        Click(Find<Button>("ShowFiltersButton"));
+
+        Assert.True(Find<FilterPanelView>("Filters").IsEffectivelyVisible);
+        Assert.Equal(220, sidebar.Bounds.Width);
+        Assert.Equal(list, Games().Bounds.Width);
         window.Close();
     }
 

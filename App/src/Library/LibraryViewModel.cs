@@ -281,7 +281,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial bool AreFiltersOpen { get; private set; }
+    public partial bool AreFiltersOpen { get; private set; } = true;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -428,7 +428,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         DefaultsEditor = null;
         EditDefaultsCommand.NotifyCanExecuteChanged();
         CountFilters();
-        AreFiltersOpen = false;
+        AreFiltersOpen = true;
         CanRetry = false;
         SearchStatus = null;
         RefreshStatus = null;

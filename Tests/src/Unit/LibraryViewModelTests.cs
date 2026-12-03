@@ -362,18 +362,19 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task TheFilterSidebarIsCollapsedUntilOpenedAndAgainForTheNextAccount()
+    public async Task TheFilterSidebarIsOpenUntilCollapsedAndAgainForTheNextAccount()
     {
+        Assert.True(library.AreFiltersOpen);
         await Open();
-        Assert.False(library.AreFiltersOpen);
+        Assert.True(library.AreFiltersOpen);
 
         library.ToggleFiltersCommand.Execute(null);
         library.ShowCommand.Execute(GameList.Ignored);
         await library.RefreshCommand.ExecuteAsync(null);
-        Assert.True(library.AreFiltersOpen);
+        Assert.False(library.AreFiltersOpen);
 
         library.Close();
-        Assert.False(library.AreFiltersOpen);
+        Assert.True(library.AreFiltersOpen);
     }
 
     [Fact]

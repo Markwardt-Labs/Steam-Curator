@@ -89,8 +89,8 @@ descriptions and pictures of the page you are on are downloaded. Changing a filt
 
 ## Filtering
 
-The filters are in a sidebar on the left, collapsed each time the app starts. Click the `Filters` strip to open
-it and `«` to collapse it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
+The filters are in a sidebar on the left, open each time the app starts. Click `«` to collapse it and the
+`Filters` strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
 there are.
 
 The filters are divided into sections that open and close, of which `Ownership` starts open. A section shows
