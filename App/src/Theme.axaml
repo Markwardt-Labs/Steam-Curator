@@ -239,6 +239,22 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <!-- A collapsed sidebar, all of which opens it. -->
+  <Style Selector="Button.strip">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Padding" Value="0,10" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.strip /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.strip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2A3F5A" />
+  </Style>
+
   <Style Selector="Button.tag">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Width" Value="24" />

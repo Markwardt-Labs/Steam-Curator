@@ -21,6 +21,9 @@ internal interface ITagFilter : INotifyPropertyChanged
     /// <summary>Gets whether any tag is chosen.</summary>
     bool HasChosen { get; }
 
+    /// <summary>Gets how many tags are chosen, included and excluded together.</summary>
+    int ChosenCount { get; }
+
     /// <summary>Gets the command that stops filtering by tags.</summary>
     IRelayCommand ClearCommand { get; }
 
@@ -70,7 +73,10 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
     public IReadOnlyList<int> Excluded { get; private set; } = [];
 
     /// <inheritdoc />
-    public bool HasChosen => all.Values.Any(x => x.IsIncluded || x.IsExcluded);
+    public bool HasChosen => ChosenCount > 0;
+
+    /// <inheritdoc />
+    public int ChosenCount => Included.Count + Excluded.Count;
 
     /// <inheritdoc />
     public IRelayCommand ClearCommand { get; }
@@ -153,5 +159,6 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
         OnPropertyChanged(nameof(HasChosen));
+        OnPropertyChanged(nameof(ChosenCount));
     }
 }

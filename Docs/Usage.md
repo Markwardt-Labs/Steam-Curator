@@ -60,6 +60,10 @@ are not listed.
 
 ## Filtering
 
+The tags are in a sidebar on the left, collapsed each time the app starts. Click the `Filter by tag` strip to open
+it and `«` to collapse it again. Chosen tags keep filtering while it is collapsed, and the strip shows how many
+there are.
+
 Press `+` beside a tag to show only games that have it, or `−` to hide games that have it. Any number of tags
 can be chosen: a game must have all the `+` tags and none of the `−` tags. Press the same button again, or
 `Clear`, to undo. `Find a tag` narrows the tags offered, and `Search by name` narrows the games. The filters

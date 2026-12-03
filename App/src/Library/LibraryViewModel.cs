@@ -36,6 +36,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the tag filter, which applies to whichever list is shown.</summary>
     ITagFilter Tags { get; }
 
+    /// <summary>Gets whether the tag sidebar is open rather than collapsed.</summary>
+    bool AreTagsOpen { get; }
+
     /// <summary>Gets the games of the shown list that pass the filters, in the list's order.</summary>
     ObservableCollection<IGameEntry> Games { get; }
 
@@ -56,6 +59,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
 
     /// <summary>Gets the latest reading of the list of all games, completed when none is under way.</summary>
     Task Searching { get; }
+
+    /// <summary>Gets the command that opens or collapses the tag sidebar.</summary>
+    IRelayCommand ToggleTagsCommand { get; }
 
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
@@ -135,6 +141,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
+        ToggleTagsCommand = new RelayCommand(() => AreTagsOpen = !AreTagsOpen);
         ShowCommand = new RelayCommand<GameList>(Show);
         RefreshCommand = new AsyncRelayCommand(Refresh);
         LoadMoreCommand = new RelayCommand(LoadMore);
@@ -192,6 +199,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial bool AreTagsOpen { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial ObservableCollection<IGameEntry> Games { get; private set; } = [];
 
     /// <inheritdoc />
@@ -215,6 +226,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public Task Searching { get; private set; } = Task.CompletedTask;
+
+    /// <inheritdoc />
+    public IRelayCommand ToggleTagsCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand<GameList> ShowCommand { get; }
@@ -274,6 +288,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         List = GameList.Owned;
         NameFilter = string.Empty;
         Tags.Reset();
+        AreTagsOpen = false;
         CanLoadMore = false;
         SearchStatus = null;
         RefreshStatus = null;

@@ -61,6 +61,7 @@ public sealed class LibraryViewTests
     public void TagButtonsFilterTheList()
     {
         Open();
+        Click(Find<Button>("ShowTagsButton"));
 
         Button include = Find<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
@@ -68,6 +69,38 @@ public sealed class LibraryViewTests
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
         Assert.True(Find<Button>("ClearTagsButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheTagSidebarStartsCollapsedAndOpensAndCloses()
+    {
+        Open();
+        Border sidebar = Find<Border>("TagSidebar");
+        double collapsed = sidebar.Bounds.Width;
+        double list = Games().Bounds.Width;
+        Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.True(Find<Button>("ShowTagsButton").IsEffectivelyVisible);
+        Assert.False(Find<Border>("ChosenTagsBadge").IsEffectivelyVisible);
+        Assert.InRange(collapsed, 1, 40);
+
+        Click(Find<Button>("ShowTagsButton"));
+
+        Assert.True(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.False(Find<Button>("ShowTagsButton").IsEffectivelyVisible);
+        Assert.Equal(220, sidebar.Bounds.Width);
+        Assert.True(Games().Bounds.Width < list);
+
+        library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
+        library.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
+        Click(Find<Button>("HideTagsButton"));
+
+        Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
+        Assert.Equal(collapsed, sidebar.Bounds.Width);
+        Border badge = Find<Border>("ChosenTagsBadge");
+        Assert.True(badge.IsEffectivelyVisible);
+        Assert.Equal(["2"], Texts(badge));
+        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
         window.Close();
     }
 

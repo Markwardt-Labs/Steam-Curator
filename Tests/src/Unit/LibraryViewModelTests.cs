@@ -290,6 +290,21 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task TheTagSidebarIsCollapsedUntilOpenedAndAgainForTheNextAccount()
+    {
+        await Open();
+        Assert.False(library.AreTagsOpen);
+
+        library.ToggleTagsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Wishlist);
+        await library.RefreshCommand.ExecuteAsync(null);
+        Assert.True(library.AreTagsOpen);
+
+        library.Close();
+        Assert.False(library.AreTagsOpen);
+    }
+
+    [Fact]
     public async Task ClosingForgetsTheAccount()
     {
         await Open(Owned(1, "Alpha", 1));
