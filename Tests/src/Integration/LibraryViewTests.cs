@@ -43,6 +43,60 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheTabsShareTheTopOfTheWindowEquallyBesideTheAccountName()
+    {
+        Open();
+
+        foreach (double width in new[] { 1000d, 1600d })
+        {
+            window.Width = width;
+            Dispatcher.UIThread.RunJobs();
+            UniformGrid tabs = Find<UniformGrid>("Tabs");
+            Button account = Find<Button>("AccountButton");
+            List<Button> buttons = tabs.Children.OfType<Button>().ToList();
+
+            Assert.Equal(4, buttons.Count);
+            Assert.All(buttons, x => Assert.Equal(buttons[0].Bounds.Width, x.Bounds.Width, 1.0));
+            Assert.Equal(tabs.Bounds.Width, buttons.Sum(x => x.Bounds.Width), 4.0);
+            Assert.Equal(tabs.Bounds.Right, account.Bounds.Left, 1.0);
+
+            // Only the window's border is left of the first tab and right of the account name.
+            Assert.InRange(buttons[0].TranslatePoint(default, window)!.Value.X, 0, 1);
+            Assert.InRange(account.TranslatePoint(new(account.Bounds.Width, 0), window)!.Value.X, width - 1, width);
+            Assert.Equal([account], ((Grid)tabs.Parent!).Children.OfType<Button>());
+        }
+
+        Assert.Equal("user", Find<TextBlock>("AccountText").Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheAccountNameOpensRefreshAndSignOut()
+    {
+        Open();
+        Button account = Find<Button>("AccountButton");
+
+        Click(account);
+
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
+        Assert.True(menu.IsOpen);
+        List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["Refresh", "Sign out"], items.Select(x => x.Header));
+        Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
+
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
+        Choose(items[0]);
+        Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+
+        Choose(items[1]);
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
+        Assert.False(account.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheOnlyButtonOfACardIsTheOneThatOpensTheGame()
     {
         Open();

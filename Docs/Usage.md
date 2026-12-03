@@ -21,10 +21,11 @@ press `Sign in`.
 ## Staying signed in
 
 After a successful sign in, the app goes straight to your lists each time it starts, with no password or Steam
-Guard prompt, and signs in to Steam behind them. `Sign out` ends this and deletes what was saved.
+Guard prompt, and signs in to Steam behind them. `Sign out`, in the menu that your account name at the top right
+opens, ends this and deletes what was saved.
 
 If signing in fails, for example because you are offline, the lists as last read stay on screen with the reason;
-press `Refresh` to try again. If Steam no longer accepts the saved sign in, for example because it expired or
+choose `Refresh` from that menu or press F5 to try again. If Steam no longer accepts the saved sign in, for example because it expired or
 you revoked it, the app deletes it and asks you to sign in again. Should signing out fail to delete it,
 `Continue as <account>` and `Forget saved sign in` are offered.
 
@@ -39,7 +40,7 @@ Steam account's security settings.
 
 ## Lists
 
-The header switches between three lists and the recommendations. Each is a grid of cards showing a game's
+The tabs across the top switch between three lists and the recommendations. Each is a grid of cards showing a game's
 banner, title, type badges, rating, tags, description and screenshots, with how long you have played it and when you last did
 if it is in your library. Click a card for the game's full information. To appraise, wishlist or ignore the game,
 right click its card, or focus the card and press the Menu key. The information screen has buttons for the same.
@@ -115,7 +116,7 @@ signing out leaves in place. Back it up if you want to keep it.
 - Windows: `%LOCALAPPDATA%\SteamCurator\appraisals.json`
 
 If the file is damaged, the app says so, disables appraising and leaves it untouched. Repair or remove it, then
-press `Refresh`.
+refresh.
 
 ## Recommendations
 
@@ -144,8 +145,8 @@ games have never been read.
 
 ## Refreshing
 
-The app reads from Steam when it starts, and again when you press `Refresh` or F5. Do that after changing your
-games or lists elsewhere, or when an error asks for it.
+The app reads from Steam when it starts, and again when you choose `Refresh` from the menu under your account
+name or press F5. Do that after changing your games or lists elsewhere, or when an error asks for it.
 
 You can keep using the app meanwhile; the bottom bar says what is being read. Games appear in and leave the
 shown list as answers arrive, without moving you off your page. Owned games come first, and the ones found

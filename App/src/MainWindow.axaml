@@ -107,9 +107,9 @@
           </ScrollViewer>
 
           <DockPanel IsVisible="{Binding IsSignedIn}" Background="{DynamicResource PageBrush}">
-            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}" Padding="16,8">
-              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="16">
-                <StackPanel Orientation="Horizontal" Spacing="12">
+            <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}">
+              <Grid ColumnDefinitions="*,Auto">
+                <UniformGrid Name="Tabs" Rows="1">
                   <Button Name="OwnedTab" Classes="tab" Classes.active="{Binding Library.IsOwnedList}" Content="LIBRARY"
                           Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Owned}" />
                   <Button Name="WishlistTab" Classes="tab" Classes.active="{Binding Library.IsWishlistList}" Content="WISHLIST"
@@ -118,13 +118,21 @@
                           Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.All}" />
                   <Button Name="RecommendedTab" Classes="tab" Classes.active="{Binding Library.IsRecommendedList}" Content="RECOMMENDED"
                           Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Recommended}" />
-                </StackPanel>
-                <TextBlock Name="AccountText" Grid.Column="1" Text="{Binding Username}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" Foreground="White" FontWeight="SemiBold" />
-                <Button Name="RefreshButton" Grid.Column="2" Content="⟳ Refresh" Command="{Binding Library.RefreshCommand}"
-                        ToolTip.Tip="Reread your owned, wishlisted and ignored games (F5)" VerticalAlignment="Center" />
-                <Button Name="SignOutButton" Grid.Column="3" Classes="link" Content="Sign out" Command="{Binding SignOutCommand}"
-                        VerticalAlignment="Center" />
+                </UniformGrid>
+                <Button Name="AccountButton" Grid.Column="1" Classes="account" ToolTip.Tip="Account options">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
+                    <TextBlock Name="AccountText" Text="{Binding Username}" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="▾" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}"
+                                ToolTip.Tip="Reread your owned, wishlisted and ignored games" />
+                      <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
               </Grid>
             </Border>
 

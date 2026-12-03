@@ -282,7 +282,7 @@ internal sealed class SteamLibrary : ISteamLibrary
 
         return (
             ownership.Merge(reported, licensed, shared, times),
-            problems.Count == 0 ? null : $"{string.Join(" ", problems)} Press Refresh to try again.");
+            problems.Count == 0 ? null : $"{string.Join(" ", problems)} Press F5 to try again.");
     }
 
     private async Task<T> Attempt<T>(Func<Task<T>> read, T fallback, string problem, List<string> problems, CancellationToken cancellation = default)

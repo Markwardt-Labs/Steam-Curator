@@ -127,7 +127,8 @@
 
   <Style Selector="Button.tab">
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="0,4" />
+    <Setter Property="Padding" Value="0,12" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="Bold" />
@@ -145,6 +146,22 @@
   <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <!-- The account name at the end of the tabs, which opens a menu. -->
+  <Style Selector="Button.account">
+    <Setter Property="Padding" Value="20,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.account /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.account:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2A3F5A" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
 
   <Style Selector="Button.link.quiet">

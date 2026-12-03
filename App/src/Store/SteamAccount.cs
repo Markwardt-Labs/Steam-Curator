@@ -53,7 +53,7 @@ internal sealed class SteamAccount(HttpClient http) : ISteamAccount
             // so this is what tells an empty wishlist apart from a sign in the store did not accept.
             if (Ids(data, "rgOwnedPackages").Count == 0)
             {
-                throw new SteamStoreException("The Steam store did not accept the web sign in. Press Refresh to try again.");
+                throw new SteamStoreException("The Steam store did not accept the web sign in. Press F5 to try again.");
             }
 
             return new() { Wishlist = Ids(data, "rgWishlist"), Ignored = Ids(data, "rgIgnoredApps") };
@@ -88,7 +88,7 @@ internal sealed class SteamAccount(HttpClient http) : ISteamAccount
 
         if (!IsAccepted(await Send(web, request, cancellation)))
         {
-            throw new SteamStoreException("Steam did not accept the change. Press Refresh and try again.");
+            throw new SteamStoreException("Steam did not accept the change. Press F5 to refresh, then try again.");
         }
     }
 
@@ -126,7 +126,7 @@ internal sealed class SteamAccount(HttpClient http) : ISteamAccount
             // A redirect leads to the sign in page.
             if (!response.IsSuccessStatusCode)
             {
-                throw new SteamStoreException($"The Steam store refused the request ({(int)response.StatusCode}). Press Refresh and try again.");
+                throw new SteamStoreException($"The Steam store refused the request ({(int)response.StatusCode}). Press F5 to refresh, then try again.");
             }
 
             return await response.Content.ReadAsStringAsync(cancellation);
