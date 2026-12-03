@@ -6,9 +6,9 @@
         x:DataType="app:IMainViewModel"
         Title="Steam Curator"
         WindowDecorations="None"
-        Width="1100"
-        Height="720"
-        MinWidth="900"
+        Width="1200"
+        Height="760"
+        MinWidth="1000"
         MinHeight="560">
   <Window.KeyBindings>
     <KeyBinding Gesture="F5" Command="{Binding Library.RefreshCommand}" />
@@ -116,6 +116,8 @@
                           Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Wishlist}" />
                   <Button Name="AllTab" Classes="tab" Classes.active="{Binding Library.IsAllList}" Content="ALL GAMES"
                           Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.All}" />
+                  <Button Name="RecommendedTab" Classes="tab" Classes.active="{Binding Library.IsRecommendedList}" Content="RECOMMENDED"
+                          Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Recommended}" />
                 </StackPanel>
                 <TextBlock Name="AccountText" Grid.Column="1" Text="{Binding Username}" HorizontalAlignment="Right" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Foreground="White" FontWeight="SemiBold" />

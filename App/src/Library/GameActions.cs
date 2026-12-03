@@ -18,6 +18,12 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleIgnore(IGameEntry entry);
 
+    /// <summary>Records or removes the user's appraisal of the game.</summary>
+    /// <param name="entry">The game.</param>
+    /// <param name="appraisal">The appraisal, or null to remove it.</param>
+    /// <returns>A task that completes when the change has been saved or has failed.</returns>
+    Task Appraise(IGameEntry entry, Appraisal? appraisal);
+
     /// <summary>Shows the game's information screen.</summary>
     /// <param name="entry">The game.</param>
     void Open(IGameEntry entry);

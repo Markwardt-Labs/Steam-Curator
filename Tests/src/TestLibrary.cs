@@ -14,6 +14,15 @@ internal sealed class TestLibrary
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).Select(id => catalog[id]).ToList());
         Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AccountLists { Wishlist = Wishlist, Ignored = Ignored });
+        Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, string _, CancellationToken _) =>
+                (Similar.GetValueOrDefault(appId) ?? []).Select(id => catalog[id]).ToList());
+        Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey)
+                .Select(id => new StoreGameDetails { Game = catalog[id], ShortDescription = $"About {catalog[id].Name}", HeaderUrl = "header", ScreenshotUrls = ["a", "b", "c", "d"] })
+                .ToList());
+        AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new Dictionary<uint, Appraisal>(Appraisals));
     }
 
     /// <summary>Gets the mocked sign in.</summary>
@@ -34,6 +43,15 @@ internal sealed class TestLibrary
     /// <summary>Gets the ignored games the account reports.</summary>
     public List<uint> Ignored { get; } = [];
 
+    /// <summary>Gets the mocked appraisal file.</summary>
+    public Mock<IAppraisalStore> AppraisalStore { get; } = new();
+
+    /// <summary>Gets the saved appraisals.</summary>
+    public Dictionary<uint, Appraisal> Appraisals { get; } = [];
+
+    /// <summary>Gets what the store considers similar to each game, closest first.</summary>
+    public Dictionary<uint, uint[]> Similar { get; } = [];
+
     /// <summary>Gets the saved session.</summary>
     public SteamSession Session { get; } = new() { AccountName = "user", RefreshToken = "token" };
 
@@ -43,7 +61,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), TimeSpan.Zero);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

@@ -13,6 +13,7 @@
       <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
 
       <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
         <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
                 Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
         <Button Name="DetailsIgnoreButton" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
@@ -40,7 +41,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14" />
+        <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
+                   IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4">
           <TextBlock Classes="label" Text="RELEASED" />

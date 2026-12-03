@@ -9,6 +9,10 @@ clients, so catalog requests can never carry the sign in.
 - Tag names come from `IStoreService/GetTagList`.
 - Names, tags, ratings and details come from `IStoreBrowseService/GetItems`. It takes at most 100 games per
   request and silently drops the rest. Games the store no longer shows come back unsuccessful and unnamed.
+- Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
+  are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
+  and demos come back whatever type is asked for, so both are checked again on arrival. It reports failure in the
+  `X-eresult` header of an otherwise empty success, where 42 means nothing matched.
 - Searching all games uses the store's search page results (`store.steampowered.com/search/results`), sorted
   by reviews, which takes tags to require and to exclude. The game ids are read out of the returned HTML.
   Matches with no readable id are treated as an error, so a changed page does not look like an empty search.
@@ -26,5 +30,5 @@ clients, so catalog requests can never carry the sign in.
 
 ## Stability
 
-Only the tag list and `GetItems` belong to the Web API. The search page and every account request are
-undocumented and Valve may change them without notice.
+The tag list, `GetItems` and `MoreLikeThis` are Web API methods that need no key. Valve does not document the
+last of these, the search page or any account request, and may change them without notice.

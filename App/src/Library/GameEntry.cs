@@ -21,6 +21,12 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the wishlist and ignored games can be changed.</summary>
     bool CanEdit { get; set; }
 
+    /// <summary>Gets or sets the user's appraisal, or null if there is none.</summary>
+    Appraisal? Appraisal { get; set; }
+
+    /// <summary>Gets or sets whether the appraisal can be changed.</summary>
+    bool CanAppraise { get; set; }
+
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
@@ -51,6 +57,18 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the label of the ignore button.</summary>
     string IgnoreText { get; }
 
+    /// <summary>Gets the label of the appraisal button.</summary>
+    string AppraisalText { get; }
+
+    /// <summary>Gets whether the game is appraised Like or higher.</summary>
+    bool IsLiked { get; }
+
+    /// <summary>Gets whether the game is appraised Dislike or lower.</summary>
+    bool IsDisliked { get; }
+
+    /// <summary>Gets the command that appraises the game, or removes the appraisal when given null.</summary>
+    IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
+
     /// <summary>Gets the command that changes whether the game is wishlisted.</summary>
     IAsyncRelayCommand ToggleWishlistCommand { get; }
 
@@ -79,6 +97,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         ToggleWishlistCommand = new AsyncRelayCommand(() => actions.ToggleWishlist(this), () => CanEdit);
         ToggleIgnoreCommand = new AsyncRelayCommand(() => actions.ToggleIgnore(this), () => CanEdit);
         OpenCommand = new RelayCommand(() => actions.Open(this));
+        AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
     }
 
     /// <inheritdoc />
@@ -103,6 +122,14 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     [ObservableProperty]
     public partial bool CanEdit { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial Appraisal? Appraisal { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool CanAppraise { get; set; }
 
     /// <inheritdoc />
     public string Name => Info?.Name ?? Owned?.Name ?? $"App {AppId}";
@@ -135,6 +162,18 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string IgnoreText => IsIgnored ? "Unignore" : "Ignore";
 
     /// <inheritdoc />
+    public string AppraisalText => Appraisal?.ToString() ?? "Appraise";
+
+    /// <inheritdoc />
+    public bool IsLiked => Appraisal >= SteamCurator.Appraisal.Like;
+
+    /// <inheritdoc />
+    public bool IsDisliked => Appraisal <= SteamCurator.Appraisal.Dislike;
+
+    /// <inheritdoc />
+    public IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
+
+    /// <inheritdoc />
     public IAsyncRelayCommand ToggleWishlistCommand { get; }
 
     /// <inheritdoc />
@@ -161,6 +200,16 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     partial void OnIsIgnoredChanged(bool value)
         => OnPropertyChanged(nameof(IgnoreText));
+
+    partial void OnAppraisalChanged(Appraisal? value)
+    {
+        OnPropertyChanged(nameof(AppraisalText));
+        OnPropertyChanged(nameof(IsLiked));
+        OnPropertyChanged(nameof(IsDisliked));
+    }
+
+    partial void OnCanAppraiseChanged(bool value)
+        => AppraiseCommand.NotifyCanExecuteChanged();
 
     partial void OnCanEditChanged(bool value)
     {

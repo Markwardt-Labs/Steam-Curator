@@ -21,6 +21,12 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets whether the ignored games are shown.</summary>
     bool IsIgnoredList { get; }
 
+    /// <summary>Gets whether the recommendations are shown.</summary>
+    bool IsRecommendedList { get; }
+
+    /// <summary>Gets the recommendation screen, which uses the same filters as the lists.</summary>
+    IRecommendations Recommendations { get; }
+
     /// <summary>Gets the heading of the shown list.</summary>
     string Title { get; }
 
@@ -74,16 +80,19 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
 }
 
 /// <inheritdoc cref="ILibraryViewModel" />
-internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewModel, IGameActions
+internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewModel, IGameActions, IRecommendationHost
 {
     private readonly ISteamLibrary library;
     private readonly ISteamStore store;
     private readonly ISteamAccount account;
     private readonly IImageLoader images;
+    private readonly IAppraisalStore appraisalStore;
     private readonly TimeSpan searchDelay;
     private readonly int pageSize = 50;
     private readonly int infoBatchSize = 100;
     private readonly Dictionary<uint, IGameEntry> entries = [];
+    private readonly Dictionary<uint, Appraisal> appraisals = [];
+    private bool areAppraisalsLoaded;
     private SteamSession? session;
     private SteamSignIn? pending;
     private WebSignIn? web;
@@ -102,13 +111,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="store">Reads the store's catalog.</param>
     /// <param name="account">Reads and changes the wishlist and ignored games.</param>
     /// <param name="images">Downloads pictures.</param>
+    /// <param name="appraisalStore">Keeps the user's appraisals.</param>
+    /// <param name="recommender">Finds recommendations.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
         this.account = account;
         this.images = images;
+        this.appraisalStore = appraisalStore;
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
@@ -116,6 +128,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         RefreshCommand = new AsyncRelayCommand(Refresh);
         LoadMoreCommand = new RelayCommand(LoadMore);
         CloseDetailsCommand = new RelayCommand(CloseDetails);
+        Recommendations = new Recommendations(this, recommender, store, images);
+        RefreshCommand.PropertyChanged += (_, _) => Recommendations.Reconsider();
     }
 
     /// <inheritdoc />
@@ -138,11 +152,24 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public bool IsIgnoredList => List == GameList.Ignored;
 
     /// <inheritdoc />
+    public bool IsRecommendedList => List == GameList.Recommended;
+
+    /// <inheritdoc />
+    public IRecommendations Recommendations { get; }
+
+    /// <inheritdoc />
+    bool IRecommendationHost.CanRecommend => areAppraisalsLoaded && !RefreshCommand.IsRunning;
+
+    /// <inheritdoc />
+    string IRecommendationHost.Country => country;
+
+    /// <inheritdoc />
     public string Title => List switch
     {
         GameList.Owned => "Your games, most recently played first",
         GameList.Wishlist => "Your wishlist, highest rated first",
         GameList.All => "All games, highest rated first",
+        GameList.Recommended => "Recommended for you",
         _ => "Ignored games"
     };
 
@@ -215,6 +242,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         search.Cancel();
         CloseDetails();
         entries.Clear();
+        appraisals.Clear();
+        areAppraisalsLoaded = false;
         allGames = null;
         Games = [];
         List = GameList.Owned;
@@ -224,6 +253,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Status = null;
         ErrorMessage = null;
         Summary = string.Empty;
+        Recommendations.Reset();
     }
 
     /// <inheritdoc />
@@ -245,6 +275,66 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     /// <inheritdoc />
+    public async Task Appraise(IGameEntry entry, Appraisal? appraisal)
+    {
+        if (session is not SteamSession current || !areAppraisalsLoaded)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        try
+        {
+            // Not canceled by signing out: what the user has chosen should be kept.
+            await appraisalStore.Set(current.AccountName, entry.AppId, appraisal);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"{entry.Name}: the appraisal could not be saved. {exception.Message}";
+            return;
+        }
+
+        if (session != current)
+        {
+            return;
+        }
+
+        if (appraisal is Appraisal value)
+        {
+            appraisals[entry.AppId] = value;
+        }
+        else
+        {
+            appraisals.Remove(entry.AppId);
+        }
+
+        entry.Appraisal = appraisal;
+    }
+
+    /// <inheritdoc />
+    async Task<IReadOnlyList<IGameEntry>> IRecommendationHost.GetAppraised(CancellationToken cancellation)
+    {
+        List<IGameEntry> appraised = appraisals.Keys.Select(Entry).ToList();
+
+        // Filtering by tag needs the information, which a refresh may have failed to read.
+        uint[] missing = appraised.Where(x => x.Info is null).Select(x => x.AppId).ToArray();
+        foreach (StoreGame game in await store.GetGames(missing, country, cancellation))
+        {
+            Entry(game.AppId).Info = game;
+        }
+
+        return appraised;
+    }
+
+    /// <inheritdoc />
+    bool IRecommendationHost.IsExcluded(uint appId)
+        => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && entry.IsIgnored);
+
+    /// <inheritdoc />
+    IGameEntry IRecommendationHost.Entry(uint appId)
+        => Entry(appId);
+
+    /// <inheritdoc />
     void IGameActions.Open(IGameEntry entry)
     {
         details.Cancel();
@@ -259,6 +349,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         OnPropertyChanged(nameof(IsWishlistList));
         OnPropertyChanged(nameof(IsAllList));
         OnPropertyChanged(nameof(IsIgnoredList));
+        OnPropertyChanged(nameof(IsRecommendedList));
         OnPropertyChanged(nameof(Title));
     }
 
@@ -304,6 +395,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         SetEditable(false);
         try
         {
+            await ReadAppraisals(current, problems, cancellation);
             Progress<string> progress = new(stage =>
             {
                 if (!cancellation.IsCancellationRequested && Status is not null)
@@ -370,6 +462,36 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
+    // Read once per account: only this app changes them.
+    private async Task ReadAppraisals(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        if (areAppraisalsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlyDictionary<uint, Appraisal> saved = await appraisalStore.Load(current.AccountName, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            areAppraisalsLoaded = true;
+            foreach ((uint appId, Appraisal appraisal) in saved)
+            {
+                appraisals[appId] = appraisal;
+                Entry(appId).Appraisal = appraisal;
+            }
+
+            foreach (IGameEntry entry in entries.Values)
+            {
+                entry.CanAppraise = true;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            problems.Add($"Your appraisals could not be read. {exception.Message}");
+        }
+    }
+
     private async Task ReadLists(List<string> problems, CancellationToken cancellation = default)
     {
         if (web is null)
@@ -410,7 +532,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private async Task ReadInfo(List<string> problems, CancellationToken cancellation = default)
     {
-        uint[] appIds = entries.Values.Where(x => x.IsOwned || x.IsWishlisted || x.IsIgnored).Select(x => x.AppId).ToArray();
+        uint[] appIds = entries.Values.Where(x => x.IsOwned || x.IsWishlisted || x.IsIgnored || x.Appraisal is not null).Select(x => x.AppId).ToArray();
         int done = 0;
         try
         {
@@ -442,7 +564,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         if (!entries.TryGetValue(appId, out IGameEntry? entry))
         {
-            entry = new GameEntry(appId, this) { CanEdit = isEditable };
+            entry = new GameEntry(appId, this)
+            {
+                CanEdit = isEditable,
+                CanAppraise = areAppraisalsLoaded,
+                Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null
+            };
             entries.Add(appId, entry);
         }
 
@@ -489,7 +616,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CanLoadMore = false;
         ErrorMessage = null;
         List = list;
-        if (list != GameList.All)
+        if (list == GameList.Recommended)
+        {
+            Summary = string.Empty;
+        }
+        else if (list != GameList.All)
         {
             ShowLocalList();
         }
@@ -520,6 +651,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         // Results found with other filters are stale.
         allGames = null;
+        Recommendations.MarkStale();
         if (List == GameList.All)
         {
             StartSearch(false, searchDelay);
@@ -532,7 +664,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private void ShowLocalList()
     {
-        if (List == GameList.All)
+        if (List is GameList.All or GameList.Recommended)
         {
             return;
         }

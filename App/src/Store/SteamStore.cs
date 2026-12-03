@@ -25,6 +25,25 @@ internal interface ISteamStore
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
     Task<StoreGameDetails?> GetDetails(uint appId, string country, CancellationToken cancellation = default);
 
+    /// <summary>Reads what a grid of games shows: names, ratings, tags, descriptions and pictures.</summary>
+    /// <param name="appIds">The games.</param>
+    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The games the store knows, which may be fewer than asked for.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<IReadOnlyList<StoreGameDetails>> GetCards(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default);
+
+    /// <summary>Reads the released games Steam considers similar to one, closest first.</summary>
+    /// <param name="appId">The game to resemble.</param>
+    /// <param name="includedTags">Tags the games must all have.</param>
+    /// <param name="excludedTags">Tags the games should not have. The store only applies this to a game's foremost tags.</param>
+    /// <param name="count">The most games to return.</param>
+    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The games, which is empty if the store knows none.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default);
+
     /// <summary>Searches all games, highest rated first.</summary>
     /// <param name="term">Text the game must match, or empty for any.</param>
     /// <param name="includedTags">Tags the game must all have.</param>
@@ -86,6 +105,55 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         };
         using JsonDocument document = await Browse([appId], country, request, cancellation);
         return Found(document).Select(ReadDetails).FirstOrDefault();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StoreGameDetails>> GetCards(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default)
+    {
+        object request = new
+        {
+            include_tag_count = 20,
+            include_reviews = true,
+            include_basic_info = true,
+            include_assets = true,
+            include_full_description = true,
+            include_screenshots = true
+        };
+        List<StoreGameDetails> games = [];
+        foreach (uint[] batch in appIds.Chunk(batchSize))
+        {
+            using JsonDocument document = await Browse(batch, country, request, cancellation);
+            games.AddRange(Found(document).Select(ReadDetails));
+        }
+
+        return games;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default)
+    {
+        // The store silently ignores filters under any other names.
+        string input = JsonSerializer.Serialize(new
+        {
+            query_name = "morelikethis",
+            context = new { language = "english", country_code = country },
+            item_id = new { appid = appId },
+            count,
+            filters = new
+            {
+                released_only = true,
+                tagids_must_match = includedTags.Select(tag => new { tagids = new[] { tag } }),
+                tagids_exclude = excludedTags
+            },
+            data_request = new { include_tag_count = 20, include_reviews = true }
+        });
+        using JsonDocument document = await Fetch($"https://api.steampowered.com/IStoreQueryService/MoreLikeThis/v1/?input_json={Uri.EscapeDataString(input)}", cancellation);
+
+        // Demos and the like come back among the games, whatever the type filter says.
+        return Found(document)
+            .Where(item => Number(item, "type") is null or 0)
+            .Select(ReadGame)
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -156,6 +224,12 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
                 throw new SteamStoreException($"The Steam store returned an error: {(int)response.StatusCode}.");
             }
 
+            // The web API reports failures in a header beside an empty success: 1 is success, 42 is nothing matched.
+            if (response.Headers.TryGetValues("X-eresult", out IEnumerable<string>? results) && results.FirstOrDefault() is string result and not ("1" or "42"))
+            {
+                throw new SteamStoreException($"The Steam store returned an error: result {result}.");
+            }
+
             return JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
         }
         catch (HttpRequestException exception)
@@ -206,6 +280,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             ShortDescription = WebUtility.HtmlDecode(Text(info, "short_description") ?? string.Empty),
             Description = ToPlainText(Text(item, "full_description_bbcode") ?? string.Empty),
             BannerUrl = format is null || banner is null ? null : assetRoot + format.Replace("${FILENAME}", banner),
+            HeaderUrl = format is null || Text(assets, "header") is not string header ? null : assetRoot + format.Replace("${FILENAME}", header),
             ScreenshotUrls = Items(Child(item, "screenshots"), "all_ages_screenshots")
                 .Select(screenshot => Text(screenshot, "filename"))
                 .OfType<string>()

@@ -15,6 +15,9 @@ internal sealed record StoreGameDetails
     /// <summary>Gets the address of the banner graphic.</summary>
     public string? BannerUrl { get; init; }
 
+    /// <summary>Gets the address of the small banner that carries the game's title.</summary>
+    public string? HeaderUrl { get; init; }
+
     /// <summary>Gets the addresses of the screenshot thumbnails.</summary>
     public IReadOnlyList<string> ScreenshotUrls { get; init; } = [];
 

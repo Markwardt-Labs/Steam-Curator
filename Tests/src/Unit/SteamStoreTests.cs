@@ -95,6 +95,54 @@ public sealed class SteamStoreTests
         await Assert.ThrowsAsync<SteamStoreException>(() => store.Search("", [], [], 0, 50, "US", TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task AsksForSimilarReleasedGamesWithTheTagFilters()
+    {
+        string similar = """
+            {"response":{"store_items":[
+              {"success":1,"appid":10,"name":"Close","type":0,"tags":[{"tagid":1}]},
+              {"success":1,"appid":11,"name":"Close Demo","type":1}
+            ]}}
+            """;
+        SteamStore store = Create(similar, out FakeHttp http);
+
+        IReadOnlyList<StoreGame> games = await store.GetSimilar(620, [1, 2], [3], 200, "CA", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Close"], games.Select(x => x.Name));
+        string url = Uri.UnescapeDataString(Assert.Single(http.Requests).Url);
+        Assert.Contains("IStoreQueryService/MoreLikeThis", url);
+        Assert.Contains("\"item_id\":{\"appid\":620},\"count\":200", url);
+        Assert.Contains("\"released_only\":true,\"tagids_must_match\":[{\"tagids\":[1]},{\"tagids\":[2]}],\"tagids_exclude\":[3]", url);
+    }
+
+    [Fact]
+    public async Task AGameWithNothingSimilarGivesNone()
+    {
+        SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "42" }));
+
+        Assert.Empty(await store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AFailureReportedInTheHeaderIsNotTakenForNothing()
+    {
+        SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "15" }));
+
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ReadsWhatACardShows()
+    {
+        SteamStore store = Create(items, out _);
+
+        StoreGameDetails card = Assert.Single(await store.GetCards([620], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/h/header.jpg?t=1", card.HeaderUrl);
+        Assert.Equal("Portals & cake", card.ShortDescription);
+        Assert.StartsWith("Story", card.Description);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "{}", "limiting")]
     [InlineData(HttpStatusCode.InternalServerError, "{}", "500")]

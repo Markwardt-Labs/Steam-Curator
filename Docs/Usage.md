@@ -38,7 +38,7 @@ Steam account's security settings.
 
 ## Lists
 
-The header switches between three lists:
+The header switches between three lists and the recommendations:
 
 | List | Shows | Order |
 | --- | --- | --- |
@@ -68,6 +68,34 @@ stay in place when you switch lists.
 
 Click a game to see its banner, rating, tags, description, release date, developer, publisher, price and
 screenshots, and a link to its store page. `Back to list` returns to where you were.
+
+## Appraisals
+
+Use the appraisal button on a game, in a list, on a recommendation or on its information screen, to mark it
+`Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
+owned or not.
+
+Appraisals are yours alone: Steam never sees them. They are kept separately for each account in a file that
+signing out leaves in place. Back it up if you want to keep it.
+
+- Linux: `~/.local/share/SteamCurator/appraisals.json`
+- Windows: `%LOCALAPPDATA%\SteamCurator\appraisals.json`
+
+If the file is damaged, the app says so, disables appraising and leaves it untouched. Repair or remove it, then
+press `Refresh`.
+
+## Recommendations
+
+Open `Recommended`, choose any tags and name text as for the lists, and press `Find recommendations`. Games like
+your highest appraised ones are shown in a grid, best matches first, with their banner, title, rating, tags,
+description and screenshots. Click a card for its full information. `Load more` shows the next 24.
+
+- The filters apply to both sides: only your appraised games that pass them are compared against, and only games
+  that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
+- `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
+- Games you have appraised or ignored are never suggested. Games you own or have wishlisted can be.
+- Only released games are suggested.
+- After changing filters or appraisals, press `Find recommendations` again.
 
 ## Wishlist and ignored games
 

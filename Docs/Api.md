@@ -9,7 +9,7 @@ Three types talk to Steam. `ISteamLibrary` signs in over the Steam network proto
 password login or a saved `SteamSession` and returns the owned games, a web sign in and the account's country;
 no connection outlives it. `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
 wishlist and ignored games. `IImageLoader` downloads pictures. A password login also returns the session, which
-`ISessionStore` keeps between runs.
+`ISessionStore` keeps between runs. Appraisals never leave the machine and are kept by `IAppraisalStore`.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. `ITagFilter` is one filter shared by
@@ -28,8 +28,11 @@ onto the UI thread.
    disconnects.
 6. The view model clears the password, resets the prompt and, after a password login, saves the session.
    Failing to save only shows a warning. It then opens the library view model.
-7. The library view model shows the owned games, then reads the tag names, the wishlist and ignored games, and
-   the store information for all of them in batches.
+7. The library view model reads the account's appraisals, shows the owned games, then reads the tag names, the
+   wishlist and ignored games, and the store information for all of them and the appraised games in batches.
+
+`IRecommendations` is the state of the recommendation screen, which reaches the library through
+`IRecommendationHost` and leaves the choosing and ranking to `IRecommender`.
 
 Refreshing repeats steps 5 and 7 from the session. The filters apply on screen to the owned, wishlisted and
 ignored games. For all games they are sent with a store search, a page at a time, and a newer search cancels
@@ -40,7 +43,7 @@ the one before it.
 Every Steam network failure surfaces as `SteamLibraryException`, and every store failure as
 `SteamStoreException`; both messages are shown as is. While loading, a failed part is reported without
 stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
-store has accepted it.
+store has accepted it, and an appraisal only once it is saved.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt
 is waiting for an answer.
 

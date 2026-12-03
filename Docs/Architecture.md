@@ -23,6 +23,19 @@ Lists are views over a single set of entries rather than copies, so wishlisting 
 needs no synchronizing. Owned, wishlisted and ignored games are loaded whole and filtered on screen. All games
 number in the tens of thousands, so the store filters and sorts them and they are paged.
 
+## Appraisals in a local file
+
+Steam has no five step rating, and its reviews are public and only for owned games, so appraisals are kept by the
+app. One JSON file holds every account's, keyed by account name. A database was rejected for data this small.
+The trade-off is that appraisals do not follow the user to another machine.
+
+The file is written aside and moved into place, and a file that cannot be read is never written over.
+
+## Recommendations run on request
+
+Unlike the lists, recommendations do not follow every filter change: one search asks the store about up to a
+dozen games, so it runs when the user asks and earlier results are marked as out of date.
+
 ## Toggled games stay until the list is rebuilt
 
 Removing a row as soon as its button is pressed would move another game under the pointer and take away the way

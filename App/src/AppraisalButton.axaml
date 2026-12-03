@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.AppraisalButton"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameEntry">
+  <!-- A menu and not a drop down list, whose two way selection could write through when list rows are reused. -->
+  <Button Name="Choose" Classes="action appraisal" Classes.liked="{Binding IsLiked}" Classes.disliked="{Binding IsDisliked}"
+          Content="{Binding AppraisalText}" IsEnabled="{Binding CanAppraise}" ToolTip.Tip="Your appraisal">
+    <Button.Flyout>
+      <MenuFlyout>
+        <MenuItem Header="Favorite" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}" />
+        <MenuItem Header="Love" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Love}" />
+        <MenuItem Header="Like" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Like}" />
+        <MenuItem Header="Dislike" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Dislike}" />
+        <MenuItem Header="Hate" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Hate}" />
+        <Separator />
+        <MenuItem Header="No appraisal" Command="{Binding AppraiseCommand}" />
+      </MenuFlyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

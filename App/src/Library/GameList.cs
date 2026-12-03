@@ -13,5 +13,8 @@ internal enum GameList
     All,
 
     /// <summary>The ignored games, by name.</summary>
-    Ignored
+    Ignored,
+
+    /// <summary>Suggestions drawn from the user's appraisals.</summary>
+    Recommended
 }

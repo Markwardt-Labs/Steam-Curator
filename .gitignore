@@ -32,3 +32,6 @@ artifacts/
 Thumbs.db
 
 publish/
+
+# Scratch folder of coding assistants
+.liveai-temp/

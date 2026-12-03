@@ -305,6 +305,70 @@ public sealed class LibraryViewModelTests
         Assert.Null(library.Details);
     }
 
+    [Fact]
+    public async Task SavedAppraisalsAreShownAndChangesAreSaved()
+    {
+        test.Appraisals[1] = Appraisal.Love;
+        await Open(Owned(1, "Alpha", 2), Owned(2, "Beta", 1));
+        IGameEntry alpha = library.Games[0];
+        Assert.Equal("Love", alpha.AppraisalText);
+        Assert.True(alpha.IsLiked);
+
+        await alpha.AppraiseCommand.ExecuteAsync(Appraisal.Hate);
+        await library.Games[1].AppraiseCommand.ExecuteAsync(Appraisal.Favorite);
+
+        test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Hate, It.IsAny<CancellationToken>()));
+        test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Favorite, It.IsAny<CancellationToken>()));
+        Assert.True(alpha.IsDisliked);
+
+        await alpha.AppraiseCommand.ExecuteAsync(null);
+        test.AppraisalStore.Verify(x => x.Set("user", 1, null, It.IsAny<CancellationToken>()));
+        Assert.Equal("Appraise", alpha.AppraisalText);
+        Assert.False(alpha.IsLiked);
+        Assert.False(alpha.IsDisliked);
+    }
+
+    [Fact]
+    public async Task AppraisalsDoNotNeedAWebSignIn()
+    {
+        await library.Open(test.Session, new() { Session = test.Session, Games = [Owned(1, "Alpha", 1)] });
+
+        Assert.True(library.Games[0].AppraiseCommand.CanExecute(Appraisal.Like));
+    }
+
+    [Fact]
+    public async Task AFailedSaveLeavesTheAppraisalAsItWas()
+    {
+        test.AppraisalStore.Setup(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Appraisal?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Disk full."));
+        await Open(Owned(1, "Alpha", 1));
+
+        await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Like);
+
+        Assert.Null(library.Games[0].Appraisal);
+        Assert.Equal("Alpha: the appraisal could not be saved. Disk full.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task UnreadableAppraisalsCannotBeChangedUntilARefreshReadsThem()
+    {
+        test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
+        await Open(Owned(1, "Alpha", 1));
+
+        Assert.Equal("Your appraisals could not be read. Damaged.", library.ErrorMessage);
+        Assert.False(library.Games[0].AppraiseCommand.CanExecute(Appraisal.Like));
+        Assert.False(library.Recommendations.FindCommand.CanExecute(null));
+
+        test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ReturnsAsync(new Dictionary<uint, Appraisal> { [1] = Appraisal.Like });
+        test.Library.Setup(x => x.Resume(test.Session, It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(test.SignIn(Owned(1, "Alpha", 1)));
+        await library.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal("Like", library.Games[0].AppraisalText);
+        Assert.True(library.Games[0].AppraiseCommand.CanExecute(null));
+        Assert.True(library.Recommendations.FindCommand.CanExecute(null));
+    }
+
     private Task Open(params OwnedGame[] games)
         => library.Open(test.Session, test.SignIn(games));
 

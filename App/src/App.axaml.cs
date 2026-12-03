@@ -19,8 +19,10 @@ internal sealed partial class App : Application
 
             // The signed in client sends only the cookie it is given, and never carries it on to wherever a redirect points.
             HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
-            LibraryViewModel lists = new(library, new SteamStore(web), new SteamAccount(signedIn), new ImageLoader(web), TimeSpan.FromMilliseconds(600));
-            MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(Path.Combine(data, "SteamCurator")), lists);
+            string folder = Path.Combine(data, "SteamCurator");
+            SteamStore store = new(web);
+            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), TimeSpan.FromMilliseconds(600));
+            MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);
 

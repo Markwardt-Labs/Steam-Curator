@@ -211,6 +211,34 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <Style Selector="Button.action.appraisal.liked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#4C7A2B" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.action.appraisal.disliked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#7A3B3B" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <!-- The clickable part of a recommendation card, which should look like the card itself. -->
+  <Style Selector="Button.card">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.card /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2A3F5A" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
   <Style Selector="Button.tag">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Width" Value="24" />
