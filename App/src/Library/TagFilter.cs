@@ -24,9 +24,6 @@ internal interface ITagFilter : INotifyPropertyChanged
     /// <summary>Gets how many tags are chosen, included and excluded together.</summary>
     int ChosenCount { get; }
 
-    /// <summary>Gets the command that stops filtering by tags.</summary>
-    IRelayCommand ClearCommand { get; }
-
     /// <summary>Gets a tag's name.</summary>
     /// <param name="tagId">The tag.</param>
     /// <returns>The name, or null if the tag is not known.</returns>
@@ -51,10 +48,6 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
     private Dictionary<int, ITagChoice> all = [];
     private List<StoreTag> offered = [];
 
-    /// <summary>Initializes a new instance of the <see cref="TagFilter"/> class.</summary>
-    public TagFilter()
-        => ClearCommand = new RelayCommand(Clear);
-
     /// <inheritdoc />
     public event Action? Changed;
 
@@ -77,9 +70,6 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
     /// <inheritdoc />
     public int ChosenCount => Included.Count + Excluded.Count;
-
-    /// <inheritdoc />
-    public IRelayCommand ClearCommand { get; }
 
     /// <inheritdoc />
     public string? Name(int tagId)
@@ -135,12 +125,6 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
     partial void OnSearchChanged(string value)
         => Offer();
-
-    private void Clear()
-    {
-        Reset();
-        Changed?.Invoke();
-    }
 
     private void OnChoiceChanged()
     {

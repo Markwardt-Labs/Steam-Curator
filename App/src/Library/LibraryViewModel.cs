@@ -36,8 +36,17 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the tag filter, which applies to whichever list is shown.</summary>
     ITagFilter Tags { get; }
 
-    /// <summary>Gets whether the tag sidebar is open rather than collapsed.</summary>
-    bool AreTagsOpen { get; }
+    /// <summary>Gets the trait filter, which applies to whichever list is shown.</summary>
+    ITraitFilter Traits { get; }
+
+    /// <summary>Gets how many tags and traits are chosen.</summary>
+    int ChosenFilterCount { get; }
+
+    /// <summary>Gets whether any tag or trait is chosen.</summary>
+    bool HasChosenFilters { get; }
+
+    /// <summary>Gets whether the filter sidebar is open rather than collapsed.</summary>
+    bool AreFiltersOpen { get; }
 
     /// <summary>
     /// Gets the games of the shown list that pass the filters, in the list's order. For all games, those read so far.
@@ -59,8 +68,11 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether a failed reading of the list of all games can be tried again.</summary>
+    /// <summary>Gets whether reading the list of all games stopped short and can be continued.</summary>
     bool CanRetry { get; }
+
+    /// <summary>Gets the label of the button that continues it.</summary>
+    string RetryText { get; }
 
     /// <summary>Gets the open information screen, or null when a list is shown.</summary>
     IGameDetails? Details { get; }
@@ -68,8 +80,11 @@ internal interface ILibraryViewModel : INotifyPropertyChanged
     /// <summary>Gets the latest reading of the list of all games, completed when none is under way.</summary>
     Task Searching { get; }
 
-    /// <summary>Gets the command that opens or collapses the tag sidebar.</summary>
-    IRelayCommand ToggleTagsCommand { get; }
+    /// <summary>Gets the command that opens or collapses the filter sidebar.</summary>
+    IRelayCommand ToggleFiltersCommand { get; }
+
+    /// <summary>Gets the command that stops filtering by tags and traits.</summary>
+    IRelayCommand ClearFiltersCommand { get; }
 
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
@@ -108,6 +123,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly TimeSpan searchDelay;
     private readonly int searchSize = 50;
     private readonly int infoBatchSize = 100;
+
+    // The most store requests one reading makes, since excluded traits can leave very few games of each.
+    private readonly int searchLimit = 10;
     private readonly Dictionary<uint, IGameEntry> entries = [];
     private readonly Dictionary<uint, Appraisal> appraisals = [];
     private readonly HashSet<uint> kept = [];
@@ -150,7 +168,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.searchDelay = searchDelay;
         Tags = new TagFilter();
         Tags.Changed += Apply;
-        ToggleTagsCommand = new RelayCommand(() => AreTagsOpen = !AreTagsOpen);
+        Traits = new TraitFilter();
+        Traits.Changed += Apply;
+        ToggleFiltersCommand = new RelayCommand(() => AreFiltersOpen = !AreFiltersOpen);
+        ClearFiltersCommand = new RelayCommand(ClearFilters);
         ShowCommand = new RelayCommand<GameList>(Show);
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
@@ -209,8 +230,17 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public ITagFilter Tags { get; }
 
     /// <inheritdoc />
+    public ITraitFilter Traits { get; }
+
+    /// <inheritdoc />
+    public int ChosenFilterCount => Tags.ChosenCount + Traits.ChosenCount;
+
+    /// <inheritdoc />
+    public bool HasChosenFilters => ChosenFilterCount > 0;
+
+    /// <inheritdoc />
     [ObservableProperty]
-    public partial bool AreTagsOpen { get; private set; }
+    public partial bool AreFiltersOpen { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -239,13 +269,20 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial string RetryText { get; private set; } = string.Empty;
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial IGameDetails? Details { get; private set; }
 
     /// <inheritdoc />
     public Task Searching { get; private set; } = Task.CompletedTask;
 
     /// <inheritdoc />
-    public IRelayCommand ToggleTagsCommand { get; }
+    public IRelayCommand ToggleFiltersCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand ClearFiltersCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand<GameList> ShowCommand { get; }
@@ -308,7 +345,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         List = GameList.Owned;
         NameFilter = string.Empty;
         Tags.Reset();
-        AreTagsOpen = false;
+        Traits.Reset();
+        CountFilters();
+        AreFiltersOpen = false;
         CanRetry = false;
         SearchStatus = null;
         RefreshStatus = null;
@@ -890,8 +929,22 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
+    private void ClearFilters()
+    {
+        Tags.Reset();
+        Traits.Reset();
+        Apply();
+    }
+
+    private void CountFilters()
+    {
+        OnPropertyChanged(nameof(ChosenFilterCount));
+        OnPropertyChanged(nameof(HasChosenFilters));
+    }
+
     private void Apply()
     {
+        CountFilters();
         if (session is null)
         {
             return;
@@ -962,7 +1015,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             .ToList();
         string name = NameFilter.Trim();
         IEnumerable<IGameEntry> matches = members.Where(x => staying.Contains(x)
-            || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Tags.Matches(x.Info?.TagIds ?? [])));
+            || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Tags.Matches(x.Info?.TagIds ?? [])
+                && Traits.Matches(x.Info?.Traits ?? GameTraits.None)));
         IOrderedEnumerable<IGameEntry> ordered = List switch
         {
             GameList.Owned => matches.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue),
@@ -1013,8 +1067,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Summary = shown == total ? $"{total} {noun}" : $"{shown} of {total} {noun}";
     }
 
+    // The store's count includes games with excluded traits, which only this machine leaves out.
     private void SummarizeAll()
-        => Summary = string.Create(CultureInfo.InvariantCulture, $"{allTotal:N0} {(allTotal == 1 ? "game" : "games")}");
+    {
+        string prefix = Traits.Excluded == GameTraits.None || allTotal == 0 ? string.Empty : "Up to ";
+        Summary = string.Create(CultureInfo.InvariantCulture, $"{prefix}{allTotal:N0} {(allTotal == 1 ? "game" : "games")}");
+    }
 
     private void Retry()
     {
@@ -1062,14 +1120,15 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         SearchStatus = "Searching the store...";
         int shown = page;
+        int requests = 0;
         try
         {
             await Task.Delay(delay, cancellation);
 
-            // Ignored games are left out here, so filling the page can take more than one request.
+            // Ignored games and excluded traits are left out here, so filling the page can take more than one request.
             do
             {
-                StoreSearchPage found = await store.Search(NameFilter.Trim(), Tags.Included, Tags.Excluded, nextStart, searchSize, country, cancellation);
+                StoreSearchPage found = await store.Search(NameFilter.Trim(), Tags.Included, Tags.Excluded, Traits.Included, nextStart, searchSize, country, cancellation);
                 Dictionary<uint, StoreGame> info = (await store.GetGames(found.AppIds, country, cancellation)).ToDictionary(x => x.AppId);
                 cancellation.ThrowIfCancellationRequested();
                 results ??= [];
@@ -1079,7 +1138,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
 
                     // The store can repeat a game on a later request when ratings move in between.
-                    if (!results.Contains(entry))
+                    if (!results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None))
                     {
                         results.Add(entry);
                     }
@@ -1088,7 +1147,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 allTotal = found.Total;
                 nextStart = found.AppIds.Count > 0 ? nextStart + searchSize : allTotal;
             }
-            while (IsShort(page));
+            while (IsShort(page) && ++requests < searchLimit);
+
+            if (IsShort(page))
+            {
+                OfferRetry(page, string.Create(CultureInfo.InvariantCulture, $"Search further ({nextStart:N0} of {allTotal:N0} searched)"));
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -1098,8 +1162,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (SteamStoreException exception)
         {
             ErrorMessage = exception.Message;
-            wantedPage = page;
-            CanRetry = true;
+            OfferRetry(page, "Try again");
             shown = Pager.Page;
         }
 
@@ -1112,6 +1175,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             shown = LastFilled(shown);
             ShowPage(shown, shown != Pager.Page);
         }
+    }
+
+    private void OfferRetry(int page, string text)
+    {
+        wantedPage = page;
+        RetryText = text;
+        CanRetry = true;
     }
 
     private void CloseDetails()

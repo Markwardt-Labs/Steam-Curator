@@ -1,30 +1,30 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A tag that the shown games can be required to have, or not to have.</summary>
+/// <summary>A tag or trait that the shown games can be required to have, or not to have.</summary>
 internal interface ITagChoice : INotifyPropertyChanged
 {
-    /// <summary>Raised when the tag starts or stops being included or excluded.</summary>
+    /// <summary>Raised when the choice starts or stops being included or excluded.</summary>
     event Action? Changed;
 
-    /// <summary>Gets the tag's id.</summary>
+    /// <summary>Gets the tag's id, or the trait's value.</summary>
     int Id { get; }
 
-    /// <summary>Gets the tag's name.</summary>
+    /// <summary>Gets the name shown.</summary>
     string Name { get; }
 
-    /// <summary>Gets whether games must have the tag.</summary>
+    /// <summary>Gets whether games must have it.</summary>
     bool IsIncluded { get; }
 
-    /// <summary>Gets whether games must not have the tag.</summary>
+    /// <summary>Gets whether games must not have it.</summary>
     bool IsExcluded { get; }
 
-    /// <summary>Gets the command that toggles requiring the tag.</summary>
+    /// <summary>Gets the command that toggles requiring it.</summary>
     IRelayCommand IncludeCommand { get; }
 
-    /// <summary>Gets the command that toggles forbidding the tag.</summary>
+    /// <summary>Gets the command that toggles forbidding it.</summary>
     IRelayCommand ExcludeCommand { get; }
 
-    /// <summary>Stops including or excluding the tag, without raising <see cref="Changed"/>.</summary>
+    /// <summary>Stops including or excluding it, without raising <see cref="Changed"/>.</summary>
     void Reset();
 }
 

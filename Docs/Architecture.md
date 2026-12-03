@@ -34,6 +34,12 @@ needs no synchronizing. The names, ratings and tags of owned, wishlisted and ign
 sorting and filtering them needs all of it. All games number in the tens of thousands, so the store filters and
 sorts them.
 
+## Types from store categories
+
+Single-player, multiplayer, co-op and adults only come from the store's player categories and content
+descriptors, not from its user applied tags of similar names. Categories are what the developer declares, and
+they arrive with data that is read anyway.
+
 ## Pages of cards
 
 Descriptions and pictures are far the heaviest part of a game, so they are loaded only for a page of 24, and the
@@ -43,8 +49,10 @@ scrolled, which would hold everything passed.
 A card shows what its entry knows before the store answers, and without it if the store cannot be read or no
 longer knows the game, so no game is missing from its list.
 
-Ignored games are removed from search results on this machine. The store is therefore asked for more until a page
-is full, which is why the number of pages of all games is only an estimate.
+Ignored games and excluded types are removed from search results on this machine, since the store cannot do
+either. The store is therefore asked for more until a page is full, which is why the number of pages of all games
+is only an estimate. Excluding a type can leave very few games, so one reading stops after 10 requests and the
+user chooses whether to go on, rather than reading the whole store and being throttled.
 
 ## Appraisals in a local file
 

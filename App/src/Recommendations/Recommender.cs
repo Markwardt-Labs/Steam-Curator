@@ -9,6 +9,7 @@ internal interface IRecommender
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="tags">The tags games must and must not have.</param>
+    /// <param name="traits">The traits games must and must not have.</param>
     /// <param name="name">Text that game names must contain.</param>
     /// <param name="isExcluded">Tells which games must not be suggested.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
@@ -19,6 +20,7 @@ internal interface IRecommender
     Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
         ITagFilter tags,
+        ITraitFilter traits,
         string name,
         Func<uint, bool> isExcluded,
         string country,
@@ -33,8 +35,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     private readonly int seedLimit = 12;
     private readonly int similarCount = 200;
 
-    // The store cannot search similar games by name, so a name filter needs more of them to pick from.
-    private readonly int similarCountByName = 500;
+    // The store cannot search similar games by name or trait, so those filters need more of them to pick from.
+    private readonly int similarCountNarrowed = 500;
 
     // How far down a list of similar games a match is worth half as much as the first.
     private readonly double halfWorthPosition = 25;
@@ -44,6 +46,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     public async Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
         ITagFilter tags,
+        ITraitFilter traits,
         string name,
         Func<uint, bool> isExcluded,
         string country,
@@ -51,7 +54,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
         CancellationToken cancellation = default)
     {
         bool Matches(string gameName, StoreGame? game)
-            => gameName.Contains(name, StringComparison.CurrentCultureIgnoreCase) && tags.Matches(game?.TagIds ?? []);
+            => gameName.Contains(name, StringComparison.CurrentCultureIgnoreCase) && tags.Matches(game?.TagIds ?? [])
+                && traits.Matches(game?.Traits ?? GameTraits.None);
 
         List<IGameEntry> seeds = appraised
             .Where(x => x.Appraisal >= Appraisal.Like && Matches(x.Name, x.Info))
@@ -64,6 +68,9 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
         // Taken now, so that changing the filters during the search cannot mix two sets of them.
         IReadOnlyList<int> included = tags.Included;
         IReadOnlyList<int> excluded = tags.Excluded;
+        GameTraits requiredTraits = traits.Included;
+        GameTraits forbiddenTraits = traits.Excluded;
+        bool isNarrowed = name.Length > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None;
         HashSet<uint> skipped = appraised.Select(x => x.AppId).ToHashSet();
         Dictionary<uint, (StoreGame Game, List<(string Seed, double Score)> Sources)> found = [];
         SteamStoreException? failure = null;
@@ -77,7 +84,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
             IReadOnlyList<StoreGame> similar;
             try
             {
-                similar = await store.GetSimilar(seed.AppId, included, excluded, name.Length > 0 ? similarCountByName : similarCount, country, cancellation);
+                similar = await store.GetSimilar(seed.AppId, included, excluded, isNarrowed ? similarCountNarrowed : similarCount, country, cancellation);
             }
             catch (SteamStoreException exception)
             {
@@ -96,7 +103,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
 
                 // Checked here as well, because the store only excludes a tag when it is among a game's foremost ones.
                 if (skipped.Contains(game.AppId) || isExcluded(game.AppId) || !(game.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase)
-                    && included.All(game.TagIds.Contains) && !excluded.Any(game.TagIds.Contains)))
+                    && included.All(game.TagIds.Contains) && !excluded.Any(game.TagIds.Contains)
+                    && (game.Traits & requiredTraits) == requiredTraits && (game.Traits & forbiddenTraits) == GameTraits.None))
                 {
                     continue;
                 }

@@ -42,6 +42,18 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether a wishlist button applies: Steam does not wishlist owned games, but does shared ones.</summary>
     bool CanWishlist { get; }
 
+    /// <summary>Gets whether the store says the game can be played alone.</summary>
+    bool IsSinglePlayer { get; }
+
+    /// <summary>Gets whether the store says the game can be played with or against others.</summary>
+    bool IsMultiplayer { get; }
+
+    /// <summary>Gets whether the store says the game can be played co-operatively.</summary>
+    bool IsCoOp { get; }
+
+    /// <summary>Gets whether the store marks the game as for adults only.</summary>
+    bool IsAdultOnly { get; }
+
     /// <summary>Gets Steam's wording for the reviews.</summary>
     string RatingLabel { get; }
 
@@ -153,6 +165,18 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public bool CanWishlist => !IsOwned || IsShared || IsWishlisted;
 
     /// <inheritdoc />
+    public bool IsSinglePlayer => Has(GameTraits.SinglePlayer);
+
+    /// <inheritdoc />
+    public bool IsMultiplayer => Has(GameTraits.Multiplayer);
+
+    /// <inheritdoc />
+    public bool IsCoOp => Has(GameTraits.CoOp);
+
+    /// <inheritdoc />
+    public bool IsAdultOnly => Has(GameTraits.AdultOnly);
+
+    /// <inheritdoc />
     public string RatingLabel => Info?.ReviewLabel ?? string.Empty;
 
     /// <inheritdoc />
@@ -202,6 +226,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public void RefreshTags()
         => OnPropertyChanged(nameof(TagsText));
+
+    private bool Has(GameTraits trait)
+        => Info?.Traits.HasFlag(trait) == true;
 
     partial void OnOwnedChanged(OwnedGame? value)
         => OnPropertyChanged(string.Empty);

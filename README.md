@@ -6,7 +6,7 @@
 [![Coverage](.github/badges/badge_linecoverage.svg)](.github/badges/badge_linecoverage.svg)
 
 SteamCurator is a C#/.NET 10 desktop app for sorting through Steam games. Sign in to browse your library, your
-wishlist and the whole store, filter by tags, read about a game, and wishlist or ignore it. Appraise games from
+wishlist and the whole store, filter by tags and play type, read about a game, and wishlist or ignore it. Appraise games from
 `Favorite` to `Hate` and get recommendations based on the ones you like best. It is built on
 [Avalonia](https://avaloniaui.net) and [SteamKit2](https://github.com/SteamRE/SteamKit). It keeps you signed
 in until you sign out, without ever saving your password. Its look follows the Steam client, but it is not

@@ -4,6 +4,7 @@ public sealed class RecommenderTests
 {
     private readonly Mock<ISteamStore> store = new();
     private readonly TagFilter tags = new();
+    private readonly TraitFilter traits = new();
     private readonly Recommender recommender;
 
     public RecommenderTests()
@@ -55,13 +56,35 @@ public sealed class RecommenderTests
     }
 
     [Fact]
+    public async Task BothTheSeedsAndTheSuggestionsPassTheTraitFilter()
+    {
+        traits.Choices.Single(x => x.Name == "Co-op").IncludeCommand.Execute(null);
+        traits.Choices.Single(x => x.Name == "Adults only").ExcludeCommand.Execute(null);
+        Similar(
+            1,
+            Game(100, "Together") with { Traits = GameTraits.CoOp | GameTraits.Multiplayer },
+            Game(101, "Alone") with { Traits = GameTraits.SinglePlayer },
+            Game(102, "Grown ups") with { Traits = GameTraits.CoOp | GameTraits.AdultOnly });
+        IGameEntry alone = Seed(2, "Solo favorite", Appraisal.Favorite);
+        IGameEntry together = Seed(1, "Shared favorite", Appraisal.Like);
+        together.Info = together.Info! with { Traits = GameTraits.CoOp };
+
+        RecommendationResult result = await Recommend(alone, together);
+
+        Assert.Equal(["Together"], result.Games.Select(x => x.Game.Name));
+        Assert.Equal(1, result.SeedCount);
+        store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 500, "US", It.IsAny<CancellationToken>()));
+        Verify(2, Times.Never());
+    }
+
+    [Fact]
     public async Task DrawsFromNoMoreThanTwelveGames()
     {
         List<IGameEntry> seeds = Enumerable.Range(1, 20).Select(x => Seed((uint)x, $"Game {x:00}", x > 15 ? Appraisal.Favorite : Appraisal.Like)).ToList();
         store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
-        RecommendationResult result = await recommender.Recommend(seeds, tags, string.Empty, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+        RecommendationResult result = await recommender.Recommend(seeds, tags, traits, string.Empty, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
 
         Assert.Equal(12, result.SeedCount);
         Verify(20, Times.Once());
@@ -100,7 +123,7 @@ public sealed class RecommenderTests
             Fail(appId);
         }
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => recommender.Recommend(seeds, tags, string.Empty, _ => false, "US", cancellation: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => recommender.Recommend(seeds, tags, traits, string.Empty, _ => false, "US", cancellation: TestContext.Current.CancellationToken));
 
         Assert.Equal(3, store.Invocations.Count);
     }
@@ -109,7 +132,7 @@ public sealed class RecommenderTests
         => Recommend(string.Empty, _ => false, appraised);
 
     private Task<RecommendationResult> Recommend(string name, Func<uint, bool> isExcluded, params IGameEntry[] appraised)
-        => recommender.Recommend(appraised, tags, name, isExcluded, "US", cancellation: TestContext.Current.CancellationToken);
+        => recommender.Recommend(appraised, tags, traits, name, isExcluded, "US", cancellation: TestContext.Current.CancellationToken);
 
     private IGameEntry Seed(uint appId, string name, Appraisal appraisal, params int[] tagIds)
         => new GameEntry(appId, Mock.Of<IGameActions>()) { Appraisal = appraisal, Info = Game(appId, name, tagIds) };

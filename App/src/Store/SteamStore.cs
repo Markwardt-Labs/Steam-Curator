@@ -48,13 +48,16 @@ internal interface ISteamStore
     /// <param name="term">Text the game must match, or empty for any.</param>
     /// <param name="includedTags">Tags the game must all have.</param>
     /// <param name="excludedTags">Tags the game must not have any of.</param>
+    /// <param name="requiredTraits">
+    /// Traits the game must all have. Adult only games are left out unless that trait is among them.
+    /// </param>
     /// <param name="start">The number of matches to skip, a multiple of <paramref name="count"/>.</param>
     /// <param name="count">The size of the page.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The page.</returns>
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
-    Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int start, int count, string country, CancellationToken cancellation = default);
+    Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, GameTraits requiredTraits, int start, int count, string country, CancellationToken cancellation = default);
 }
 
 /// <summary>Reads the catalog from Steam's web API and, for searches, the store's search page.</summary>
@@ -64,6 +67,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     // The most the store answers in one request; it silently drops the rest.
     private readonly int batchSize = 100;
     private readonly string assetRoot = "https://shared.akamai.steamstatic.com/store_item_assets/";
+    private readonly int adultOnlyDescriptor = 3;
+    private readonly (GameTraits Trait, int Category)[] playerCategories = [(GameTraits.SinglePlayer, 2), (GameTraits.Multiplayer, 1), (GameTraits.CoOp, 9)];
     private readonly Regex searchResult = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
 
     /// <inheritdoc />
@@ -157,7 +162,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     }
 
     /// <inheritdoc />
-    public async Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int start, int count, string country, CancellationToken cancellation = default)
+    public async Task<StoreSearchPage> Search(string term, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, GameTraits requiredTraits, int start, int count, string country, CancellationToken cancellation = default)
     {
         // category1=998 limits the results to games.
         StringBuilder url = new("https://store.steampowered.com/search/results/?infinite=1&category1=998&sort_by=Reviews_DESC&l=english");
@@ -170,6 +175,18 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         if (excludedTags.Count > 0)
         {
             url.Append("&untags=").AppendJoin(',', excludedTags);
+        }
+
+        List<int> categories = playerCategories.Where(x => requiredTraits.HasFlag(x.Trait)).Select(x => x.Category).ToList();
+        if (categories.Count > 0)
+        {
+            url.Append("&category3=").AppendJoin(',', categories);
+        }
+
+        // The store leaves adult only games out of an anonymous search unless told to ignore preferences.
+        if (requiredTraits.HasFlag(GameTraits.AdultOnly))
+        {
+            url.Append(CultureInfo.InvariantCulture, $"&ignore_preferences=1&descids={adultOnlyDescriptor}");
         }
 
         using JsonDocument document = await Fetch(url.ToString(), cancellation);
@@ -260,11 +277,24 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             AppId = (uint)Number(item, "appid")!.Value,
             Name = Text(item, "name")!,
             TagIds = Items(item, "tags").Select(tag => Number(tag, "tagid")).OfType<int>().ToList(),
+            Traits = ReadTraits(item),
             ReviewPercent = count > 0 ? Number(reviews, "percent_positive") : null,
             ReviewCount = count,
             ReviewLabel = Text(reviews, "review_score_label")
         };
     }
+
+    private GameTraits ReadTraits(JsonElement item)
+    {
+        JsonElement categories = Child(item, "categories");
+        GameTraits content = Contains(item, "content_descriptorids", adultOnlyDescriptor) ? GameTraits.AdultOnly : GameTraits.None;
+        return playerCategories
+            .Where(x => Contains(categories, "supported_player_categoryids", x.Category))
+            .Aggregate(content, (traits, x) => traits | x.Trait);
+    }
+
+    private bool Contains(JsonElement parent, string property, int value)
+        => Items(parent, property).Any(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out int number) && number == value);
 
     private StoreGameDetails ReadDetails(JsonElement item)
     {

@@ -12,6 +12,9 @@ internal sealed record StoreGame
     /// <summary>Gets the ids of the game's tags, most relevant first.</summary>
     public IReadOnlyList<int> TagIds { get; init; } = [];
 
+    /// <summary>Gets how the game is played and whom it is for.</summary>
+    public GameTraits Traits { get; init; }
+
     /// <summary>Gets the percentage of user reviews that are positive, or null if there are none.</summary>
     public int? ReviewPercent { get; init; }
 

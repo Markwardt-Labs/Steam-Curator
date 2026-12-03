@@ -49,18 +49,18 @@ public sealed class TagFilterTests
     }
 
     [Fact]
-    public void ClearingUnchoosesEverythingOnce()
+    public void ResettingUnchoosesEverythingWithoutSayingSo()
     {
         Choice("Action").IncludeCommand.Execute(null);
         Choice("Horror").ExcludeCommand.Execute(null);
         changes = 0;
 
-        filter.ClearCommand.Execute(null);
+        filter.Reset();
 
         Assert.False(filter.HasChosen);
         Assert.Empty(filter.Included);
         Assert.Empty(filter.Excluded);
-        Assert.Equal(1, changes);
+        Assert.Equal(0, changes);
     }
 
     [Fact]

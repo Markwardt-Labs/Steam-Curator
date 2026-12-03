@@ -9,6 +9,9 @@ internal interface IRecommendationHost
     /// <summary>Gets the tag filter.</summary>
     ITagFilter Tags { get; }
 
+    /// <summary>Gets the trait filter.</summary>
+    ITraitFilter Traits { get; }
+
     /// <summary>Gets the text that game names must contain.</summary>
     string NameFilter { get; }
 

@@ -63,9 +63,98 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("1 of 3 games", library.Summary);
 
-        library.Tags.ClearCommand.Execute(null);
+        library.ClearFiltersCommand.Execute(null);
         library.NameFilter = "MM";
         Assert.Equal(["Gamma"], Names());
+    }
+
+    [Fact]
+    public async Task ListsAreFilteredByIncludedAndExcludedTraitsAlongsideTags()
+    {
+        test.Trait(1, GameTraits.SinglePlayer);
+        test.Trait(2, GameTraits.Multiplayer | GameTraits.CoOp);
+        test.Trait(3, GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.AdultOnly);
+        await Open(Owned(1, "Alpha", 4), Owned(2, "Beta", 3), Owned(3, "Gamma", 2), Owned(9, "Unknown", 1));
+
+        Trait("Multiplayer").IncludeCommand.Execute(null);
+        Assert.Equal(["Beta", "Gamma"], Names());
+        Assert.Equal("2 of 4 games", library.Summary);
+
+        Trait("Adults only").ExcludeCommand.Execute(null);
+        Assert.Equal(["Beta"], Names());
+
+        // A game the store says nothing about has none of the traits.
+        library.ClearFiltersCommand.Execute(null);
+        Trait("Single-player").ExcludeCommand.Execute(null);
+        Assert.Equal(["Beta", "Unknown"], Names());
+
+        Choice("Action").IncludeCommand.Execute(null);
+        Assert.Equal(["Beta"], Names());
+        Assert.Equal(2, library.ChosenFilterCount);
+        Assert.True(library.HasChosenFilters);
+
+        library.ClearFiltersCommand.Execute(null);
+        Assert.Equal(4, library.Games.Count);
+        Assert.Equal(0, library.ChosenFilterCount);
+        Assert.False(Trait("Single-player").IsExcluded);
+    }
+
+    [Fact]
+    public async Task TraitsAreNotCarriedOverToTheNextAccount()
+    {
+        await Open();
+        Trait("Co-op").IncludeCommand.Execute(null);
+
+        await Open();
+
+        Assert.False(library.HasChosenFilters);
+        Assert.Equal(GameTraits.None, library.Traits.Included);
+    }
+
+    [Fact]
+    public async Task AllGamesRequireTraitsOfTheStoreAndLeaveExcludedOnesOutHere()
+    {
+        test.Trait(3, GameTraits.CoOp);
+        test.Trait(4, GameTraits.CoOp | GameTraits.Multiplayer);
+        test.Found(2, 3, 4);
+        await Open();
+        Trait("Co-op").IncludeCommand.Execute(null);
+        Trait("Multiplayer").ExcludeCommand.Execute(null);
+
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+
+        Assert.Equal(["Gamma"], Names());
+        Assert.Equal("Up to 2 games", library.Summary);
+        Assert.False(library.CanRetry);
+        test.Store.Verify(x => x.Search(string.Empty, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), GameTraits.CoOp, 0, 50, "CA", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task AllGamesStopReadingWhenFiltersLeaveTooFewAndCanReadFurther()
+    {
+        test.Trait(3, GameTraits.SinglePlayer);
+        test.Found(5000, 3);
+        await Open();
+        Trait("Single-player").ExcludeCommand.Execute(null);
+
+        library.ShowCommand.Execute(GameList.All);
+        await library.Searching;
+
+        Assert.Empty(library.Games);
+        Assert.Null(library.Status);
+        Assert.Null(library.ErrorMessage);
+        Assert.True(library.CanRetry);
+        Assert.Equal("Search further (500 of 5,000 searched)", library.RetryText);
+        Assert.Equal(10, Searches());
+
+        test.Found(5000, 4);
+        library.RetryCommand.Execute(null);
+        await library.Searching;
+
+        Assert.Equal(["Delta"], Names());
+        Assert.Equal("Search further (1,000 of 5,000 searched)", library.RetryText);
+        Assert.Equal(20, Searches());
     }
 
     [Fact]
@@ -83,7 +172,7 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Gamma", "Delta"], Names());
         Assert.Equal("120 games", library.Summary);
         Assert.Null(library.Status);
-        test.Store.Verify(x => x.Search("a", It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 1 })), It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 3 })), 0, 50, "CA", It.IsAny<CancellationToken>()));
+        test.Store.Verify(x => x.Search("a", It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 1 })), It.Is<IReadOnlyCollection<int>>(t => t.SequenceEqual(new[] { 3 })), GameTraits.None, 0, 50, "CA", It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -107,8 +196,8 @@ public sealed class LibraryViewModelTests
     public async Task LeavingAllGamesDuringASearchClearsItsStatus()
     {
         test.Store
-            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(async (string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, int _, string _, CancellationToken cancellation) =>
+            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, GameTraits _, int _, int _, string _, CancellationToken cancellation) =>
             {
                 await Task.Delay(Timeout.Infinite, cancellation);
                 return new StoreSearchPage { AppIds = [], Total = 0 };
@@ -128,7 +217,7 @@ public sealed class LibraryViewModelTests
     public async Task AFailedSearchIsShownAndCanBeRetried()
     {
         test.Store
-            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."));
         await Open();
 
@@ -272,18 +361,18 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task TheTagSidebarIsCollapsedUntilOpenedAndAgainForTheNextAccount()
+    public async Task TheFilterSidebarIsCollapsedUntilOpenedAndAgainForTheNextAccount()
     {
         await Open();
-        Assert.False(library.AreTagsOpen);
+        Assert.False(library.AreFiltersOpen);
 
-        library.ToggleTagsCommand.Execute(null);
+        library.ToggleFiltersCommand.Execute(null);
         library.ShowCommand.Execute(GameList.Wishlist);
         await library.RefreshCommand.ExecuteAsync(null);
-        Assert.True(library.AreTagsOpen);
+        Assert.True(library.AreFiltersOpen);
 
         library.Close();
-        Assert.False(library.AreTagsOpen);
+        Assert.False(library.AreFiltersOpen);
     }
 
     [Fact]
@@ -405,6 +494,12 @@ public sealed class LibraryViewModelTests
 
     private ITagChoice Choice(string name)
         => library.Tags.Choices.Single(x => x.Name == name);
+
+    private ITagChoice Trait(string name)
+        => library.Traits.Choices.Single(x => x.Name == name);
+
+    private int Searches()
+        => test.Store.Invocations.Count(x => x.Method.Name == nameof(ISteamStore.Search));
 
     private OwnedGame Owned(uint appId, string name, int day)
         => new() { AppId = appId, Name = name, LastPlayed = new DateTimeOffset(2026, 1, day, 12, 0, 0, TimeSpan.Zero) };

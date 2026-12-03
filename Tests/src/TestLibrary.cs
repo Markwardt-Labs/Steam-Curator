@@ -75,6 +75,12 @@ internal sealed class TestLibrary
     public void Add(uint appId, string name, int percent = 80, int reviews = 100, params int[] tags)
         => catalog[appId] = new() { AppId = appId, Name = name, ReviewPercent = percent, ReviewCount = reviews, TagIds = tags };
 
+    /// <summary>Sets how a game in the catalog is played and whom it is for.</summary>
+    /// <param name="appId">The game.</param>
+    /// <param name="traits">Its traits.</param>
+    public void Trait(uint appId, GameTraits traits)
+        => catalog[appId] = catalog[appId] with { Traits = traits };
+
     /// <summary>Builds what reading from Steam returns.</summary>
     /// <param name="games">The owned games.</param>
     /// <returns>The result.</returns>
@@ -110,6 +116,6 @@ internal sealed class TestLibrary
     /// <param name="total">The number of matches.</param>
     /// <param name="appIds">The games on the page.</param>
     public void Found(int total, params uint[] appIds)
-        => Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        => Store.Setup(x => x.Search(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<GameTraits>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
 }

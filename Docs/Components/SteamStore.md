@@ -9,12 +9,16 @@ clients, so catalog requests can never carry the sign in.
 - Tag names come from `IStoreService/GetTagList`.
 - Names, tags, ratings and details come from `IStoreBrowseService/GetItems`. It takes at most 100 games per
   request and silently drops the rest. Games the store no longer shows come back unsuccessful and unnamed.
+- How a game is played comes with it, as player category ids (2 single-player, 1 multiplayer, 9 co-op) and
+  content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
 - Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
   are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
   and demos come back whatever type is asked for, so both are checked again on arrival. It reports failure in the
   `X-eresult` header of an otherwise empty success, where 42 means nothing matched.
 - Searching all games uses the store's search page results (`store.steampowered.com/search/results`), sorted
   by reviews, which takes tags to require and to exclude. The game ids are read out of the returned HTML.
+  Player categories can only be required (`category3`, comma separated meaning all of them). Adult only games
+  are left out of an anonymous search unless `ignore_preferences=1` is sent, and `descids=3` requires them.
   Matches with no readable id are treated as an error, so a changed page does not look like an empty search.
 - Steam answers HTTP 429 after a burst of searches, so a changed filter is searched only once it has rested.
 

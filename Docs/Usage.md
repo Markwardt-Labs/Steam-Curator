@@ -40,7 +40,7 @@ Steam account's security settings.
 ## Lists
 
 The header switches between three lists and the recommendations. Each is a grid of cards showing a game's
-banner, title, rating, tags, description and screenshots, with how long you have played it and when you last did
+banner, title, type badges, rating, tags, description and screenshots, with how long you have played it and when you last did
 if it is in your library. Click a card for the game's full information, or right click it to appraise, wishlist
 or ignore the game.
 
@@ -48,7 +48,7 @@ or ignore the game.
 | --- | --- | --- |
 | `Library` | Games you own or have shared with you | Most recently played first, never played last |
 | `Wishlist` | Games you have wishlisted | Highest rated first |
-| `All games` | Every game on the store except ignored ones | Highest rated first |
+| `All games` | Every game on the store except ignored ones and, unless asked for, adults only ones | Highest rated first |
 
 The quiet `Ignored games` button at the bottom right lists the games you have ignored, by name.
 
@@ -61,6 +61,16 @@ played or not, and the games your Steam Family shares with you. Shared games are
 playtime, and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools
 are not listed.
 
+## Type badges
+
+Badges under a card's title show what the store says about the game:
+
+- `Single-player`, `Multiplayer` and `Co-op` are the store's own player categories.
+- `Adults only` marks what Steam labels as adult only sexual content. Milder nudity or mature content has no
+  badge.
+
+A game the store no longer shows has no badges.
+
 ## Pages
 
 Lists show 24 games at a time. Use `Next`, `Previous` and `First` below the grid to move between pages. Only the
@@ -69,17 +79,22 @@ the first page.
 
 ## Filtering
 
-The tags are in a sidebar on the left, collapsed each time the app starts. Click the `Filter by tag` strip to open
-it and `«` to collapse it again. Chosen tags keep filtering while it is collapsed, and the strip shows how many
+The filters are in a sidebar on the left, collapsed each time the app starts. Click the `Filters` strip to open
+it and `«` to collapse it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
 there are.
 
-Press `+` beside a tag to show only games that have it, or `−` to hide games that have it. Any number of tags
-can be chosen: a game must have all the `+` tags and none of the `−` tags. Press the same button again, or
-`Clear`, to undo. `Find a tag` narrows the tags offered, and `Search by name` narrows the games. The filters
-stay in place when you switch lists.
+The sidebar offers the four types and the store's tags. Press `+` beside one to show only games that have it, or
+`−` to hide games that have it. Any number can be chosen: a game must have all the `+` ones and none of the `−`
+ones. Press the same button again, or `Clear`, to undo. `Find a tag` narrows the tags offered, and
+`Search by name` narrows the games. The filters stay in place when you switch lists.
 
 `All games` is searched on the store, which is read further as you move through its pages. Its number of pages is
-approximate, since your ignored games are left out as they are met.
+approximate, since your ignored games are left out as they are met. Also:
+
+- Adults only games are not included unless you press `+` beside `Adults only`.
+- The store cannot exclude types, so a `−` type is applied by the app: the game count then reads `Up to`, and
+  there may be far fewer pages than shown.
+- If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
 
 ## Game information
 
@@ -88,7 +103,7 @@ screenshots, and a link to its store page. `Back to list` returns to the page an
 
 ## Appraisals
 
-Use the appraisal button on a game's card or information screen, or the card's right click menu,, to mark it
+Use the appraisal button on a game's card or information screen, or the card's right click menu, to mark it
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
@@ -103,7 +118,7 @@ press `Refresh`.
 
 ## Recommendations
 
-Open `Recommended`, choose any tags and name text as for the lists, and press `Find recommendations`. Games like
+Open `Recommended`, choose any types, tags and name text as for the lists, and press `Find recommendations`. Games like
 your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, in
 pages like the lists.
 
@@ -112,6 +127,8 @@ pages like the lists.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
 - Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be.
 - Only released games are suggested.
+- Unlike `All games`, adults only games can be suggested when Steam finds them similar. Press `−` beside
+  `Adults only` to prevent it.
 - After changing filters or appraisals, press `Find recommendations` again.
 
 ## Wishlist and ignored games

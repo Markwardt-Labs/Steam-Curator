@@ -2,10 +2,12 @@
 
 ## Flow
 
-1. Take the appraised games, reading store information for any that lack it, since filtering by tag needs it.
+1. Take the appraised games, reading store information for any that lack it, since filtering by tag or type
+   needs it.
 2. Pick the seeds: games appraised Like or higher that pass the current filters, highest appraisal first, then
    most played, at most 12.
-3. Ask the store for the released games similar to each seed, requiring the included tags.
+3. Ask the store for the released games similar to each seed, requiring the included tags. It cannot filter by
+   type or name, so more are asked for when those filters are set.
 4. Drop appraised and ignored games and anything that does not pass the filters.
 5. Merge the lists into one ranking.
 6. Read pictures and descriptions only for the page being shown, 24 at a time.

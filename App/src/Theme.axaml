@@ -184,6 +184,29 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <!-- How a game is played and whom it is for, each in its own color so that cards can be told apart at a glance. -->
+  <Style Selector="Border.trait">
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Padding" Value="6,1" />
+  </Style>
+  <Style Selector="Border.trait TextBlock">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Border.trait.single">
+    <Setter Property="Background" Value="#2F6690" />
+  </Style>
+  <Style Selector="Border.trait.multi">
+    <Setter Property="Background" Value="#4C7A2B" />
+  </Style>
+  <Style Selector="Border.trait.coop">
+    <Setter Property="Background" Value="#6E4B9E" />
+  </Style>
+  <Style Selector="Border.trait.adult">
+    <Setter Property="Background" Value="#B03A3A" />
+  </Style>
+
   <!-- The clickable part of a game's card, which should look like the card itself. -->
   <Style Selector="Button.card">
     <Setter Property="Padding" Value="0" />

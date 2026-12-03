@@ -65,12 +65,43 @@ public sealed class SteamStoreTests
         Assert.Equal("Story\n\nA sequel [sic].\n\n• One\n• Two", details.Description);
     }
 
+    [Theory]
+    [InlineData("\"categories\":{\"supported_player_categoryids\":[2,1,9,38]}", GameTraits.SinglePlayer | GameTraits.Multiplayer | GameTraits.CoOp)]
+    [InlineData("\"categories\":{\"supported_player_categoryids\":[2],\"feature_categoryids\":[1,9]}", GameTraits.SinglePlayer)]
+    [InlineData("\"content_descriptorids\":[1,3,4,5]", GameTraits.AdultOnly)]
+    [InlineData("\"content_descriptorids\":[1,2,4,5]", GameTraits.None)]
+    [InlineData("\"type\":0", GameTraits.None)]
+    public async Task ReadsHowAGameIsPlayedAndWhomItIsFor(string properties, object expected)
+    {
+        SteamStore store = Create($$$"""{"response":{"store_items":[{"success":1,"appid":1,"name":"Game",{{{properties}}}}]}}""", out _);
+
+        StoreGame game = Assert.Single(await store.GetGames([1], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal((GameTraits)expected, game.Traits);
+    }
+
+    [Theory]
+    [InlineData(GameTraits.None, "", "category3")]
+    [InlineData(GameTraits.SinglePlayer | GameTraits.CoOp, "&category3=2,9", "ignore_preferences")]
+    [InlineData(GameTraits.AdultOnly, "&ignore_preferences=1&descids=3", "category3")]
+    [InlineData(GameTraits.Multiplayer | GameTraits.AdultOnly, "&category3=1&ignore_preferences=1&descids=3", "tags=")]
+    public async Task SearchRequiresTraits(object traits, string expected, string absent)
+    {
+        SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
+
+        await store.Search("", [], [], (GameTraits)traits, 0, 50, "US", TestContext.Current.CancellationToken);
+
+        string url = Assert.Single(http.Requests).Url;
+        Assert.Contains(expected, url);
+        Assert.DoesNotContain(absent, url);
+    }
+
     [Fact]
     public async Task SearchSendsTheFiltersAndReadsTheIds()
     {
         SteamStore store = Create("""{"success":1,"total_count":80,"results_html":"<a data-ds-appid=\"10\"></a><a data-ds-appid=\"20\"></a>"}""", out FakeHttp http);
 
-        StoreSearchPage page = await store.Search("half life", [1, 2], [3], 50, 50, "CA", TestContext.Current.CancellationToken);
+        StoreSearchPage page = await store.Search("half life", [1, 2], [3], GameTraits.None, 50, 50, "CA", TestContext.Current.CancellationToken);
 
         Assert.Equal([10u, 20u], page.AppIds);
         Assert.Equal(80, page.Total);
@@ -84,7 +115,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":"none"}""", out _);
 
-        Assert.Empty((await store.Search("zzz", [], [], 0, 50, "US", TestContext.Current.CancellationToken)).AppIds);
+        Assert.Empty((await store.Search("zzz", [], [], GameTraits.None, 0, 50, "US", TestContext.Current.CancellationToken)).AppIds);
     }
 
     [Fact]
@@ -92,7 +123,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = Create("""{"success":1,"total_count":5,"results_html":"<a></a>"}""", out _);
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => store.Search("", [], [], 0, 50, "US", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.Search("", [], [], GameTraits.None, 0, 50, "US", TestContext.Current.CancellationToken));
     }
 
     [Fact]

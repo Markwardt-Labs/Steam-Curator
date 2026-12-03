@@ -149,7 +149,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host.Tags, host.NameFilter.Trim(), host.IsExcluded, host.Country, progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, host.Tags, host.Traits, host.NameFilter.Trim(), host.IsExcluded, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;

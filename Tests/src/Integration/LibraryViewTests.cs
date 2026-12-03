@@ -61,43 +61,83 @@ public sealed class LibraryViewTests
     public void TagButtonsFilterTheList()
     {
         Open();
-        Click(Find<Button>("ShowTagsButton"));
+        Click(Find<Button>("ShowFiltersButton"));
 
         Button include = Find<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
         Click(include);
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
-        Assert.True(Find<Button>("ClearTagsButton").IsEffectivelyVisible);
+        Assert.True(Find<Button>("ClearFiltersButton").IsEffectivelyVisible);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void TheTagSidebarStartsCollapsedAndOpensAndCloses()
+    public void CardsCarryABadgeForEachTraitOfTheirGame()
+    {
+        test.Trait(2, GameTraits.SinglePlayer | GameTraits.CoOp);
+        Open();
+
+        Click(Find<Button>("WishlistTab"));
+        Assert.Equal(["SINGLE-PLAYER", "CO-OP"], Badges());
+
+        test.Trait(2, GameTraits.Multiplayer | GameTraits.AdultOnly);
+        window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["MULTIPLAYER", "ADULTS ONLY"], Badges());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TraitButtonsFilterTheListAndAreCountedWhenCollapsed()
+    {
+        test.Trait(1, GameTraits.SinglePlayer);
+        Open();
+        Click(Find<Button>("ShowFiltersButton"));
+        ItemsControl traits = Find<ItemsControl>("TraitList");
+        Assert.True(traits.IsEffectivelyVisible);
+        Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adults only"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
+
+        Click(traits.GetVisualDescendants().OfType<Button>()
+            .Single(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Single-player" }));
+
+        Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
+        Click(Find<Button>("HideFiltersButton"));
+        Assert.Equal(["1"], Texts(Find<Border>("ChosenFiltersBadge")));
+
+        Click(Find<Button>("ShowFiltersButton"));
+        Click(Find<Button>("ClearFiltersButton"));
+        Assert.Equal(81, library.Games.Count);
+        Assert.False(Find<Button>("ClearFiltersButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheFilterSidebarStartsCollapsedAndOpensAndCloses()
     {
         Open();
-        Border sidebar = Find<Border>("TagSidebar");
+        Border sidebar = Find<Border>("FilterSidebar");
         double collapsed = sidebar.Bounds.Width;
         double list = Games().Bounds.Width;
         Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
-        Assert.True(Find<Button>("ShowTagsButton").IsEffectivelyVisible);
-        Assert.False(Find<Border>("ChosenTagsBadge").IsEffectivelyVisible);
+        Assert.True(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
+        Assert.False(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
         Assert.InRange(collapsed, 1, 40);
 
-        Click(Find<Button>("ShowTagsButton"));
+        Click(Find<Button>("ShowFiltersButton"));
 
         Assert.True(Find<ListBox>("TagList").IsEffectivelyVisible);
-        Assert.False(Find<Button>("ShowTagsButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         Assert.Equal(220, sidebar.Bounds.Width);
         Assert.True(Games().Bounds.Width < list);
 
         library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
         library.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
-        Click(Find<Button>("HideTagsButton"));
+        Click(Find<Button>("HideFiltersButton"));
 
         Assert.False(Find<ListBox>("TagList").IsEffectivelyVisible);
         Assert.Equal(collapsed, sidebar.Bounds.Width);
-        Border badge = Find<Border>("ChosenTagsBadge");
+        Border badge = Find<Border>("ChosenFiltersBadge");
         Assert.True(badge.IsEffectivelyVisible);
         Assert.Equal(["2"], Texts(badge));
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
@@ -311,6 +351,14 @@ public sealed class LibraryViewTests
 
     private ScrollViewer Scroller()
         => Games().FindControl<ScrollViewer>("CardScroller")!;
+
+    // The text of each badge shown on the one card of the list.
+    private IEnumerable<string?> Badges()
+    {
+        Dispatcher.UIThread.RunJobs();
+        return Games().GetVisualDescendants().OfType<WrapPanel>().Single(x => x.Name == "TraitBadges")
+            .Children.OfType<Border>().Where(x => x.IsVisible).Select(x => ((TextBlock)x.Child!).Text);
+    }
 
     private IEnumerable<Button> Cards()
         => Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("card"));
