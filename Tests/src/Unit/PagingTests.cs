@@ -31,7 +31,6 @@ public sealed class PagingTests
         await Open(60);
 
         Assert.Equal(60, library.Games.Count);
-        Assert.Equal("60 games", library.Summary);
         Assert.Equal("Page 1 of 3", library.Pager.Text);
         Assert.Equal(Ids(1, 24), Shown());
         Assert.Equal(Ids(1, 24), described.SelectMany(x => x));
@@ -127,7 +126,6 @@ public sealed class PagingTests
         await library.Searching;
 
         Assert.Equal(Ids(11, 24), Shown());
-        Assert.Equal("Up to 200 games", library.Summary);
         Assert.Equal("Page 1 of 8", library.Pager.Text);
         Assert.Equal(1, Searches());
 

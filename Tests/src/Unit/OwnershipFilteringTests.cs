@@ -119,7 +119,6 @@ public sealed class OwnershipFilteringTests
 
         library.Show(GameOwnership.Owned | GameOwnership.Shared);
         Assert.Equal(["Borrowed and wanted", "Borrowed", "Mine"], Names());
-        Assert.Equal("3 games", library.Summary);
 
         library.Show(GameOwnership.Owned | GameOwnership.Wishlisted);
         Assert.Equal(["Wanted", "Borrowed and wanted", "Mine"], Names());
@@ -136,7 +135,6 @@ public sealed class OwnershipFilteringTests
         library.Hide(GameOwnership.Wishlisted);
 
         Assert.Equal(["Borrowed"], Names());
-        Assert.Equal("1 game", library.Summary);
         Assert.Equal("Shared, no Wishlisted", library.Ownership.Summary);
     }
 
@@ -162,7 +160,6 @@ public sealed class OwnershipFilteringTests
         await library.Searching;
 
         Assert.Equal(["Borrowed", "Stranger", "Dismissed"], Names());
-        Assert.Equal("Up to 6 games", library.Summary);
     }
 
     [Fact]

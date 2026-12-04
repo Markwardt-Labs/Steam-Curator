@@ -36,7 +36,6 @@ public sealed class SignInFlowTests
         Assert.True(games.IsEffectivelyVisible);
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "Alpha");
         Assert.Contains(games.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == "2.0 h");
-        Assert.Equal("1 game", view.FindControl<TextBlock>("SummaryText")!.Text);
         window.Close();
     }
 

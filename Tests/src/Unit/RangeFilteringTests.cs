@@ -35,7 +35,6 @@ public sealed class RangeFilteringTests
         library.Appraisals.MaximumIndex = 0;
 
         Assert.Equal(["Beta", "Alpha"], Names());
-        Assert.Equal("2 of 4 games", library.Summary);
         Assert.Equal(2, library.ChosenFilterCount);
     }
 
@@ -96,7 +95,6 @@ public sealed class RangeFilteringTests
         library.Show(GameOwnership.None);
 
         Assert.Equal(["Gamma", "Beta", "Alpha"], Names());
-        Assert.Equal("3 games", library.Summary);
         Assert.Equal("All games", library.Title);
         Press(library.Price, "Under $10");
         Press(library.Rating, "80%+");
@@ -136,7 +134,6 @@ public sealed class RangeFilteringTests
         await library.Searching;
 
         Assert.Equal(["Beta"], Names());
-        Assert.Equal("1 game", library.Summary);
         StoreSearchQuery query = Assert.Single(queries);
         Assert.Equal(100, query.Count);
         Assert.Equal(20, query.MaximumPrice);
@@ -153,7 +150,6 @@ public sealed class RangeFilteringTests
         Press(library.Price, "Over $40");
         await library.Searching;
 
-        Assert.Equal("1 found so far", library.Summary);
         Assert.Equal("Search further (1,000 of 5,000 searched)", library.RetryText);
         Assert.Equal(Enumerable.Range(0, 10).Select(x => x * 100), queries.Select(x => x.Start));
         Assert.False(library.Pager.NextCommand.CanExecute(null));
@@ -175,7 +171,6 @@ public sealed class RangeFilteringTests
 
         Assert.Equal(["Beta"], Names());
         Assert.Equal([StoreSearchOrder.Newest, StoreSearchOrder.Newest], queries.Select(x => x.Order));
-        Assert.Equal("1 game", library.Summary);
         Assert.False(library.CanRetry);
     }
 

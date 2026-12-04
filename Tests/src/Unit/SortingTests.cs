@@ -39,7 +39,6 @@ public sealed class SortingTests
 
         Assert.Equal(expected.Split(','), Names());
         Assert.Equal(sort, library.Sort.Summary);
-        Assert.Equal("5 games", library.Summary);
     }
 
     [Fact]
@@ -84,7 +83,6 @@ public sealed class SortingTests
         // Gamma is among the store's matches too, but is listed once.
         Assert.Equal(["Gamma", "Alpha", "Beta", "Delta"], Names());
         Assert.Equal("All games", library.Title);
-        Assert.Equal("3 games", library.Summary);
 
         Sort("Last played");
         await library.Searching;

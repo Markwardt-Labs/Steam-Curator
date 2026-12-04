@@ -617,6 +617,25 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheMiddleOfTheTopBarShowsWhatIsBeingLoaded()
+    {
+        Open();
+        DockPanel status = Find<DockPanel>("StatusArea");
+        Assert.False(status.IsEffectivelyVisible);
+        test.ResumesSlowly();
+
+        window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.Equal("Refreshing...", Find<TextBlock>("StatusText").Text);
+        double middle = status.TranslatePoint(new(status.Bounds.Width / 2, 0), window)!.Value.X;
+        Assert.InRange(middle, (window.ClientSize.Width / 2) - 2, (window.ClientSize.Width / 2) + 2);
+        Assert.InRange(status.TranslatePoint(default, window)!.Value.Y, 0, 32);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ARefreshLeavesTheListUsableAndWhereItWasScrolled()
     {
         Open();

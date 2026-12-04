@@ -5,16 +5,6 @@
              x:ClassModifier="internal"
              x:DataType="app:ILibraryViewModel">
   <DockPanel>
-    <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" Padding="16,4">
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-        <TextBlock Name="SummaryText" Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <ProgressBar IsIndeterminate="True" Width="80" MinWidth="80" VerticalAlignment="Center" />
-          <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="12" VerticalAlignment="Center" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
     <TextBlock Name="LibraryErrorText" DockPanel.Dock="Bottom" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
                TextWrapping="Wrap" Margin="16,6" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 

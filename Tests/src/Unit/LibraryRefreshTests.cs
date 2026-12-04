@@ -41,7 +41,6 @@ public sealed class LibraryRefreshTests
         Assert.Same(beta, library.Page.Cards[1]);
         Assert.Equal(["Delta", "Beta"], library.Page.Cards.Select(x => x.Entry.Name));
         Assert.Equal(["Delta", "Beta"], Names());
-        Assert.Equal("2 games", library.Summary);
         Assert.Null(library.Status);
     }
 

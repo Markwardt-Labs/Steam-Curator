@@ -282,14 +282,12 @@ public sealed class CustomTagsTests
         Choice("Cozy").IncludeCommand.Execute(null);
 
         Assert.Equal(["Gamma", "Alpha"], Names());
-        Assert.Equal("2 games", library.Summary);
         Assert.Equal("All games", library.Title);
         Assert.Equal(1, library.ChosenFilterCount);
 
         Choice("Later").IncludeCommand.Execute(null);
 
         Assert.Equal(["Gamma"], Names());
-        Assert.Equal("1 of 2 games", library.Summary);
         test.Store.Verify(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()), Times.Never);
 
         library.ClearFiltersCommand.Execute(null);
@@ -306,7 +304,6 @@ public sealed class CustomTagsTests
         Choice("Cozy").ExcludeCommand.Execute(null);
 
         Assert.Equal(["Beta", "Gamma"], Names().Order());
-        Assert.Equal("2 of 3 games", library.Summary);
         Assert.Equal("no Cozy", library.CustomTags.Summary);
     }
 
@@ -324,7 +321,6 @@ public sealed class CustomTagsTests
         await library.Searching;
 
         Assert.Equal(["Alpha", "Gamma"], Names());
-        Assert.Equal("Up to 3 games", library.Summary);
     }
 
     [Fact]

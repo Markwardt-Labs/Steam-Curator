@@ -64,6 +64,26 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task TheLibrarysStatusSaysWhatASearchIsDoing()
+    {
+        await Open();
+        List<string?> statuses = [];
+        library.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(library.Status))
+            {
+                statuses.Add(library.Status);
+            }
+        };
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Contains("Reading your appraisals...", statuses);
+        Assert.Null(statuses[^1]);
+        Assert.Null(library.Status);
+    }
+
+    [Fact]
     public async Task IncludedCustomTagsChooseWhatIsComparedAndExcludedOnesHideSuggestionsToo()
     {
         test.Tag(1, "Cozy", 1);

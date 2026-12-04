@@ -4,7 +4,8 @@
 
 The app draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
 the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize. Once you are signed
-in it also holds `Recommend` and your account name, which opens a menu.
+in it also holds `Recommend` and your account name, which opens a menu. Its middle shows what is being loaded or
+searched for in the background, while anything is.
 
 ## Signing in
 
@@ -163,9 +164,9 @@ read further as you move through its pages. Also:
 - Without a sort, a release date range starting within the last three months, `This week` and `This month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, ownership or custom tag is applied
-  by the app: the game count then reads `Up to`, and there may be far fewer pages than shown.
-- The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown: the count
-  says how many were `found so far`, and only one more page is offered at a time.
+  by the app, and there may be far fewer pages than shown.
+- The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown, so only one
+  more page is offered at a time.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
@@ -304,7 +305,7 @@ The app reads from Steam when it starts, and again when you choose `Refresh` fro
 name or press F5. Do that after changing your games, wishlist or ignored games elsewhere, or when an error asks for
 it.
 
-You can keep using the app meanwhile; the bottom bar says what is being read. Your games as last read show at once,
+You can keep using the app meanwhile; the top bar says what is being read. Your games as last read show at once,
 and games appear in, move within and leave the shown list as answers arrive, without moving you off your page. The
 cards on screen are brought up to date too. Owned games come first, and the ones found
 through licenses or your Steam Family a little later. The store is not searched again from the start unless the

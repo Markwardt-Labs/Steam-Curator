@@ -50,10 +50,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets which page of the list is shown.</summary>
     IPager Pager { get; }
 
-    /// <summary>Gets a count of the shown games.</summary>
-    string Summary { get; }
-
-    /// <summary>Gets what is being loaded, or null when nothing is.</summary>
+    /// <summary>Gets what is being loaded or searched for in the background, or null when nothing is.</summary>
     string? Status { get; }
 
     /// <summary>Gets what last went wrong.</summary>
@@ -215,6 +212,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Pager = new Pager(Turn);
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache);
+        Recommendations.PropertyChanged += OnRecommending;
         Views = new FilterViews(this, viewStore);
         Views.PropertyChanged += OnAsking;
         TagEditor.PropertyChanged += OnAsking;
@@ -313,11 +311,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IPager Pager { get; }
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial string Summary { get; private set; } = string.Empty;
-
-    /// <inheritdoc />
-    public string? Status => SearchStatus ?? RefreshStatus;
+    public string? Status => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -456,7 +450,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         SearchStatus = null;
         RefreshStatus = null;
         ErrorMessage = null;
-        Summary = string.Empty;
         Recommendations.Reset();
         databases.Close();
     }
@@ -530,6 +523,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         // As for an appraisal. Nothing waits for this, and it reports no failures of its own.
         _ = SaveProgress();
+    }
+
+    private void OnRecommending(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(IRecommendations.IsSearching) or nameof(IRecommendations.Status))
+        {
+            OnPropertyChanged(nameof(Status));
+        }
     }
 
     private void OnAsking(object? sender, PropertyChangedEventArgs args)
@@ -1180,9 +1181,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Sort.IsOffered = list != GameList.Recommended;
         if (list == GameList.Recommended)
         {
-            Summary = string.Empty;
+            return;
         }
-        else if (!IsSearched)
+
+        if (!IsSearched)
         {
             Rebuild();
         }
@@ -1191,7 +1193,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             // Returning to results that still fit the filters, less what is known by now not to.
             kept.Clear();
             ListSearched([]);
-            SummarizeAll();
             ShowPage(0, true);
             if (IsShort(0))
             {
@@ -1290,9 +1291,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
-        (List<IGameEntry> shown, int total) = Arrange([]);
-        Games = shown;
-        Summarize(shown.Count, total);
+        Games = Arrange([]);
         ShowPage(0, true);
     }
 
@@ -1307,28 +1306,20 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         HashSet<IGameEntry> staying = [.. Games.Where(x => kept.Contains(x.AppId))];
         if (!IsSearched)
         {
-            (List<IGameEntry> shown, int total) = Arrange(staying);
-            Games = shown;
-            Summarize(shown.Count, total);
+            Games = Arrange(staying);
             ShowPage(Pager.Page, false);
         }
         else if (results is not null || IsLed)
         {
             ListSearched(staying);
-            if (results is not null)
-            {
-                SummarizeAll();
-            }
-
             ShowPage(LastFilled(Pager.Page), false);
         }
     }
 
-    private (List<IGameEntry> Shown, int Total) Arrange(HashSet<IGameEntry> staying)
+    private List<IGameEntry> Arrange(HashSet<IGameEntry> staying)
     {
-        List<IGameEntry> members = entries.Values.Where(x => staying.Contains(x) || (IsMember(x) && IsPresentable(x))).ToList();
         string name = NameFilter.Trim();
-        return (Sorted(members.Where(x => staying.Contains(x) || Passes(x, name))), members.Count);
+        return Sorted(entries.Values.Where(x => staying.Contains(x) || (IsMember(x) && IsPresentable(x) && Passes(x, name))));
     }
 
     // While refreshing, a game is not listed before there is anything to show of it.
@@ -1450,27 +1441,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private int LastFilled(int page)
         => Math.Min(page, Math.Max(0, Games.Count - 1) / Pager.PageSize);
 
-    private void Summarize(int shown, int total)
-    {
-        string noun = total == 1 ? "game" : "games";
-        Summary = shown == total ? $"{total} {noun}" : $"{shown} of {total} {noun}";
-    }
-
-    // The store's count includes games with excluded traits, ownership or custom tags, which only this machine leaves out.
-    private void SummarizeAll()
-    {
-        if (IsSiftedHere)
-        {
-            string found = Games.Count == 1 ? "game" : "games";
-            Summary = string.Create(CultureInfo.InvariantCulture, $"{Games.Count:N0} {(nextStart < allTotal ? "found so far" : found)}");
-            return;
-        }
-
-        bool isOverstated = Traits.Excluded != GameTraits.None || Ownership.Excluded != GameOwnership.None || CustomTags.Excluded.Count > 0;
-        string prefix = isOverstated && allTotal > 0 ? "Up to " : string.Empty;
-        Summary = string.Create(CultureInfo.InvariantCulture, $"{prefix}{allTotal:N0} {(allTotal == 1 ? "game" : "games")}");
-    }
-
     private void Retry()
     {
         if (CanRetry)
@@ -1505,7 +1475,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             nextStart = 0;
             allTotal = 0;
             ListSearched([]);
-            Summary = string.Empty;
             ShowPage(0, true);
         }
 
@@ -1624,7 +1593,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (results is not null)
         {
             ListSearched([.. Games.Where(x => kept.Contains(x.AppId))]);
-            SummarizeAll();
 
             // The user may have turned among the leading games while the store was first being asked.
             shown = LastFilled(isFirst ? Pager.Page : shown);

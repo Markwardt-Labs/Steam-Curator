@@ -23,7 +23,6 @@ public sealed class LibraryViewModelTests
         await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 9), new OwnedGame { AppId = 9, Name = "Never" });
 
         Assert.Equal(["Beta", "Alpha", "Never"], Names());
-        Assert.Equal("3 games", library.Summary);
         Assert.Equal("Your games", library.Title);
         Assert.Null(library.Status);
         Assert.Null(library.ErrorMessage);
@@ -51,7 +50,6 @@ public sealed class LibraryViewModelTests
 
         Choice("Puzzle").ExcludeCommand.Execute(null);
         Assert.Equal(["Alpha"], Names());
-        Assert.Equal("1 of 3 games", library.Summary);
 
         library.ClearFiltersCommand.Execute(null);
         library.Show(TestOwnership.InLibrary);
@@ -90,7 +88,6 @@ public sealed class LibraryViewModelTests
 
         Trait("Multiplayer").IncludeCommand.Execute(null);
         Assert.Equal(["Beta", "Gamma"], Names());
-        Assert.Equal("2 of 4 games", library.Summary);
 
         Trait("Adult").ExcludeCommand.Execute(null);
         Assert.Equal(["Beta"], Names());
@@ -138,7 +135,6 @@ public sealed class LibraryViewModelTests
         await library.Searching;
 
         Assert.Equal(["Gamma"], Names());
-        Assert.Equal("Up to 2 games", library.Summary);
         Assert.False(library.CanRetry);
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == string.Empty && q.RequiredTraits == GameTraits.CoOp && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
     }
@@ -182,7 +178,6 @@ public sealed class LibraryViewModelTests
         await library.Searching;
 
         Assert.Equal(["Gamma", "Epsilon", "Delta"], Names());
-        Assert.Equal("120 games", library.Summary);
         Assert.Null(library.Status);
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "a" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
             && q.RequiredTraits == GameTraits.None && q.Order == StoreSearchOrder.Rating && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
@@ -407,7 +402,6 @@ public sealed class LibraryViewModelTests
         library.Close();
 
         Assert.Empty(library.Games);
-        Assert.Empty(library.Summary);
         Assert.False(library.Tags.HasChosen);
         Assert.Equal(GameOwnership.None, library.Ownership.Included);
         await library.RefreshCommand.ExecuteAsync(null);
