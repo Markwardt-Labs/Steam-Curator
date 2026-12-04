@@ -11,7 +11,7 @@
     <Panel>
       <!-- Hidden rather than removed while details are open, so the list is where it was on returning. -->
       <Grid Name="Browser" ColumnDefinitions="Auto,*" IsVisible="{Binding IsBrowsing}">
-        <Border Name="FilterSidebar" Background="#66171A21">
+        <Border Name="FilterSidebar" Background="Transparent">
           <Panel>
             <Button Name="ShowFiltersButton" Classes="strip" AutomationProperties.Name="Show the filters"
                     Command="{Binding ToggleFiltersCommand}" IsVisible="{Binding !AreFiltersOpen}">

@@ -11,11 +11,7 @@
     <SolidColorBrush x:Key="ErrorBrush" Color="#E5645F" />
     <SolidColorBrush x:Key="WarningBrush" Color="#E0B050" />
     <SolidColorBrush x:Key="CustomTagBrush" Color="#C79BFF" />
-    <LinearGradientBrush x:Key="PageBrush" StartPoint="0%,0%" EndPoint="0%,100%">
-      <GradientStop Color="#2A475E" Offset="0" />
-      <GradientStop Color="#1B2838" Offset="0.45" />
-      <GradientStop Color="#171A21" Offset="1" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PageBrush" Color="#171A21" />
     <LinearGradientBrush x:Key="PrimaryBrush" StartPoint="0%,0%" EndPoint="100%,0%">
       <GradientStop Color="#06BFFF" Offset="0" />
       <GradientStop Color="#2D73FF" Offset="1" />
