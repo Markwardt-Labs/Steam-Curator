@@ -511,8 +511,15 @@ public sealed class LibraryViewTests
         Assert.Equal("Page 1 of 4", page.Text);
         Assert.False(Pager().FindControl<Button>("PreviousPageButton")!.IsEffectivelyEnabled);
 
+        // Arrows say nothing by themselves to a screen reader.
+        string[] buttons = ["FirstPageButton", "PreviousPageButton", "NextPageButton"];
+        Assert.Equal(["First page", "Previous page", "Next page"],
+            buttons.Select(x => Avalonia.Automation.AutomationProperties.GetName(Pager().FindControl<Button>(x)!)));
+        Rect next = Pager().FindControl<Button>("NextPageButton")!.Bounds;
+
         Scroller().Offset = new(0, 600);
         Click(Pager().FindControl<Button>("NextPageButton")!);
+        Assert.Equal(next, Pager().FindControl<Button>("NextPageButton")!.Bounds);
 
         Assert.Equal("Page 2 of 4", page.Text);
         Assert.Equal(0, Scroller().Offset.Y);

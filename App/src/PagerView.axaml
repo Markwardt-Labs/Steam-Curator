@@ -4,10 +4,23 @@
              x:Class="Markwardt.SteamCurator.PagerView"
              x:ClassModifier="internal"
              x:DataType="app:IPager">
-  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,6" IsVisible="{Binding IsNeeded}">
-    <Button Name="FirstPageButton" Content="« First" Command="{Binding FirstCommand}" />
-    <Button Name="PreviousPageButton" Content="‹ Previous" Command="{Binding PreviousCommand}" />
-    <TextBlock Name="PageText" Text="{Binding Text}" MinWidth="120" TextAlignment="Center" VerticalAlignment="Center" />
-    <Button Name="NextPageButton" Content="Next ›" Command="{Binding NextCommand}" />
-  </StackPanel>
+  <Border Name="PagerBar" Classes="pager" HorizontalAlignment="Center" Margin="0,8" IsVisible="{Binding IsNeeded}">
+    <StackPanel Orientation="Horizontal" Spacing="2">
+      <Button Name="FirstPageButton" Classes="page" ToolTip.Tip="First page" AutomationProperties.Name="First page"
+              Command="{Binding FirstCommand}">
+        <Path Data="M6,2 L2,6 L6,10 M11,2 L7,6 L11,10" />
+      </Button>
+      <Button Name="PreviousPageButton" Classes="page" ToolTip.Tip="Previous page" AutomationProperties.Name="Previous page"
+              Command="{Binding PreviousCommand}">
+        <Path Data="M8,2 L4,6 L8,10" />
+      </Button>
+      <!-- Wide enough that the arrows stay put as the numbers grow. -->
+      <TextBlock Name="PageText" Text="{Binding Text}" MinWidth="130" Margin="8,0" FontSize="12" FontWeight="SemiBold" Foreground="White"
+                 TextAlignment="Center" VerticalAlignment="Center" />
+      <Button Name="NextPageButton" Classes="page" ToolTip.Tip="Next page" AutomationProperties.Name="Next page"
+              Command="{Binding NextCommand}">
+        <Path Data="M4,2 L8,6 L4,10" />
+      </Button>
+    </StackPanel>
+  </Border>
 </UserControl>

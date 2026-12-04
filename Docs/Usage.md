@@ -88,8 +88,9 @@ No game or screenshot is hidden for its content, whatever your Steam store prefe
 
 ## Pages
 
-The grid shows 24 games at a time. Use `Next`, `Previous` and `First` below it to move between pages. Only the
-descriptions and pictures of the page you are on are downloaded. Changing a filter starts again at the first page.
+The grid shows 24 games at a time. In the bar below it, `‹` and `›` turn to the previous and next page, and `«`
+returns to the first. Only the descriptions and pictures of the page you are on are downloaded. Changing a filter
+starts again at the first page.
 
 ## Filtering
 
