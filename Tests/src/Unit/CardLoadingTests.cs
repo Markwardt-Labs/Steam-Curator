@@ -232,6 +232,80 @@ public sealed class CardLoadingTests
         Assert.Equal("Renamed", entry.Name);
     }
 
+    [Fact]
+    public async Task APosterCardLoadsNothingButItsPoster()
+    {
+        page.IsDetailed = false;
+
+        Show(1);
+
+        Assert.True(page.Cards[0].IsPoster);
+        Assert.Equal(["1 poster"], Urls());
+        Assert.True(page.Cards[0].IsLoading);
+        Arrive("1 poster");
+        await Started(2);
+        Arrive("1 header");
+        await page.Loading;
+        Assert.False(page.Cards[0].IsLoading);
+        Assert.Empty(page.Cards[0].Screenshots);
+    }
+
+    [Fact]
+    public void AGameWithoutAPosterIsStoodForByItsBanner()
+    {
+        store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), "US", It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Details(1) with { PosterUrl = null }]);
+        page.IsDetailed = false;
+
+        Show(1);
+
+        Assert.Equal(["1 header"], Urls());
+    }
+
+    [Fact]
+    public async Task ASavedCardWithoutAPosterGetsOneWhenTheStoreAnswers()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = Answers();
+        Saved(Details(1) with { PosterUrl = null });
+        page.IsDetailed = false;
+        Show(1);
+        Arrive("1 header");
+        Assert.False(page.Cards[0].IsLoading);
+
+        answer.SetResult([Details(1)]);
+        await Started(2);
+
+        Assert.Equal(["1 header", "1 poster"], Urls());
+    }
+
+    [Fact]
+    public async Task ChangingWhetherDetailsAreShownMakesTheCardsAnewWithoutAskingTheStoreAgain()
+    {
+        Show(1);
+        Arrive(CardUrls(1));
+        await page.Loading;
+        IGameCard detailed = page.Cards[0];
+        page.Rows.Extend();
+
+        page.IsDetailed = false;
+        await Started(5);
+
+        IGameCard poster = Assert.Single(page.Cards);
+        Assert.NotSame(detailed, poster);
+        Assert.True(poster.IsPoster);
+        Assert.Same(detailed.Entry, poster.Entry);
+        Assert.Equal(24, page.Rows.Count);
+        Assert.Equal("1 poster", Urls()[^1]);
+        Assert.Single(asked);
+
+        Show(1);
+        Assert.True(page.Cards[0].IsPoster);
+
+        page.IsDetailed = true;
+        Assert.False(page.Cards[0].IsPoster);
+        Assert.Single(asked);
+    }
+
     private TaskCompletionSource<IReadOnlyList<StoreGameDetails>> Answers()
     {
         TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = new();
@@ -250,6 +324,7 @@ public sealed class CardLoadingTests
             Game = new() { AppId = appId, Name = $"Game {appId}" },
             ShortDescription = $"About {appId}",
             HeaderUrl = $"{appId} header",
+            PosterUrl = $"{appId} poster",
             ScreenshotUrls = [$"{appId} a", $"{appId} b", $"{appId} c"]
         };
 

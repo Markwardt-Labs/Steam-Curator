@@ -6,8 +6,24 @@ namespace Markwardt.SteamCurator;
 /// </summary>
 internal sealed class CardGrid : Panel
 {
-    private readonly double minimumColumnWidth = 300;
+    /// <summary>Defines <see cref="IsDetailed"/>.</summary>
+    public static readonly StyledProperty<bool> IsDetailedProperty = AvaloniaProperty.Register<CardGrid, bool>(nameof(IsDetailed), true);
+
+    private readonly double detailedWidth = 300;
+    private readonly double posterWidth = 160;
     private readonly double spacing = 12;
+
+    static CardGrid()
+    {
+        AffectsMeasure<CardGrid>(IsDetailedProperty);
+    }
+
+    /// <summary>Gets or sets whether the cards give details, which need wider columns than posters alone.</summary>
+    public bool IsDetailed
+    {
+        get => GetValue(IsDetailedProperty);
+        set => SetValue(IsDetailedProperty, value);
+    }
 
     /// <summary>Gets the number of cards side by side, as last laid out.</summary>
     public int ColumnCount { get; private set; }
@@ -15,10 +31,12 @@ internal sealed class CardGrid : Panel
     /// <summary>Gets how far down the second to last row starts, as last laid out, or zero with fewer than two rows.</summary>
     public double SecondToLastRowTop { get; private set; }
 
+    private double MinimumColumnWidth => IsDetailed ? detailedWidth : posterWidth;
+
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        double width = double.IsInfinity(availableSize.Width) ? minimumColumnWidth : availableSize.Width;
+        double width = double.IsInfinity(availableSize.Width) ? MinimumColumnWidth : availableSize.Width;
         (int columns, double columnWidth) = Columns(width);
         double height = 0;
         foreach (Control[] row in Children.Chunk(columns))
@@ -61,7 +79,7 @@ internal sealed class CardGrid : Panel
 
     private (int Count, double Width) Columns(double width)
     {
-        int count = Math.Max(1, (int)((width + spacing) / (minimumColumnWidth + spacing)));
+        int count = Math.Max(1, (int)((width + spacing) / (MinimumColumnWidth + spacing)));
         return (count, Math.Max(0, (width - (spacing * (count - 1))) / count));
     }
 }

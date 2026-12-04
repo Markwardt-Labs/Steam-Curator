@@ -14,6 +14,7 @@ clients, so catalog requests can never carry the sign in.
   `include_release`. Games still to come mostly lack a price, and many a date.
 - How a game is played comes with it, as player category ids (2 singleplayer, 1 multiplayer, 9 cooperative) and
   content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
+- The upright cover art is the asset named `library_capsule`, and the wide banner `header`.
 - `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order. A file
   name gives the full picture, and with a size before its extension (`.600x338`, `.116x65`) a smaller one.
 - Trailers come from `GetItems` too, the highlights and then the others. Only adaptive streams are offered (HLS in

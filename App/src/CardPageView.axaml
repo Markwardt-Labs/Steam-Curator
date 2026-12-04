@@ -5,6 +5,16 @@
              x:Class="Markwardt.SteamCurator.CardPageView"
              x:ClassModifier="internal"
              x:DataType="app:ICardPage">
+  <UserControl.Styles>
+    <!-- A poster covers its card, so the pointer is shown by an edge drawn over it. -->
+    <Style Selector="Border.posterEdge">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="Button.card:pointerover Border.posterEdge">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
       <Button Name="CardRetryButton" DockPanel.Dock="Right" Content="Try again" Command="{Binding RetryCommand}" Margin="8,0,14,0" />
@@ -16,7 +26,7 @@
       <ItemsControl Name="CardList" ItemsSource="{Binding Cards}" Margin="0,0,14,8">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <app:CardGrid />
+            <app:CardGrid IsDetailed="{Binding IsDetailed}" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -76,7 +86,31 @@
               </Border.ContextFlyout>
 
               <Panel>
-                <DockPanel>
+                <!-- With details off, this is all there is to a card. -->
+                <Button Name="PosterButton" Classes="card" IsVisible="{Binding IsPoster}" Command="{Binding Entry.OpenCommand}"
+                        AutomationProperties.Name="{Binding Entry.Name}">
+                  <ToolTip.Tip>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Entry.Name}" />
+                      <TextBlock Text="{Binding Note}" Foreground="{DynamicResource AccentBrush}"
+                                 IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </ToolTip.Tip>
+                  <app:RatioBox Ratio="0.6667">
+                    <Border Background="{DynamicResource ChromeBrush}">
+                      <Panel>
+                        <!-- Behind the picture, so that it is only seen where there is none. -->
+                        <TextBlock Name="PosterName" Text="{Binding Entry.Name}" TextWrapping="Wrap" TextAlignment="Center"
+                                   VerticalAlignment="Center" Margin="10" IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Image Name="Poster" Source="{Binding Banner}" Stretch="Uniform" />
+                        <Border Classes="posterEdge" />
+                        <app:AppraisalMark DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                      </Panel>
+                    </Border>
+                  </app:RatioBox>
+                </Button>
+
+                <DockPanel Name="CardDetails" IsVisible="{Binding !IsPoster}">
                   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Note}" Margin="10,0,10,10" FontSize="11"
                              Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Note}"
                              IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

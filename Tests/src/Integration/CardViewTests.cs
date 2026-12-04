@@ -114,6 +114,39 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
+    public void APosterCardIsOnlyItsUprightPosterWithTheAppraisalInItsCorner()
+    {
+        GameEntry entry = new(1, actions.Object) { Appraisal = Appraisal.Love };
+        window.Show();
+        page.IsDetailed = false;
+        page.Show([(entry, string.Empty), (new GameEntry(2, actions.Object), string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        double[] loading = Heights();
+
+        // Alpha has pictures to be had, and the other none, so only its name can say which it is.
+        details.SetResult(
+        [
+            new() { Game = new() { AppId = 1, Name = "Alpha" }, PosterUrl = "poster", ScreenshotUrls = ["a", "b", "c"] },
+            new() { Game = new() { AppId = 2, Name = "Beta" } }
+        ]);
+        arrival.SetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(loading, Heights());
+        Border card = Named<Border>("Card")[0];
+        Assert.True(card.Bounds.Width < 300);
+        Assert.Equal(card.Bounds.Width * 1.5, card.Bounds.Height, 1.0);
+        Assert.All(Named<DockPanel>("CardDetails"), x => Assert.False(x.IsVisible));
+        Assert.Equal([false, true], Named<TextBlock>("PosterName").Select(x => x.IsEffectivelyVisible));
+        Border mark = Named<Border>("Mark").First(x => x.IsEffectivelyVisible);
+        Assert.Equal(new Point(card.Bounds.Width - 6, 6), mark.TranslatePoint(new(mark.Bounds.Width, 0), card)!.Value);
+        Assert.Single(Named<Border>("Mark"), x => x.IsEffectivelyVisible);
+        images.Verify(x => x.LoadThumbnail("poster", It.IsAny<int>(), It.IsAny<CancellationToken>()));
+        images.Verify(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once());
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ChangedPicturesTakeThePlaceOfTheOldWithoutALoadingBlock()
     {
         GameEntry entry = new(1, actions.Object);

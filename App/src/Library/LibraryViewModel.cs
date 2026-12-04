@@ -37,6 +37,12 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     bool AreFiltersOpen { get; }
 
     /// <summary>
+    /// Gets or sets whether the cards of both grids give their games' details, rather than only their posters. It is not
+    /// a filter, so no view keeps it.
+    /// </summary>
+    bool IsDetailed { get; set; }
+
+    /// <summary>
     /// Gets the games of the shown list that pass the filters, in the list's order. For games of the store, those read so far.
     /// </summary>
     IReadOnlyList<IGameEntry> Games { get; }
@@ -282,6 +288,18 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     [ObservableProperty]
     public partial bool AreFiltersOpen { get; private set; } = true;
+
+    /// <inheritdoc />
+    public bool IsDetailed
+    {
+        get => Page.IsDetailed;
+        set
+        {
+            Page.IsDetailed = value;
+            Recommendations.Page.IsDetailed = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <inheritdoc />
     [ObservableProperty]

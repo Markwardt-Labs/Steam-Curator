@@ -7,7 +7,7 @@ public sealed class SteamStoreTests
           {"success":1,"appid":620,"name":"Portal 2","tags":[{"tagid":1664,"weight":9},{"tagid":3859,"weight":8}],
            "reviews":{"summary_filtered":{"review_count":393682,"percent_positive":98,"review_score_label":"Overwhelmingly Positive"}},
            "basic_info":{"short_description":"Portals &amp; cake","developers":[{"name":"Valve"}],"publishers":[{"name":"Valve"}]},
-           "assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1","header":"h/header.jpg","library_hero":"l/library_hero.jpg"},
+           "assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1","header":"h/header.jpg","library_hero":"l/library_hero.jpg","library_capsule":"p/library_600x900.jpg"},
            "release":{"steam_release_date":1303171200},
            "best_purchase_option":{"formatted_final_price":"$9.99"},
            "screenshots":{"all_ages_screenshots":[{"filename":"steam/apps/620/ss_a.jpg?t=1"}]},
@@ -319,6 +319,7 @@ public sealed class SteamStoreTests
         StoreGameDetails card = Assert.Single(await store.GetCards([620], "US", TestContext.Current.CancellationToken));
 
         Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/h/header.jpg?t=1", card.HeaderUrl);
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/p/library_600x900.jpg?t=1", card.PosterUrl);
         Assert.Equal("Portals & cake", card.ShortDescription);
         Assert.StartsWith("Story", card.Description);
         Assert.Empty(card.DescriptionMarkup);

@@ -39,6 +39,12 @@
               <!-- Before the sections, which take what room is left between it and the search. -->
               <Button Name="HideFiltersButton" DockPanel.Dock="Bottom" Content="Collapse" HorizontalAlignment="Stretch" Margin="0,8,10,8"
                       FontSize="12" AutomationProperties.Name="Collapse the filters" Command="{Binding ToggleFiltersCommand}" />
+              <!-- Apart from the filters, as it changes only how games are shown. -->
+              <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="2,6,10,0">
+                <TextBlock Classes="label" Text="DETAILS" VerticalAlignment="Center" />
+                <ToggleSwitch Name="DetailToggle" Grid.Column="1" IsChecked="{Binding IsDetailed}" OnContent="" OffContent="" MinWidth="0"
+                              AutomationProperties.Name="Details" />
+              </Grid>
               <app:FilterPanelView x:Name="Filters" />
             </DockPanel>
           </Panel>

@@ -72,6 +72,36 @@ public sealed class LoadingMoreTests
     }
 
     [Fact]
+    public async Task TurningDetailsOffMakesBothGridsPostersUntilTurnedOnAgain()
+    {
+        await Open(100);
+        ReachEnd();
+        List<string?> changed = [];
+        library.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        Assert.True(library.IsDetailed);
+
+        library.IsDetailed = false;
+
+        Assert.Equal([nameof(library.IsDetailed)], changed);
+        Assert.False(library.Recommendations.Page.IsDetailed);
+        Assert.Equal(Ids(1, 24), Shown());
+        Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
+        ReachEnd();
+        Assert.Equal(Ids(1, 36), Shown());
+        Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
+
+        // It is no filter, so neither clearing the filters nor changing them turns the details back on.
+        library.ClearFilters();
+        await library.Searching;
+        Assert.False(library.IsDetailed);
+        Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
+
+        library.IsDetailed = true;
+        Assert.All(library.Page.Cards, x => Assert.False(x.IsPoster));
+        Assert.True(library.Recommendations.Page.IsDetailed);
+    }
+
+    [Fact]
     public async Task ChangingTheListOrItsFiltersStartsWithTheFirstRows()
     {
         test.Wishlist.AddRange(Ids(101, 50));

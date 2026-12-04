@@ -649,6 +649,43 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheDetailsSwitchTurnsTheGridIntoPostersAndBack()
+    {
+        window.Height = 500;
+        Open();
+        int detailed = Grid().ColumnCount;
+        ToggleSwitch toggle = Find<ToggleSwitch>("DetailToggle");
+        Assert.True(toggle.IsEffectivelyVisible);
+        Assert.True(toggle.IsChecked);
+        ScrollTo(600);
+
+        Click(toggle);
+
+        Assert.False(library.IsDetailed);
+        Assert.True(Grid().ColumnCount > detailed);
+        Assert.Equal(0, Scroller().Offset.Y);
+        Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
+
+        // Posters are shorter than the window is tall for four rows, so more than those may be loaded.
+        Assert.Equal(0, library.Page.Cards.Count % Grid().ColumnCount);
+        Assert.True(library.Page.Cards.Count >= Grid().ColumnCount * 4);
+        Assert.DoesNotContain(Cards(), x => x.IsEffectivelyVisible);
+
+        Click(CardButtons().First(x => x.IsEffectivelyVisible));
+        Assert.NotNull(library.Details);
+        library.CloseDetailsCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Click(toggle);
+
+        Assert.True(library.IsDetailed);
+        Assert.Equal(detailed, Grid().ColumnCount);
+        Assert.Equal(detailed * 4, library.Page.Cards.Count);
+        Assert.DoesNotContain(CardButtons(), x => x.Name == "PosterButton" && x.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ATallWindowLoadsRowsUntilTheSecondToLastIsBelowIt()
     {
         window.Height = 2400;
@@ -1062,6 +1099,10 @@ public sealed class LibraryViewTests
     }
 
     private IEnumerable<Button> Cards()
+        => CardButtons().Where(x => x.Name != "PosterButton");
+
+    // Each card has a button for its details and one for its poster, of which only one is shown.
+    private IEnumerable<Button> CardButtons()
         => Games().GetVisualDescendants().OfType<Button>().Where(x => x.Classes.Contains("card"));
 
     private IEnumerable<string?> Texts(Control control)

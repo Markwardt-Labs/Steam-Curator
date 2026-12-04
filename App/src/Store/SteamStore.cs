@@ -461,6 +461,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             Description = ToPlainText(Text(item, "full_description_bbcode") ?? string.Empty),
             BannerUrl = format is null || banner is null ? null : assetRoot + format.Replace("${FILENAME}", banner),
             HeaderUrl = format is null || Text(assets, "header") is not string header ? null : assetRoot + format.Replace("${FILENAME}", header),
+            PosterUrl = format is null || Text(assets, "library_capsule") is not string poster ? null : assetRoot + format.Replace("${FILENAME}", poster),
             ScreenshotUrls = Screenshots(item)
                 .Select(screenshot => Text(screenshot, "filename"))
                 .OfType<string>()

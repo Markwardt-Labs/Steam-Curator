@@ -124,6 +124,17 @@ follows from the window's width. Only the descriptions and pictures of the cards
 filter starts again at the top with four rows. Which games the store matches is always asked of the store, never
 taken from what was saved.
 
+## Details
+
+The `Details` switch at the foot of the filter sidebar, on when the app starts, chooses how both the games and the
+recommendations show. On, cards are as described above. Off, each game is only its upright cover art, more to a row,
+with its appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover
+tells the game's name, and among recommendations what it is similar to. A game without cover art shows its banner,
+or else its name.
+
+Switching starts the grid again at the top. The switch is no filter, so views, resetting and clearing leave it alone,
+and it is not kept after you close the app.
+
 ## Filtering
 
 The filters are in a sidebar on the left, open each time the app starts. Drag its right edge to make it wider or

@@ -9,6 +9,9 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <summary>Gets why the game is shown, such as what it was suggested for, or empty.</summary>
     string Note { get; }
 
+    /// <summary>Gets whether the card is only the game's poster, rather than its details.</summary>
+    bool IsPoster { get; }
+
     /// <summary>Gets whether the store's description and pictures have been asked for.</summary>
     bool IsDescribed { get; }
 
@@ -18,10 +21,10 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <summary>Gets the one paragraph summary, or the full description where the store has no summary.</summary>
     string Description { get; }
 
-    /// <summary>Gets the banner graphic, once downloaded.</summary>
+    /// <summary>Gets the picture that stands for the game, once downloaded: its banner, or on a poster card its poster.</summary>
     Bitmap? Banner { get; }
 
-    /// <summary>Gets the screenshots.</summary>
+    /// <summary>Gets the screenshots, of which a poster card has none.</summary>
     ObservableCollection<Bitmap> Screenshots { get; }
 
     /// <summary>Downloads the pictures and then shows them with what the store says. Only the first call counts.</summary>
@@ -51,11 +54,13 @@ internal interface IGameCard : INotifyPropertyChanged
 /// <param name="entry">The game.</param>
 /// <param name="note">Why the game is shown, or empty.</param>
 /// <param name="images">Downloads the pictures.</param>
-internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoader images) : ObservableObject, IGameCard
+/// <param name="isPoster">Whether the card is only the game's poster.</param>
+internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoader images, bool isPoster = false) : ObservableObject, IGameCard
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly int screenshotCount = 3;
     private readonly int screenshotWidth = 240;
+    private readonly int posterWidth = 300;
 
     // The latest showing, which the next one follows, and what it was of.
     private Task showing = Task.CompletedTask;
@@ -66,6 +71,9 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
 
     /// <inheritdoc />
     public string Note => note;
+
+    /// <inheritdoc />
+    public bool IsPoster => isPoster;
 
     /// <inheritdoc />
     public bool IsDescribed { get; private set; }
@@ -172,7 +180,7 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
 
         // A picture that could not be had leaves the old ones, which are better than a gap.
         (Bitmap? banner, List<Bitmap?> screenshots) = downloaded;
-        if ((banner is null && Header(details) is not null) || screenshots.Contains(null))
+        if ((banner is null && MainUrl(details) is not null) || screenshots.Contains(null))
         {
             banner?.Dispose();
             foreach (Bitmap? picture in screenshots)
@@ -218,11 +226,8 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
     // All at once, since the card is shown only when the last of them has arrived. Null once the card is released.
     private async Task<(Bitmap? Banner, List<Bitmap?> Screenshots)?> Download(StoreGameDetails details, CancellationToken cancellation = default)
     {
-        Task<Bitmap?> banner = Header(details) is string header
-            ? images.Load(header, cancellation)
-            : Task.FromResult<Bitmap?>(null);
-        List<Task<Bitmap?>> screenshots = details.ScreenshotUrls
-            .Take(screenshotCount)
+        Task<Bitmap?> banner = isPoster ? DownloadPoster(details, cancellation) : DownloadHeader(details, cancellation);
+        List<Task<Bitmap?>> screenshots = ScreenshotUrls(details)
             .Select(url => images.LoadThumbnail(url, screenshotWidth, cancellation))
             .ToList();
         List<Task<Bitmap?>> downloads = [banner, .. screenshots];
@@ -247,11 +252,25 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
         return (await banner, [.. await Task.WhenAll(screenshots)]);
     }
 
+    // A game without a poster, or whose poster cannot be had, is stood for by its banner.
+    private async Task<Bitmap?> DownloadPoster(StoreGameDetails details, CancellationToken cancellation = default)
+        => (details.PosterUrl is string poster ? await images.LoadThumbnail(poster, posterWidth, cancellation) : null)
+            ?? await DownloadHeader(details, cancellation);
+
+    private Task<Bitmap?> DownloadHeader(StoreGameDetails details, CancellationToken cancellation = default)
+        => Header(details) is string header ? images.Load(header, cancellation) : Task.FromResult<Bitmap?>(null);
+
     private string? Header(StoreGameDetails details)
         => details.HeaderUrl ?? details.BannerUrl;
 
+    private string? MainUrl(StoreGameDetails details)
+        => isPoster ? details.PosterUrl ?? Header(details) : Header(details);
+
+    private IEnumerable<string> ScreenshotUrls(StoreGameDetails details)
+        => isPoster ? [] : details.ScreenshotUrls.Take(screenshotCount);
+
     private IEnumerable<string?> PictureUrls(StoreGameDetails details)
-        => details.ScreenshotUrls.Take(screenshotCount).Prepend(Header(details));
+        => ScreenshotUrls(details).Prepend(MainUrl(details));
 
     private string Summarize(StoreGameDetails details)
         => details.ShortDescription.Length > 0 ? details.ShortDescription : details.Description.ReplaceLineEndings(" ");

@@ -15,6 +15,12 @@ internal interface ICardPage : INotifyPropertyChanged
     /// <summary>Gets how many cards are to be shown.</summary>
     ICardRows Rows { get; }
 
+    /// <summary>
+    /// Gets or sets whether cards give their games' details, rather than only their posters. Changing it makes the cards
+    /// anew, starting again with the first rows.
+    /// </summary>
+    bool IsDetailed { get; set; }
+
     /// <summary>Gets why descriptions and pictures could not be read, or null.</summary>
     string? ErrorMessage { get; }
 
@@ -75,6 +81,20 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public ICardRows Rows { get; } = new CardRows();
 
     /// <inheritdoc />
+    public bool IsDetailed
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                Rows.Restart();
+                Show(Cards.Take(Rows.Count).Select(x => (x.Entry, x.Note)).ToList(), country, true);
+            }
+        }
+    } = true;
+
+    /// <inheritdoc />
     [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
 
@@ -90,7 +110,9 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
         this.country = country;
         Dictionary<IGameEntry, IGameCard> shown = Cards.ToDictionary(x => x.Entry);
         List<IGameCard> wanted = games
-            .Select(x => shown.TryGetValue(x.Entry, out IGameCard? card) && card.Note == x.Note ? card : new GameCard(x.Entry, x.Note, images))
+            .Select(x => shown.TryGetValue(x.Entry, out IGameCard? card) && card.Note == x.Note && card.IsPoster != IsDetailed
+                ? card
+                : new GameCard(x.Entry, x.Note, images, !IsDetailed))
             .ToList();
         List<IGameCard> removed = Cards.Except(wanted).ToList();
         List<IGameCard> added = wanted.Except(Cards).ToList();

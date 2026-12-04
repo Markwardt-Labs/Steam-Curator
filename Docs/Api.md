@@ -19,8 +19,8 @@ earlier versions saved, to be brought in.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
-`IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is; the games and the
-recommendations each have their own. The filters are shared by them:
+`IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is and `IsDetailed` whether
+its cards are detailed or posters; the games and the recommendations each have their own. The filters are shared by them:
 `IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
 for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
