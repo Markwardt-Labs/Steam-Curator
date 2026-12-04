@@ -203,9 +203,9 @@ read, the app says why and disables the dropdown and buttons.
 ## Game information
 
 Click a game's card to open its information screen, which fills the window's width. The title and rating are at the
-top beside the game's buttons and a link to its store page. Below them, videos and screenshots and the description
-are on the left; the banner, summary, release date, developer, publisher, price and tags are on the right.
-`Back` returns to the page and place you were at.
+top beside the game's buttons and a link to its store page. Below them, videos and screenshots, the description and
+user reviews are on the left; the banner, summary, release date, developer, publisher, price and tags are on the
+right. `Back` returns to the page and place you were at.
 
 ## Videos and screenshots
 
@@ -227,6 +227,34 @@ The description under the viewer is formatted as on the game's store page, in a 
 headings, paragraphs, text styles, lists, tables, links and pictures. Its short animations play silently, over and
 over, while they are on screen. Without GStreamer they show as still pictures. Text can be selected and copied a
 paragraph at a time.
+
+## User reviews
+
+The reviews users wrote on Steam are at the foot of the information screen, 10 to a page. Above them is what the
+matching reviews come to: the verdict and share that are positive, or only their number while `Positive only` or
+`Negative only` is chosen.
+
+| Box | Chooses | Starts as |
+| --- | --- | --- |
+| Sort by | `Most helpful`, `Most recent`, `Recently updated` or `Funniest` | `Most helpful` |
+| Verdict | `All reviews`, `Positive only` or `Negative only` | `All reviews` |
+| When written | `All time`, or the past 30 days, 90 days, 6 months or year | `All time` |
+| Playtime at review | Any, under 2 hours, 2 to 10, 10 to 100 or over 100 hours | Any |
+| How the game was bought | `Steam purchases`, `All purchases` or `Other purchases`, such as keys | `Steam purchases` |
+| Language | `English` or `All languages` | `English` |
+| `Played on Steam Deck` | Only reviewers who played mostly on one | Off |
+| `Include off-topic activity` | Also periods Steam counts as review bombing | Off |
+
+Changing any of them starts again at the first page. `Reset filters` puts back all but the sort. The choices last
+until you leave the screen.
+
+`‹` and `›` below the reviews turn the page and `«` returns to the first. Pages can only be gone through in turn, and
+their number is an estimate for some choices. Long reviews are cut short until you press `Show more`. Hover a spoiler
+to read it.
+
+Steam does not give reviewers' names here: `View on Steam` opens the review in your browser, which shows who wrote
+it. Only links to Steam's own sites can be followed from a review's text. Reviews are read only; voting on them and
+writing your own are left to Steam. Steam may show anonymous readers reviews up to 10 minutes old.
 
 ## Appraisals
 

@@ -10,7 +10,8 @@ internal interface IDescriptionParser
 }
 
 /// <inheritdoc />
-internal sealed class DescriptionParser : IDescriptionParser
+/// <param name="linksOnlyToSteam">Whether only links to Steam's own sites can be followed, for what any user may have written.</param>
+internal sealed class DescriptionParser(bool linksOnlyToSteam = false) : IDescriptionParser
 {
     // An escaped character, a tag with whatever it is given, or the end of a line.
     private readonly Regex token = new(
@@ -19,6 +20,7 @@ internal sealed class DescriptionParser : IDescriptionParser
 
     private readonly Regex attribute = new("""(?<key>[\w-]+)=(?:"(?<quoted>[^"]*)"|(?<bare>\S+))""", RegexOptions.Compiled);
     private readonly Regex youTube = new("^[A-Za-z0-9_-]+", RegexOptions.Compiled);
+    private readonly string[] steamSites = ["steampowered.com", "steamcommunity.com"];
 
     // Tags that style what is shown elsewhere but add nothing here; what is inside them stays.
     private readonly HashSet<string> ignored = new(StringComparer.OrdinalIgnoreCase) { "color", "size", "expand", "dynamiclink" };
@@ -175,8 +177,12 @@ internal sealed class DescriptionParser : IDescriptionParser
 
     private Uri? Address(string? url)
         => Uri.TryCreate(url, UriKind.Absolute, out Uri? address) && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp)
+            && (!linksOnlyToSteam || IsSteam(address.IdnHost))
             ? address
             : null;
+
+    private bool IsSteam(string host)
+        => steamSites.Any(x => host.Equals(x, StringComparison.OrdinalIgnoreCase) || host.EndsWith($".{x}", StringComparison.OrdinalIgnoreCase));
 
     private int? Size(string? value)
         => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int size) && size > 0 ? size : null;

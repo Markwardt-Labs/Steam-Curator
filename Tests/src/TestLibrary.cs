@@ -21,6 +21,8 @@ internal sealed class TestLibrary
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey)
                 .Select(id => new StoreGameDetails { Game = catalog[id], ShortDescription = $"About {catalog[id].Name}", HeaderUrl = "header", ScreenshotUrls = ["a", "b", "c", "d"] })
                 .ToList());
+        Store.Setup(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreReviewPage { Reviews = [] });
         AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new Dictionary<uint, Appraisal>(Appraisals));
         ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))

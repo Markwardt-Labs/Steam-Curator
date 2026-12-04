@@ -3,7 +3,7 @@ namespace Markwardt.SteamCurator;
 /// <summary>Which page of a long list is shown, and the buttons that turn to another.</summary>
 internal interface IPager : INotifyPropertyChanged
 {
-    /// <summary>Gets the number of games on a page.</summary>
+    /// <summary>Gets the number of things on a page.</summary>
     int PageSize { get; }
 
     /// <summary>Gets the shown page, counting from zero.</summary>
@@ -32,7 +32,7 @@ internal interface IPager : INotifyPropertyChanged
 
     /// <summary>Sets what is shown.</summary>
     /// <param name="page">The page, brought into range if there is no such page.</param>
-    /// <param name="count">The number of games in all pages together.</param>
+    /// <param name="count">The number of things in all pages together.</param>
     void Show(int page, int count);
 }
 
@@ -41,15 +41,17 @@ internal sealed partial class Pager : ObservableObject, IPager
 {
     /// <summary>Initializes a new instance of the <see cref="Pager"/> class.</summary>
     /// <param name="turn">Carries out a turn to the given page, then calls <see cref="Show"/>.</param>
-    public Pager(Action<int> turn)
+    /// <param name="pageSize">The number of things on a page.</param>
+    public Pager(Action<int> turn, int pageSize = 24)
     {
+        PageSize = pageSize;
         FirstCommand = new RelayCommand(() => turn(0), () => Page > 0);
         PreviousCommand = new RelayCommand(() => turn(Page - 1), () => Page > 0);
         NextCommand = new RelayCommand(() => turn(Page + 1), () => Page + 1 < PageCount && !IsBusy);
     }
 
     /// <inheritdoc />
-    public int PageSize { get; } = 24;
+    public int PageSize { get; }
 
     /// <inheritdoc />
     public int Page { get; private set; }

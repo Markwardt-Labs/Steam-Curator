@@ -51,6 +51,13 @@ internal interface ISteamStore
     /// <returns>The page.</returns>
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
     Task<StoreSearchPage> Search(StoreSearchQuery query, CancellationToken cancellation = default);
+
+    /// <summary>Reads users' reviews of a game.</summary>
+    /// <param name="query">Which reviews to read.</param>
+    /// <param name="cancellation">Abandons the request.</param>
+    /// <returns>The page, which is empty if no review matches or there are no more.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
+    Task<StoreReviewPage> GetReviews(StoreReviewQuery query, CancellationToken cancellation = default);
 }
 
 /// <summary>Reads the catalog from Steam's web API and, for searches, the store's search page.</summary>
@@ -217,6 +224,95 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             ? throw new SteamStoreException("The Steam store search sent an unexpected response.")
             : new() { AppIds = appIds, Total = total.Value };
     }
+
+    /// <inheritdoc />
+    public async Task<StoreReviewPage> GetReviews(StoreReviewQuery query, CancellationToken cancellation = default)
+    {
+        Dictionary<string, object> input = new()
+        {
+            ["appid"] = query.AppId,
+            ["filter"] = (int)query.Sort,
+            ["review_type"] = (int)query.Kind,
+            ["purchase_type"] = query.Purchase switch { ReviewPurchase.All => 1, ReviewPurchase.Other => 2, _ => 0 },
+            ["languages"] = new[] { query.IsAllLanguages ? "all" : "english" },
+            ["filter_offtopic_activity"] = !query.IncludesOffTopic,
+            ["num_per_page"] = query.Count,
+            ["cursor"] = query.Cursor ?? "*"
+        };
+
+        // Left out, the most helpful are only taken from the last thirty days.
+        if (query.Sort == ReviewSort.Helpful)
+        {
+            input["day_range"] = 0;
+        }
+
+        // The store ignores either end of a period without the other.
+        if (query.Since is DateTimeOffset since)
+        {
+            input["date_range_start"] = since.ToUnixTimeSeconds();
+            input["date_range_end"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        }
+
+        if (query.MinimumHours is int fewest)
+        {
+            input["playtime_min_hours"] = fewest;
+        }
+
+        if (query.MaximumHours is int most)
+        {
+            input["playtime_max_hours"] = most;
+        }
+
+        if (query.IsSteamDeckOnly)
+        {
+            input["primarily_steam_deck"] = true;
+        }
+
+        using JsonDocument document = await Fetch($"https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json={Uri.EscapeDataString(JsonSerializer.Serialize(input))}", cancellation);
+        JsonElement response = Child(document.RootElement, "response");
+        JsonElement summary = Child(response, "query_summary");
+        return new()
+        {
+            Reviews = Items(response, "reviews").Select(ReadReview).ToList(),
+            Cursor = Text(response, "cursor"),
+            Total = Number(response, "total_matching") ?? 0,
+            ScoreLabel = Text(summary, "review_score_desc"),
+            Positive = Number(summary, "total_positive") ?? 0,
+            Negative = Number(summary, "total_negative") ?? 0
+        };
+    }
+
+    private StoreReview ReadReview(JsonElement item)
+    {
+        JsonElement author = Child(item, "author");
+        DateTimeOffset created = Time(item, "timestamp_created") ?? DateTimeOffset.UnixEpoch;
+        string? response = Text(item, "developer_response");
+        return new()
+        {
+            SteamId = Text(author, "steamid") ?? string.Empty,
+            Text = Text(item, "review") ?? string.Empty,
+            Language = Text(item, "language") ?? string.Empty,
+            IsPositive = Flag(item, "voted_up"),
+            Created = created,
+            Updated = Time(item, "timestamp_updated") ?? created,
+            HelpfulVotes = Number(item, "votes_up") ?? 0,
+            FunnyVotes = Number(item, "votes_funny") ?? 0,
+            Comments = Number(item, "comment_count") ?? 0,
+            ReviewerReviews = Number(author, "num_reviews") ?? 0,
+            PlayedMinutes = Number(author, "playtime_forever") ?? 0,
+            PlayedMinutesAtReview = Number(author, "playtime_at_review"),
+            IsSteamPurchase = Flag(item, "steam_purchase"),
+            IsReceivedForFree = Flag(item, "received_for_free"),
+            IsEarlyAccess = Flag(item, "written_during_early_access"),
+            IsRefunded = Flag(item, "refunded"),
+            IsSteamDeck = Flag(item, "primarily_steam_deck"),
+            Response = string.IsNullOrWhiteSpace(response) ? null : response,
+            Responded = Time(item, "timestamp_dev_responded")
+        };
+    }
+
+    private DateTimeOffset? Time(JsonElement parent, string property)
+        => Number(parent, property) is int seconds && seconds > 0 ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
 
     // The store's price steps are in US dollars, so elsewhere they would not mean the amount asked for.
     private string? SearchPrice(StoreSearchQuery query)

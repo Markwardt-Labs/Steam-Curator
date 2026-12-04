@@ -16,6 +16,9 @@ The parser follows what the store's pages make of the markup, as seen in their H
 Descriptions are written by many hands, so nothing is an error: tags the parser does not know stay as text, a tag
 closed out of order closes what is inside it, and one never closed lasts to the end. `\[` is a literal bracket.
 
+Users' reviews and developers' answers to them are read and shown the same way, except that only links to Steam's own
+sites can be followed, other links staying as their text.
+
 Pictures and animations are only taken from Steam's own servers over HTTPS. Anything else could report who reads a
 description, or have the video player open a file.
 

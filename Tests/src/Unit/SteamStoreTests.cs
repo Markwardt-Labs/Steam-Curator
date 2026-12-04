@@ -337,6 +337,113 @@ public sealed class SteamStoreTests
         Assert.Contains(expected, exception.Message);
     }
 
+    [Fact]
+    public async Task ReadsReviews()
+    {
+        SteamStore store = Create("""
+            {"response":{"query_summary":{"num_reviews":2,"review_score_desc":"Very Positive","total_positive":90,"total_negative":10},
+             "cursor":"AoJ4+b/c=","total_matching":100,"reviews":[
+              {"author":{"steamid":"76561198000000001","num_reviews":3,"playtime_forever":600,"playtime_at_review":120},"language":"french","review":"[b]Bien[/b]",
+               "timestamp_created":1700000000,"timestamp_updated":1700100000,"voted_up":true,"votes_up":5,"votes_funny":4294967295,"comment_count":2,
+               "steam_purchase":true,"received_for_free":true,"written_during_early_access":true,"refunded":true,"primarily_steam_deck":true,
+               "developer_response":"Thanks","timestamp_dev_responded":1700200000},
+              {"author":{"steamid":"2"},"review":"No","timestamp_created":1700000000,"voted_up":false}
+            ]}}
+            """, out _);
+
+        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Count = 10 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("AoJ4+b/c=", page.Cursor);
+        Assert.Equal(100, page.Total);
+        Assert.Equal("Very Positive", page.ScoreLabel);
+        Assert.Equal((90, 10), (page.Positive, page.Negative));
+        StoreReview first = page.Reviews[0];
+        Assert.Equal(
+            new StoreReview
+            {
+                SteamId = "76561198000000001",
+                Text = "[b]Bien[/b]",
+                Language = "french",
+                IsPositive = true,
+                Created = DateTimeOffset.FromUnixTimeSeconds(1700000000),
+                Updated = DateTimeOffset.FromUnixTimeSeconds(1700100000),
+                HelpfulVotes = 5,
+                FunnyVotes = 0,
+                Comments = 2,
+                ReviewerReviews = 3,
+                PlayedMinutes = 600,
+                PlayedMinutesAtReview = 120,
+                IsSteamPurchase = true,
+                IsReceivedForFree = true,
+                IsEarlyAccess = true,
+                IsRefunded = true,
+                IsSteamDeck = true,
+                Response = "Thanks",
+                Responded = DateTimeOffset.FromUnixTimeSeconds(1700200000)
+            },
+            first);
+        StoreReview second = page.Reviews[1];
+        Assert.False(second.IsPositive);
+        Assert.Equal(second.Created, second.Updated);
+        Assert.Null(second.PlayedMinutesAtReview);
+        Assert.Null(second.Response);
+    }
+
+    [Fact]
+    public async Task AsksForEveryReviewOfAllTimeByDefault()
+    {
+        SteamStore store = Create("""{"response":{}}""", out FakeHttp http);
+
+        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Count = 10 }, TestContext.Current.CancellationToken);
+
+        Assert.Empty(page.Reviews);
+        Assert.StartsWith("https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json=", http.Requests[0].Url);
+        Assert.Equal(
+            """{"appid":620,"filter":0,"review_type":0,"purchase_type":0,"languages":["english"],"filter_offtopic_activity":true,"num_per_page":10,"cursor":"*","day_range":0}""",
+            Uri.UnescapeDataString(http.Requests[0].Url.Split("input_json=")[1]));
+    }
+
+    [Fact]
+    public async Task AsksForTheReviewsChosen()
+    {
+        SteamStore store = Create("""{"response":{}}""", out FakeHttp http);
+        DateTimeOffset since = DateTimeOffset.UtcNow.AddDays(-30);
+
+        await store.GetReviews(
+            new()
+            {
+                AppId = 620,
+                Count = 10,
+                Sort = ReviewSort.Funny,
+                Kind = ReviewKind.Negative,
+                Purchase = ReviewPurchase.Other,
+                IsAllLanguages = true,
+                Since = since,
+                MinimumHours = 2,
+                MaximumHours = 10,
+                IsSteamDeckOnly = true,
+                IncludesOffTopic = true,
+                Cursor = "a+b/c="
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("+", http.Requests[0].Url);
+        using JsonDocument input = JsonDocument.Parse(Uri.UnescapeDataString(http.Requests[0].Url.Split("input_json=")[1]));
+        JsonElement root = input.RootElement;
+        Assert.Equal(3, root.GetProperty("filter").GetInt32());
+        Assert.Equal(2, root.GetProperty("review_type").GetInt32());
+        Assert.Equal(2, root.GetProperty("purchase_type").GetInt32());
+        Assert.Equal("all", root.GetProperty("languages")[0].GetString());
+        Assert.False(root.GetProperty("filter_offtopic_activity").GetBoolean());
+        Assert.Equal(since.ToUnixTimeSeconds(), root.GetProperty("date_range_start").GetInt64());
+        Assert.True(root.GetProperty("date_range_end").GetInt64() > since.ToUnixTimeSeconds());
+        Assert.Equal(2, root.GetProperty("playtime_min_hours").GetInt32());
+        Assert.Equal(10, root.GetProperty("playtime_max_hours").GetInt32());
+        Assert.True(root.GetProperty("primarily_steam_deck").GetBoolean());
+        Assert.Equal("a+b/c=", root.GetProperty("cursor").GetString());
+        Assert.False(root.TryGetProperty("day_range", out _));
+    }
+
     private SteamStore Create(string body, out FakeHttp http)
     {
         http = new(_ => (HttpStatusCode.OK, body));

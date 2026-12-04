@@ -24,6 +24,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the formatted full description, or null while there is none to show.</summary>
     IDescription? About { get; }
 
+    /// <summary>Gets the users' reviews.</summary>
+    IGameReviews Reviews { get; }
+
     /// <summary>Gets the tag names.</summary>
     IReadOnlyList<string> Tags { get; }
 
@@ -45,7 +48,7 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the address of the game's store page.</summary>
     Uri StoreUrl { get; }
 
-    /// <summary>Reads the information and then the pictures.</summary>
+    /// <summary>Reads the information and then the pictures, and beside them the reviews.</summary>
     /// <param name="cancellation">Abandons the reading.</param>
     /// <returns>A task that completes when everything available is shown.</returns>
     Task Load(CancellationToken cancellation = default);
@@ -91,6 +94,9 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
     public partial IDescription? About { get; private set; }
 
     /// <inheritdoc />
+    public IGameReviews Reviews { get; } = new GameReviews(entry.AppId, store, images, videos);
+
+    /// <inheritdoc />
     public IReadOnlyList<string> Tags => (Details?.Game.TagIds ?? []).Select(tags.Name).OfType<string>().ToList();
 
     /// <inheritdoc />
@@ -117,7 +123,22 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
     public Uri StoreUrl => new($"https://store.steampowered.com/app/{entry.AppId}/");
 
     /// <inheritdoc />
-    public async Task Load(CancellationToken cancellation = default)
+    public Task Load(CancellationToken cancellation = default)
+        => Task.WhenAll(Reviews.Load(cancellation), Read(cancellation));
+
+    /// <inheritdoc />
+    public void Close()
+    {
+        Reviews.Dispose();
+        IMediaGallery? gallery = Gallery;
+        Gallery = null;
+        gallery?.Dispose();
+        IDescription? about = About;
+        About = null;
+        about?.Dispose();
+    }
+
+    private async Task Read(CancellationToken cancellation = default)
     {
         IsLoading = true;
         try
@@ -152,17 +173,6 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         {
             IsLoading = false;
         }
-    }
-
-    /// <inheritdoc />
-    public void Close()
-    {
-        IMediaGallery? gallery = Gallery;
-        Gallery = null;
-        gallery?.Dispose();
-        IDescription? about = About;
-        About = null;
-        about?.Dispose();
     }
 
     private string Join(IReadOnlyList<string>? names)

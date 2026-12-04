@@ -25,7 +25,7 @@
                  IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
       <!-- What there is to look at and read on the left, and the facts about the game in a column beside it. -->
-      <Grid Name="Columns" ColumnSpacing="20">
+      <Grid Name="Columns" ColumnSpacing="20" RowDefinitions="Auto,Auto">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="2.2*" />
           <ColumnDefinition Width="*" MinWidth="320" MaxWidth="440" />
@@ -97,6 +97,8 @@
             </StackPanel>
           </Border>
         </StackPanel>
+
+        <app:ReviewsView x:Name="DetailsReviews" Grid.Row="1" Margin="0,24,0,0" DataContext="{Binding Reviews}" />
       </Grid>
     </StackPanel>
   </ScrollViewer>

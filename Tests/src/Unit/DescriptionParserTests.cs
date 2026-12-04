@@ -17,6 +17,21 @@ public sealed class DescriptionParserTests
     }
 
     [Fact]
+    public void FollowsOnlySteamsOwnLinksWhenToldTo()
+    {
+        string markup = "[url=https://store.steampowered.com/app/1]a[/url] [url=https://steamcommunity.com/b]b[/url] "
+            + "[url=https://evilsteampowered.com]c[/url] [url=https://steampowered.com.example.com]d[/url] [url=https://steamcommunity.com@example.com]e[/url]";
+
+        IReadOnlyList<DescriptionBlock> blocks = new DescriptionParser(linksOnlyToSteam: true).Parse(markup);
+
+        DescriptionText text = Assert.IsType<DescriptionText>(Assert.Single(blocks));
+        Assert.Equal(
+            ["https://store.steampowered.com/app/1", "https://steamcommunity.com/b"],
+            text.Spans.Where(x => x.Link is not null).Select(x => x.Link!.AbsoluteUri));
+        Assert.Equal("a b c d e", string.Concat(text.Spans.Select(x => x.Text)));
+    }
+
+    [Fact]
     public void ReadsParagraphsAndLists()
     {
         string markup = $"[h2]A[/h2][p][img src=\"{host}i.avif\" width=\"777\" height=\"126\"][/img][b]Name[/b] - Text. [/p][p align=\"center\"]Middle[/p][p][/p]"

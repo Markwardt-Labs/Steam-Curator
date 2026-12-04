@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.ReviewsView"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameReviews">
+  <StackPanel Spacing="10">
+    <TextBlock Name="ReviewsHeading" Classes="label accent" Text="USER REVIEWS" />
+
+    <WrapPanel Name="ReviewFilters" ItemSpacing="8" LineSpacing="8">
+      <ComboBox Name="ReviewSortBox" Classes="filter review" AutomationProperties.Name="Sort reviews by" ToolTip.Tip="Sort by"
+                ItemsSource="{Binding Sorts}" SelectedIndex="{Binding SortIndex}" />
+      <ComboBox Name="ReviewKindBox" Classes="filter review" AutomationProperties.Name="Review verdict" ToolTip.Tip="Verdict"
+                ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" />
+      <ComboBox Name="ReviewPeriodBox" Classes="filter review" AutomationProperties.Name="When written" ToolTip.Tip="When written"
+                ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" />
+      <ComboBox Name="ReviewPlaytimeBox" Classes="filter review" AutomationProperties.Name="Playtime at review" ToolTip.Tip="Playtime at review"
+                ItemsSource="{Binding Playtimes}" SelectedIndex="{Binding PlaytimeIndex}" />
+      <ComboBox Name="ReviewPurchaseBox" Classes="filter review" AutomationProperties.Name="How the game was bought" ToolTip.Tip="How the game was bought"
+                ItemsSource="{Binding Purchases}" SelectedIndex="{Binding PurchaseIndex}" />
+      <ComboBox Name="ReviewLanguageBox" Classes="filter review" AutomationProperties.Name="Review language" ToolTip.Tip="Language"
+                ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}" />
+      <CheckBox Name="ReviewDeckBox" Content="Played on Steam Deck" IsChecked="{Binding IsSteamDeckOnly}" FontSize="12" />
+      <CheckBox Name="ReviewOffTopicBox" Content="Include off-topic activity" IsChecked="{Binding IncludesOffTopic}" FontSize="12"
+                ToolTip.Tip="Also show reviews from periods Steam counts as review bombing" />
+      <Button Name="ReviewResetButton" Classes="link" Content="Reset filters" Command="{Binding ResetCommand}" IsVisible="{Binding IsFiltered}"
+              VerticalAlignment="Center" />
+    </WrapPanel>
+
+    <TextBlock Name="ReviewSummary" Text="{Binding Summary}" TextWrapping="Wrap"
+               IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ProgressBar Name="ReviewProgress" IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+    <TextBlock Name="ReviewEmpty" Text="No reviews match these filters." Foreground="{DynamicResource MutedBrush}" IsVisible="{Binding IsEmpty}" />
+
+    <ItemsControl Name="ReviewList" ItemsSource="{Binding Items}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="10" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="app:IReviewItem">
+          <Border Classes="review">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="1">
+                  <TextBlock Classes="verdict" Classes.positive="{Binding IsRecommended}" Text="{Binding Verdict}" />
+                  <TextBlock Classes="bound" Text="{Binding PlayedText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Classes="bound" Text="{Binding DateText}" VerticalAlignment="Top" />
+              </Grid>
+
+              <ItemsControl ItemsSource="{Binding Badges}" IsVisible="{Binding Badges.Count}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,2">
+                      <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <Border Name="ReviewBody" ClipToBounds="True" MaxHeight="{Binding BodyHeight}">
+                <app:DescriptionView DataContext="{Binding Body}" />
+              </Border>
+              <Button Classes="link expand" Content="{Binding ExpandText}" Command="{Binding ExpandCommand}" IsVisible="{Binding IsLong}"
+                      HorizontalAlignment="Left" />
+
+              <Border Classes="quote" IsVisible="{Binding Response, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="label accent" Text="{Binding ResponseHeading}" />
+                  <app:DescriptionView DataContext="{Binding Response}" />
+                </StackPanel>
+              </Border>
+
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="bound" Text="{Binding VotesText}" TextWrapping="Wrap" />
+                <HyperlinkButton Grid.Column="1" Classes="review" Content="View on Steam" NavigateUri="{Binding Url}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Below the page that is shown, which stays up when the next one cannot be read. -->
+    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Name="ReviewError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                 VerticalAlignment="Center" MaxWidth="460" />
+      <Button Name="ReviewRetryButton" Classes="action" Content="Try again" Command="{Binding RetryCommand}" />
+    </StackPanel>
+
+    <app:PagerView x:Name="ReviewPager" DataContext="{Binding Pager}" />
+  </StackPanel>
+</UserControl>

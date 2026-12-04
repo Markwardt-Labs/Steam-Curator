@@ -119,6 +119,18 @@ The store sends most pictures of descriptions only as AVIF, which the toolkit ca
 for that. ImageMagick would have done too, at about twice the size, and the system's libraries were rejected because
 Windows has none. Animations are short videos, played with GStreamer like the trailers.
 
+## Reviews a page at a time
+
+Reviews are read when a game's screen is opened, apart from the rest of it, so that neither waits for or fails with
+the other. They are not saved, since they change constantly and are only read in passing.
+
+Steam reaches a page only through the one before, so the pages cannot be jumped between. Those already passed are
+kept while the choices stand, which makes going back free. An endless list was rejected for the same reason as for
+cards, and because it would leave the filters far behind.
+
+Any user may have written a review, so its links are only followed to Steam's own sites, lest it lead somewhere
+that poses as them.
+
 ## A database for each account
 
 So that there is something to show before Steam answers, what is read of an account is saved, along with what only

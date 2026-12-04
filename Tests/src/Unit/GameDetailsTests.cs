@@ -7,7 +7,11 @@ public sealed class GameDetailsTests
     private readonly GameDetails details;
 
     public GameDetailsTests()
-        => details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), Mock.Of<IVideoPlayer>(), "US");
+    {
+        store.Setup(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreReviewPage { Reviews = [] });
+        details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), Mock.Of<IVideoPlayer>(), "US");
+    }
 
     [Fact]
     public async Task FormatsWhatTheStoreSays()
@@ -77,6 +81,25 @@ public sealed class GameDetailsTests
         await details.Load(TestContext.Current.CancellationToken);
 
         Assert.Null(details.Gallery);
+    }
+
+    [Fact]
+    public async Task ShowsReviewsEvenForAGameWithoutAStorePage()
+    {
+        store.Setup(x => x.GetReviews(It.Is<StoreReviewQuery>(q => q.AppId == 620), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreReviewPage
+            {
+                Reviews = [new() { SteamId = "7", Text = "Good.", Language = "english", IsPositive = true, Created = DateTimeOffset.UnixEpoch, Updated = DateTimeOffset.UnixEpoch }],
+                Total = 1
+            });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Single(details.Reviews.Items);
+
+        details.Close();
+
+        Assert.Empty(details.Reviews.Items);
     }
 
     private ISetup<ISteamStore, Task<StoreGameDetails?>> Returns()

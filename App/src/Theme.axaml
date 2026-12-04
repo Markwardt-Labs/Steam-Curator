@@ -510,6 +510,34 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <!-- The reviews under a game's description. -->
+  <Style Selector="ComboBox.filter.review">
+    <Setter Property="Width" Value="152" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Border.review">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="14" />
+  </Style>
+  <Style Selector="TextBlock.verdict">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="TextBlock.verdict.positive">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.link.expand">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="HyperlinkButton.review">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
   <Style Selector="ListBox.tags">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="0" />

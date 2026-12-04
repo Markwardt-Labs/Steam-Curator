@@ -2,6 +2,7 @@ global using System.Collections.Concurrent;
 global using System.Collections.ObjectModel;
 global using System.Globalization;
 global using System.Net;
+global using System.Text.Json;
 global using Avalonia;
 global using Avalonia.Controls;
 global using Avalonia.Controls.Documents;
