@@ -317,18 +317,25 @@ them in place. If they cannot be read, the app says why and disables changing ta
 ## Recommendations
 
 Press `Recommend` in the title bar, choose any types and tags, and press `Run` at the top of the sidebar. Games like
-your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, more of
-them loading as you scroll, as with the games. Press `Recommend` again to return to the games.
+a random set of those you appraised `Like` or higher are shown as cards, the ones you are likeliest to enjoy first,
+each naming the games it is similar to, more of them loading as you scroll, as with the games. Press `Recommend` again
+to return to the games.
 
 - The sidebar holds only `Type` and `Tags`, both always open, with no views, sort or search by name. Their `+` and
   `−` work as for the games, but are chosen separately: nothing is chosen to begin with, and what filters the games
   has no effect here. They are kept until you sign out or close the app.
 - Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
   them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
-- `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
+- The set is 14 games: 8 `Favorite`, 4 `Love` and 2 `Like`. What one appraisal cannot fill is made up from higher
+  appraisals, the nearest first, and failing those from lower ones. With fewer than 14 games to choose from, all are
+  used.
+- A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
+  ones, and `Love` for more than `Like`. Less than 70% positive reviews counts against it, the more the lower; 70% or
+  more, or no reviews, makes no difference.
+- Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
 - Only released games are suggested, and never ones you have appraised or ignored. Others in your library or on your
   wishlist can be.
-- After changing filters or appraisals, press `Run` again.
+- Results stay as they are until you press `Run` again, which takes in changed filters and appraisals.
 
 ## Wishlist
 

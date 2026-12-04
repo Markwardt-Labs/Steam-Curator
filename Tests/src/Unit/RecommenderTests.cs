@@ -4,12 +4,15 @@ public sealed class RecommenderTests
 {
     private readonly Mock<ISteamStore> store = new();
     private readonly RecommendationFilters choices = new();
+    private readonly Mock<Random> chance = new();
     private readonly Recommender recommender;
 
     public RecommenderTests()
     {
         choices.Tags.SetTags([new() { Id = 1, Name = "Action" }, new() { Id = 2, Name = "Puzzle" }]);
-        recommender = new(store.Object);
+        // Down the middle, so that games are drawn from in their order and no score is moved.
+        chance.Setup(x => x.NextDouble()).Returns(0.5);
+        recommender = new(store.Object, chance.Object);
     }
 
     [Fact]
@@ -78,19 +81,117 @@ public sealed class RecommenderTests
         Verify(2, Times.Never());
     }
 
-    [Fact]
-    public async Task DrawsFromNoMoreThanTwelveGames()
+    // Games appraised Favorite, Love and Like, then how many of each are drawn from.
+    [Theory]
+    [InlineData(20, 20, 20, 8, 4, 2)]
+    [InlineData(20, 1, 20, 11, 1, 2)]
+    [InlineData(8, 1, 20, 8, 1, 5)]
+    [InlineData(8, 1, 2, 8, 1, 2)]
+    [InlineData(1, 20, 20, 1, 11, 2)]
+    [InlineData(1, 5, 20, 1, 5, 8)]
+    [InlineData(20, 20, 0, 8, 6, 0)]
+    [InlineData(20, 4, 0, 10, 4, 0)]
+    [InlineData(20, 0, 0, 14, 0, 0)]
+    [InlineData(0, 0, 20, 0, 0, 14)]
+    [InlineData(0, 0, 3, 0, 0, 3)]
+    public async Task DrawsFromAShareOfEachAppraisalMakingUpWhatOneLacksFromTheOthers(
+        int favorite, int love, int like, int favoriteDrawn, int loveDrawn, int likeDrawn)
     {
-        List<IGameEntry> seeds = Enumerable.Range(1, 20).Select(x => Seed((uint)x, $"Game {x:00}", x > 15 ? Appraisal.Favorite : Appraisal.Like)).ToList();
-        store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
+        List<IGameEntry> appraised = [.. Seeds(100, favorite, Appraisal.Favorite), .. Seeds(200, love, Appraisal.Love), .. Seeds(300, like, Appraisal.Like)];
+        Nothing();
 
-        RecommendationResult result = await recommender.Recommend(seeds, choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+        RecommendationResult result = await recommender.Recommend(appraised, choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
 
-        Assert.Equal(12, result.SeedCount);
-        Verify(20, Times.Once());
-        Verify(7, Times.Once());
-        Verify(8, Times.Never());
+        List<uint> asked = Asked();
+        Assert.Equal(favoriteDrawn + loveDrawn + likeDrawn, result.SeedCount);
+        Assert.Equal(result.SeedCount, asked.Distinct().Count());
+        Assert.Equal(
+            (favoriteDrawn, loveDrawn, likeDrawn),
+            (asked.Count(x => x < 200), asked.Count(x => x is >= 200 and < 300), asked.Count(x => x >= 300)));
+    }
+
+    [Fact]
+    public async Task DrawsFromADifferentSetEachTime()
+    {
+        Recommender unsettled = new(store.Object, new Random(1));
+        List<IGameEntry> appraised = Seeds(100, 30, Appraisal.Favorite);
+        Nothing();
+        HashSet<string> sets = [];
+
+        for (int i = 0; i < 5; i++)
+        {
+            store.Invocations.Clear();
+            await unsettled.Recommend(appraised, choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+            sets.Add(string.Join(',', Asked().Order()));
+        }
+
+        Assert.Equal(5, sets.Count);
+    }
+
+    [Fact]
+    public async Task MoreMatchesAndBetterAppraisedOnesRankHigher()
+    {
+        Similar(1, Game(100, "One like"), Game(101, "Two likes"), Game(102, "Three likes"));
+        Similar(2, Game(103, "Filler"), Game(101, "Two likes"), Game(102, "Three likes"));
+        Similar(3, Game(104, "Other filler"), Game(105, "More filler"), Game(102, "Three likes"));
+        Similar(4, Game(106, "One favorite"));
+
+        // Two games appraised Like are all their share, and the third makes up for a missing Love.
+        RecommendationResult result = await Recommend(
+            Seed(1, "A", Appraisal.Like), Seed(2, "B", Appraisal.Like), Seed(3, "C", Appraisal.Like), Seed(4, "D", Appraisal.Favorite));
+
+        // A favorite's match is worth four likes.
+        Assert.Equal(["One favorite", "Three likes", "Two likes"], result.Games.Take(3).Select(x => x.Game.Name));
+    }
+
+    [Fact]
+    public async Task TheNumberOfMatchesCountsForMoreThanHowCloseTheyAre()
+    {
+        StoreGame[] filler = Enumerable.Range(1000, 150).Select(x => Game((uint)x, $"Filler {x}")).ToArray();
+        Similar(1, [Game(100, "Closest"), .. filler, Game(101, "Far down both")]);
+        Similar(2, [.. filler, Game(101, "Far down both")]);
+
+        RecommendationResult result = await Recommend(Seed(1, "A", Appraisal.Like), Seed(2, "B", Appraisal.Like));
+
+        List<string> names = result.Games.Select(x => x.Game.Name).ToList();
+        Assert.True(names.IndexOf("Far down both") < names.IndexOf("Closest"));
+    }
+
+    // The reviews of the closest game and of the next, and whether the closest stays ahead.
+    [Theory]
+    [InlineData(70, 100, true)]
+    [InlineData(75, 95, true)]
+    [InlineData(null, 100, true)]
+    [InlineData(69, 70, false)]
+    [InlineData(50, 70, false)]
+    [InlineData(30, 40, false)]
+    public async Task OnlyReviewsBelowSeventyPercentPositiveCountAgainstAGame(int? closest, int next, bool staysAhead)
+    {
+        Similar(1, Game(100, "Closest") with { ReviewPercent = closest, ReviewCount = 1000 }, Game(101, "Next") with { ReviewPercent = next, ReviewCount = 1000 });
+
+        RecommendationResult result = await Recommend(Seed(1, "Best", Appraisal.Favorite));
+
+        Assert.Equal(staysAhead ? "Closest" : "Next", result.Games[0].Game.Name);
+    }
+
+    [Fact]
+    public async Task ChanceShufflesCloseScoresButNotFarApartOnes()
+    {
+        Recommender unsettled = new(store.Object, new Random(1));
+        StoreGame twice = Game(99, "Matched twice");
+        Similar(1, [.. Enumerable.Range(100, 20).Select(x => Game((uint)x, $"Game {x}")), twice]);
+        Similar(2, twice);
+        List<IGameEntry> appraised = [Seed(1, "A", Appraisal.Like), Seed(2, "B", Appraisal.Like)];
+        HashSet<string> orders = [];
+
+        for (int i = 0; i < 5; i++)
+        {
+            RecommendationResult result = await unsettled.Recommend(appraised, choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+            Assert.Equal("Matched twice", result.Games[0].Game.Name);
+            orders.Add(string.Join(',', result.Games.Select(x => x.Game.AppId)));
+        }
+
+        Assert.Equal(5, orders.Count);
     }
 
     [Fact]
@@ -128,6 +229,17 @@ public sealed class RecommenderTests
 
         Assert.Equal(3, store.Invocations.Count);
     }
+
+    private List<IGameEntry> Seeds(int first, int count, Appraisal appraisal)
+        => Enumerable.Range(first, count).Select(x => Seed((uint)x, $"Game {x}", appraisal)).ToList();
+
+    private void Nothing()
+        => store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+    // The games whose similar games were asked for.
+    private List<uint> Asked()
+        => store.Invocations.Select(x => (uint)x.Arguments[0]).ToList();
 
     private Task<RecommendationResult> Recommend(params IGameEntry[] appraised)
         => Recommend(_ => false, appraised);

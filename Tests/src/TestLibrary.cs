@@ -40,12 +40,18 @@ internal sealed class TestLibrary
         CardCache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
 
+        // Down the middle, so that games are drawn from in their order and no score is moved.
+        Chance.Setup(x => x.NextDouble()).Returns(0.5);
+
         // The games are searched for in the store unless a filter says otherwise.
         Found(0);
     }
 
     /// <summary>Gets the mocked sign in.</summary>
     public Mock<ISteamLibrary> Library { get; } = new();
+
+    /// <summary>Gets the mocked randomness of recommendations.</summary>
+    public Mock<Random> Chance { get; } = new();
 
     /// <summary>Gets the mocked catalog.</summary>
     public Mock<ISteamStore> Store { get; } = new();
@@ -111,7 +117,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

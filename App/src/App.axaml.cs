@@ -30,7 +30,7 @@ internal sealed partial class App : Application
                 new SteamAccount(signedIn),
                 new ImageLoader(web, decoder),
                 new AppraisalStore(databases, earlier),
-                new Recommender(store),
+                new Recommender(store, Random.Shared),
                 new LibraryCache(databases, earlier),
                 new VideoPlayer(),
                 new ViewStore(databases, earlier),

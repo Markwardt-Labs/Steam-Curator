@@ -4,8 +4,9 @@ namespace Markwardt.SteamCurator;
 internal interface IRecommender
 {
     /// <summary>
-    /// Suggests released games from those Steam considers similar to the highest appraised games that pass the filters,
-    /// which apply to those games and to the suggestions alike.
+    /// Suggests released games from those Steam considers similar to a random set of the games appraised Like or higher
+    /// that pass the filters, which apply to those games and to the suggestions alike. The suggestions the user is likeliest
+    /// to enjoy come first, give or take a little chance.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="filters">What games are filtered by.</param>
@@ -26,16 +27,27 @@ internal interface IRecommender
 
 /// <inheritdoc />
 /// <param name="store">Finds similar games.</param>
-internal sealed class Recommender(ISteamStore store) : IRecommender
+/// <param name="random">Chooses the games drawn from and unsettles the ranking.</param>
+internal sealed class Recommender(ISteamStore store, Random random) : IRecommender
 {
-    private readonly int seedLimit = 12;
+    // How many games of each appraisal are drawn from, best first.
+    private readonly (Appraisal Appraisal, int Count)[] seedShares = [(Appraisal.Favorite, 8), (Appraisal.Love, 4), (Appraisal.Like, 2)];
     private readonly int similarCount = 200;
 
     // The store can only narrow similar games by tag, so a type filter needs more of them to pick from.
     private readonly int similarCountNarrowed = 500;
 
-    // How far down a list of similar games a match is worth half as much as the first.
-    private readonly double halfWorthPosition = 25;
+    // Only this much of a match's worth depends on how close it is, so that the number of matches is what counts.
+    private readonly double closenessShare = 0.25;
+
+    // How far down a list of similar games closeness has halved.
+    private readonly double halfClosenessPosition = 25;
+
+    // Games with a smaller percentage of positive reviews than this lose score, the more the further below it.
+    private readonly double unharmedPercent = 70;
+
+    // The most that chance raises or lowers a score, as a share of it.
+    private readonly double chanceShare = 0.1;
     private readonly int failureLimit = 3;
 
     /// <inheritdoc />
@@ -49,13 +61,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     {
         ITagFilter tags = filters.Tags;
         ITraitFilter traits = filters.Traits;
-        List<IGameEntry> seeds = appraised
-            .Where(x => x.Appraisal >= Appraisal.Like && tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None))
-            .OrderByDescending(x => x.Appraisal)
-            .ThenByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero)
-            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Take(seedLimit)
-            .ToList();
+        List<IGameEntry> seeds = Pick(appraised.Where(x => tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None)).ToList());
 
         // Taken now, so that changing the filters during the search cannot mix two sets of them.
         IReadOnlyList<int> included = tags.Included;
@@ -106,7 +112,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
                     found.Add(game.AppId, candidate);
                 }
 
-                candidate.Sources.Add((seed.Name, weight / (1 + (position / halfWorthPosition))));
+                double closeness = 1 / (1 + (position / halfClosenessPosition));
+                candidate.Sources.Add((seed.Name, weight * (1 - closenessShare + (closenessShare * closeness))));
             }
         }
 
@@ -120,12 +127,53 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
             SeedCount = seeds.Count,
             Problem = failure is null ? null : $"Some similar games could not be read, so these suggestions are incomplete. {failure.Message}",
             Games = found.Values
-                .OrderByDescending(x => x.Sources.Sum(source => source.Score))
-                .ThenByDescending(x => x.Game.RatingScore)
+                .OrderByDescending(x => Score(x.Game, x.Sources.Sum(source => source.Score)))
                 .ThenBy(x => x.Game.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(x => new Recommendation { Game = x.Game, SimilarTo = x.Sources.OrderByDescending(source => source.Score).Select(source => source.Seed).ToList() })
                 .ToList()
         };
+    }
+
+    // Each appraisal has its share. What one cannot fill goes to the nearest higher appraisals, then to the nearest lower.
+    private List<IGameEntry> Pick(IReadOnlyList<IGameEntry> appraised)
+    {
+        Queue<IGameEntry>[] pools = seedShares
+            .Select(share => new Queue<IGameEntry>(appraised.Where(x => x.Appraisal == share.Appraisal).OrderBy(_ => random.NextDouble())))
+            .ToArray();
+        List<IGameEntry> picked = [];
+
+        // Every share is taken before any is made up for, so that no appraisal loses its own to another.
+        int[] missing = seedShares.Select((share, tier) => share.Count - Take(pools[tier], share.Count, picked)).ToArray();
+        for (int tier = 0; tier < seedShares.Length; tier++)
+        {
+            foreach (int other in Enumerable.Range(0, tier).Reverse().Concat(Enumerable.Range(tier + 1, seedShares.Length - tier - 1)))
+            {
+                missing[tier] -= Take(pools[other], missing[tier], picked);
+            }
+        }
+
+        return picked.OrderByDescending(x => x.Appraisal).ToList();
+    }
+
+    private int Take(Queue<IGameEntry> pool, int count, List<IGameEntry> picked)
+    {
+        int taken = 0;
+        while (taken < count && pool.TryDequeue(out IGameEntry? entry))
+        {
+            picked.Add(entry);
+            taken++;
+        }
+
+        return taken;
+    }
+
+    // How likely the user is to enjoy a game, going by what it is similar to and what others made of it.
+    private double Score(StoreGame game, double similarity)
+    {
+        // Squared, so that a poorly received game falls away faster than its percentage does. No reviews say nothing.
+        double reception = game.ReviewPercent is int percent ? Math.Pow(Math.Min(percent / unharmedPercent, 1), 2) : 1;
+        double chance = 1 + (chanceShare * ((2 * random.NextDouble()) - 1));
+        return similarity * reception * chance;
     }
 
     private double Weight(Appraisal appraisal)
