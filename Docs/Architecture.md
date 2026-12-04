@@ -109,6 +109,15 @@ The trade-off is that appraisals do not follow the user to another machine.
 
 The file is written aside and moved into place, and a file that cannot be read is never written over.
 
+## Custom tags in a local file
+
+Steam has no private tags, so they are kept like appraisals, in a file of their own. A tag is known by a number that
+is never reused, so renaming one changes nothing that refers to it, and a deleted tag's number left in a saved view
+cannot come to mean another. They are read before the views, which choose among them.
+
+Since only this machine knows which games have a tag, requiring one lists the tagged games rather than searching the
+store, and hiding one filters whatever is listed.
+
 ## Ignoring follows the appraisal
 
 Ignoring is not something the user does by itself: Dislike and Hate ignore a game and every other choice, removing

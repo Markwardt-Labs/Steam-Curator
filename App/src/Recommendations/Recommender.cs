@@ -6,8 +6,9 @@ internal interface IRecommender
     /// <summary>
     /// Suggests games from those Steam considers similar to the highest appraised games that pass the filters. The tags,
     /// traits and name apply to those games and to the suggestions alike. The appraisal filter can only apply to those
-    /// games, and the rating, release date and price filters apply to the suggestions. The ownership filter is the caller's
-    /// to apply to the suggestions, through <paramref name="isExcluded"/>.
+    /// games, as the custom tag filter does, and the rating, release date and price filters apply to the suggestions. The
+    /// ownership filter, and the excluded custom tags, are the caller's to apply to the suggestions, through
+    /// <paramref name="isExcluded"/>.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="filters">What games are filtered by.</param>
@@ -59,7 +60,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
                 && traits.Matches(game?.Traits ?? GameTraits.None);
 
         List<IGameEntry> seeds = appraised
-            .Where(x => x.Appraisal >= Appraisal.Like && filters.Appraisals.Value.Contains(x.Appraisal) && Matches(x.Name, x.Info))
+            .Where(x => x.Appraisal >= Appraisal.Like && filters.Appraisals.Value.Contains(x.Appraisal) && filters.CustomTags.Matches(x.CustomTags)
+                && Matches(x.Name, x.Info))
             .OrderByDescending(x => x.Appraisal)
             .ThenByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero)
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -75,7 +77,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
         ReleaseWindow release = filters.Release.Value;
         NumberRange price = filters.Price.Value;
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
-        bool isNarrowed = name.Length > 0 || filters.Ownership.ChosenCount > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None
+        bool isNarrowed = name.Length > 0 || filters.Ownership.ChosenCount > 0 || filters.CustomTags.Excluded.Count > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None
             || !rating.IsEmpty || !release.IsEmpty || !price.IsEmpty;
         HashSet<uint> skipped = appraised.Select(x => x.AppId).ToHashSet();
         Dictionary<uint, (StoreGame Game, List<(string Seed, double Score)> Sources)> found = [];

@@ -98,7 +98,7 @@ internal sealed class ViewStore(string directory) : IViewStore
 
     // JSON can put a null wherever the types say there is none.
     private bool IsWhole(FilterSet? filters)
-        => filters is { IncludedTags: not null, ExcludedTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
+        => filters is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
             && filters.IncludedTags.Concat(filters.ExcludedTags).All(x => x is { Name: not null });
 
     private bool IsWhole(SavedViews views)

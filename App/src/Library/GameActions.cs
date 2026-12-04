@@ -19,6 +19,11 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been saved and passed on to Steam, or has failed.</returns>
     Task Appraise(IGameEntry entry, Appraisal? appraisal);
 
+    /// <summary>Gets what the game's menu of custom tags offers: each tag, to give or take away, and making a new one.</summary>
+    /// <param name="entry">The game.</param>
+    /// <returns>The items.</returns>
+    IReadOnlyList<ICustomTagToggle> CustomTagToggles(IGameEntry entry);
+
     /// <summary>Shows the game's information screen.</summary>
     /// <param name="entry">The game.</param>
     void Open(IGameEntry entry);

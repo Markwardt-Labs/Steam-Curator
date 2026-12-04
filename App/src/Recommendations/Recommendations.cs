@@ -148,8 +148,9 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             });
             // Taken now, as the other filters are, and for the suggestions only: it says nothing about what the user likes.
             Func<GameOwnership, bool> passes = host.Ownership.Snapshot();
+            HashSet<int> forbidden = [.. host.CustomTags.Excluded];
             bool IsLeftOut(uint appId)
-                => host.IsExcluded(appId) || !passes(host.OwnershipOf(appId));
+                => host.IsExcluded(appId) || !passes(host.OwnershipOf(appId)) || host.CustomTagsOf(appId).Any(x => forbidden.Contains(x.Id));
 
             RecommendationResult result = await recommender.Recommend(appraised, host, host.NameFilter.Trim(), IsLeftOut, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();

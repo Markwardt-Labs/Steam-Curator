@@ -219,8 +219,8 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["OwnershipSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([true, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["OwnershipSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal([true, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
@@ -627,7 +627,7 @@ public sealed class LibraryViewTests
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
         Assert.Equal(
-            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist"],
+            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist", "Custom tags"],
             items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
@@ -664,6 +664,87 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void CustomTagsAreMadeRenamedAndDeletedInTheFilters()
+    {
+        Open();
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "CustomTagSection");
+
+        Click(filters.FindControl<Button>("NewCustomTagButton")!);
+        TypeName("Cozy nights");
+
+        ItemsControl list = filters.FindControl<ItemsControl>("CustomTagList")!;
+        Assert.Contains("Cozy nights", Texts(list));
+
+        Click(list.GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("include")));
+        Assert.Equal([1], library.CustomTags.Included);
+        Assert.Empty(library.Games);
+
+        Button more = list.GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("more"));
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(more.Flyout);
+        Click(more);
+        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Rename"));
+        menu.Hide();
+        TypeName("Snug");
+        Assert.Contains("Snug", Texts(list));
+        Assert.DoesNotContain("Cozy nights", Texts(list));
+
+        more = list.GetVisualDescendants().OfType<Button>().Single(x => x.Classes.Contains("more"));
+        menu = Assert.IsType<MenuFlyout>(more.Flyout);
+        Click(more);
+        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Delete"));
+        menu.Hide();
+        Click(Prompt().FindControl<Button>("PromptConfirmButton")!);
+
+        Assert.Empty(library.CustomTags.Choices);
+        Assert.Equal(81, library.Games.Count);
+        Assert.Null(library.Prompt);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ACardsMenuGivesItCustomTagsWhichItThenShows()
+    {
+        test.Store.Setup(x => x.GetDetails(It.IsAny<uint>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha" }, ShortDescription = "A fine game" });
+        test.Tag(1, "Later_on");
+        Open();
+        Button card = Cards().First();
+        TextBlock shown = card.GetVisualDescendants().OfType<TextBlock>().Single(x => x.Name == "CardCustomTags");
+        Assert.False(shown.IsVisible);
+        double height = card.Bounds.Height;
+
+        MenuFlyout menu = RightClick(card);
+        MenuItem submenu = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Custom tags");
+        List<MenuItem> items = OpenSubmenu(submenu);
+        Assert.Equal(["Later_on", "New tag..."], items.Select(x => ((ICustomTagToggle)x.DataContext!).Name));
+        Assert.Equal("Later_on", Texts(items[0]).Single(x => x == "Later_on"));
+        Choose(items[0]);
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(shown.IsVisible);
+        Assert.Equal("Later_on", shown.Text);
+        Assert.Equal(height, card.Bounds.Height);
+
+        menu = RightClick(card);
+        items = OpenSubmenu(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Custom tags"));
+        Assert.True(((ICustomTagToggle)items[0].DataContext!).IsChecked);
+        Choose(items[1]);
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+        TypeName("Cozy");
+
+        Assert.Equal("Cozy, Later_on", shown.Text);
+
+        Click(card);
+        Dispatcher.UIThread.RunJobs();
+        ItemsControl tags = Find<LibraryView>("Lists").GetVisualDescendants().OfType<ItemsControl>().Single(x => x.Name == "DetailsCustomTags");
+        Assert.Equal(["Cozy", "Later_on"], Texts(tags));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheMenuKeyOpensTheMenuOfAFocusedCard()
     {
         Open();
@@ -680,6 +761,32 @@ public sealed class LibraryViewTests
         Assert.Null(library.Details);
         menu.Hide();
         window.Close();
+    }
+
+    private ViewPromptView Prompt()
+    {
+        Dispatcher.UIThread.RunJobs();
+        return window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
+    }
+
+    // Types into the prompt's name box, which should have the keyboard, and goes ahead with Enter.
+    private void TypeName(string name)
+    {
+        TextBox box = Prompt().FindControl<TextBox>("PromptNameBox")!;
+        Assert.True(box.IsEffectivelyVisible);
+        Assert.True(box.IsFocused);
+        box.SelectAll();
+        window.KeyTextInput(name);
+        Press(PhysicalKey.Enter);
+        Assert.Null(library.Prompt);
+    }
+
+    private List<MenuItem> OpenSubmenu(MenuItem submenu)
+    {
+        Dispatcher.UIThread.RunJobs();
+        submenu.IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        return Enumerable.Range(0, submenu.ItemCount).Select(x => Assert.IsType<MenuItem>(submenu.ContainerFromIndex(x))).ToList();
     }
 
     private List<MenuItem> OpenViews(ViewBarView bar)

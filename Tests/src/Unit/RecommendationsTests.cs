@@ -64,6 +64,26 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task IncludedCustomTagsChooseWhatIsComparedAndExcludedOnesHideSuggestionsToo()
+    {
+        test.Tag(1, "Cozy", 1);
+        test.Tag(2, "Seen", 100);
+        await Open();
+        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.IncludeCommand.Execute(null);
+        library.CustomTags.Choices.Single(x => x.Choice.Name == "Seen").Choice.ExcludeCommand.Execute(null);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Equal("30 suggestions", recommendations.Summary);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
+
+        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.ExcludeCommand.Execute(null);
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Equal("No game appraised Like or higher passes these filters.", recommendations.Message);
+    }
+
+    [Fact]
     public async Task UsesTheSameFiltersAsTheListsAndNotesWhenTheyChange()
     {
         await Open();

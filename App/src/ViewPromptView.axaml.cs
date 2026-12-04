@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The box over the games that asks about a view. Enter goes ahead from the name, and Escape cancels.</summary>
+/// <summary>The box over the games that asks about a view or a custom tag. Enter goes ahead from the name, and Escape cancels.</summary>
 internal sealed partial class ViewPromptView : UserControl
 {
     /// <summary>Initializes a new instance of the <see cref="ViewPromptView"/> class.</summary>

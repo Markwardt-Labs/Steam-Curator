@@ -21,7 +21,7 @@ internal sealed partial class App : Application
             HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
             string folder = Path.Combine(data, "SteamCurator");
             SteamStore store = new(web);
-            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), new LibraryCache(folder), new VideoPlayer(), new ViewStore(folder), TimeSpan.FromMilliseconds(600));
+            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), new LibraryCache(folder), new VideoPlayer(), new ViewStore(folder), new CustomTagStore(folder), TimeSpan.FromMilliseconds(600));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);

@@ -4,18 +4,20 @@
 
 1. Take the appraised games, reading store information for any that lack it, since filtering by tag or type
    needs it.
-2. Pick the seeds: games appraised Like or higher that pass the appraisal, tag, type and name filters, highest
+2. Pick the seeds: games appraised Like or higher that pass the appraisal, tag, custom tag, type and name filters, highest
    appraisal first, then most played, at most 12.
 3. Ask the store for the games similar to each seed, requiring the included tags: released ones, or those still
    to come when upcoming games are filtered for. It cannot filter by anything else, so more are asked for when
    other filters are set.
-4. Drop appraised and ignored games and anything that does not pass the ownership, tag, type, name, rating,
-   release date and price filters.
+4. Drop appraised and ignored games, those with an excluded custom tag, and anything that does not pass the
+   ownership, tag, type, name, rating, release date and price filters.
 5. Merge the lists into one ranking.
 6. Read pictures and descriptions only for the page being shown, 24 at a time.
 
 ## Choices
 
+- Required custom tags only narrow the seeds, since games new to the user rarely have any; excluded ones apply to
+  both.
 - Tags, types and name narrow what a suggestion is drawn from as well as what is suggested, since they say what
   kind of game is wanted. Ownership, rating, release date and price only narrow what is suggested: they say which
   games are worth getting now, and applied to seeds, "upcoming", a recent date or excluding owned games would leave

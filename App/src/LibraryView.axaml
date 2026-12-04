@@ -95,8 +95,8 @@
         <app:DetailsView x:Name="DetailsPage" DataContext="{Binding Details}" />
       </DockPanel>
 
-      <Panel IsVisible="{Binding Views.Prompt, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <app:ViewPromptView x:Name="Prompt" DataContext="{Binding Views.Prompt}" />
+      <Panel IsVisible="{Binding Prompt, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <app:ViewPromptView x:Name="Prompt" DataContext="{Binding Prompt}" />
       </Panel>
     </Panel>
   </DockPanel>

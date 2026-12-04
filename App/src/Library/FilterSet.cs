@@ -15,6 +15,12 @@ internal sealed record FilterSet
     /// <summary>Gets the tags games must not have any of.</summary>
     public IReadOnlyList<StoreTag> ExcludedTags { get; init; } = [];
 
+    /// <summary>Gets the ids of the custom tags games must all have.</summary>
+    public IReadOnlyList<int> IncludedCustomTags { get; init; } = [];
+
+    /// <summary>Gets the ids of the custom tags games must not have any of.</summary>
+    public IReadOnlyList<int> ExcludedCustomTags { get; init; } = [];
+
     /// <summary>Gets the traits games must all have.</summary>
     public GameTraits IncludedTraits { get; init; }
 
@@ -34,7 +40,8 @@ internal sealed record FilterSet
     public NumberRange Price { get; init; } = new();
 
     /// <summary>Gets whether nothing is filtered by.</summary>
-    public bool IsEmpty => IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
+    public bool IsEmpty => IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0
+        && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
         && Appraisals.IsEmpty && Rating.IsEmpty && Release.IsEmpty && Price.IsEmpty;
 
     /// <summary>Takes down what filters have chosen.</summary>
@@ -51,6 +58,8 @@ internal sealed record FilterSet
             ExcludedOwnership = choices.Ownership.Excluded,
             IncludedTags = Named(choices.Tags.Included),
             ExcludedTags = Named(choices.Tags.Excluded),
+            IncludedCustomTags = choices.CustomTags.Included,
+            ExcludedCustomTags = choices.CustomTags.Excluded,
             IncludedTraits = choices.Traits.Included,
             ExcludedTraits = choices.Traits.Excluded,
             Appraisals = choices.Appraisals.Value,
@@ -67,6 +76,7 @@ internal sealed record FilterSet
         choices.Ownership.Choose(IncludedOwnership, ExcludedOwnership);
         choices.Tags.Reset();
         choices.Tags.Choose(IncludedTags, ExcludedTags);
+        choices.CustomTags.Choose(IncludedCustomTags, ExcludedCustomTags);
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
         choices.Appraisals.Choose(Appraisals);
         choices.Rating.Choose(Rating);
@@ -80,9 +90,11 @@ internal sealed record FilterSet
     public bool IsChosenIn(IFilterChoices choices)
         => choices.Ownership.Included == IncludedOwnership && choices.Ownership.Excluded == ExcludedOwnership
             && choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
-            && Same(choices.Tags.Included, IncludedTags) && Same(choices.Tags.Excluded, ExcludedTags)
+            && Same(choices.Tags.Included, IncludedTags.Select(x => x.Id)) && Same(choices.Tags.Excluded, ExcludedTags.Select(x => x.Id))
+            && Same(choices.CustomTags.Included, IncludedCustomTags.Where(choices.CustomTags.IsKnown))
+            && Same(choices.CustomTags.Excluded, ExcludedCustomTags.Where(choices.CustomTags.IsKnown))
             && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.Release.Value == Release && choices.Price.Value == Price;
 
-    private bool Same(IReadOnlyList<int> ids, IReadOnlyList<StoreTag> tags)
-        => ids.Order().SequenceEqual(tags.Select(x => x.Id).Order());
+    private bool Same(IEnumerable<int> chosen, IEnumerable<int> kept)
+        => chosen.Order().SequenceEqual(kept.Order());
 }

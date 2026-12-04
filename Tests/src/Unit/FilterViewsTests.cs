@@ -388,6 +388,60 @@ public sealed class FilterViewsTests
     }
 
     [Fact]
+    public async Task AViewKeepsTheCustomTags()
+    {
+        test.Defaults = Own();
+        test.Tag(1, "Cozy", 1);
+        test.Tag(2, "Later", 2);
+        await Open();
+        CustomChoice("Cozy").IncludeCommand.Execute(null);
+        CustomChoice("Later").ExcludeCommand.Execute(null);
+        Assert.True(Views.IsChanged);
+
+        Views.SaveCommand.Execute(null);
+        await Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
+        library.ClearFiltersCommand.Execute(null);
+        Choose("Default");
+
+        Assert.Equal([1], saves[^1].Default.IncludedCustomTags);
+        Assert.Equal([2], saves[^1].Default.ExcludedCustomTags);
+        Assert.Equal([1], library.CustomTags.Included);
+        Assert.Equal([2], library.CustomTags.Excluded);
+        Assert.Equal(["Alpha"], Names());
+        Assert.False(Views.IsChanged);
+    }
+
+    [Fact]
+    public async Task TheDefaultViewAppliesItsCustomTagsFromTheStart()
+    {
+        test.Defaults = Own() with { IncludedCustomTags = [1] };
+        test.Tag(1, "Cozy", 2);
+
+        await Open();
+
+        Assert.Equal(["Beta"], Names());
+        Assert.False(Views.IsChanged);
+    }
+
+    [Fact]
+    public async Task ADeletedCustomTagDropsOutOfTheViewsThatHadIt()
+    {
+        test.Defaults = Own() with { IncludedCustomTags = [1] };
+        test.Tag(1, "Cozy", 2);
+        await Open();
+
+        library.CustomTags.Choices[0].DeleteCommand.Execute(null);
+        await library.Prompt!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(3, library.Games.Count);
+        Assert.False(Views.IsChanged);
+        Choose("Default");
+        Assert.Equal(3, library.Games.Count);
+        Assert.Equal(0, library.CustomTags.ChosenCount);
+        Assert.False(Views.IsChanged);
+    }
+
+    [Fact]
     public async Task ShowingAnotherScreenWithdrawsTheQuestion()
     {
         await Open();
@@ -445,6 +499,9 @@ public sealed class FilterViewsTests
 
     private ITagChoice TagChoice(string name)
         => library.Tags.Choices.Single(x => x.Name == name);
+
+    private ITagChoice CustomChoice(string name)
+        => library.CustomTags.Choices.Single(x => x.Choice.Name == name).Choice;
 
     private IEnumerable<string> Names()
         => library.Games.Select(x => x.Name);

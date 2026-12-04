@@ -160,6 +160,42 @@
         </StackPanel>
       </Expander>
 
+      <Expander Name="CustomTagSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="CUSTOM TAGS" />
+            <TextBlock Classes="summary" Text="{Binding CustomTags.Summary}" ToolTip.Tip="{Binding CustomTags.Summary}"
+                       IsVisible="{Binding CustomTags.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="6">
+          <ItemsControl Name="CustomTagList" ItemsSource="{Binding CustomTags.Choices}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Spacing="4" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:ICustomTagChoice">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <ContentControl Content="{Binding Choice}" ContentTemplate="{StaticResource FilterChoice}" />
+                  <Button Grid.Column="1" Classes="tag more" Content="…" ToolTip.Tip="Rename or delete"
+                          AutomationProperties.Name="{Binding Choice.Name, StringFormat='Rename or delete {0}'}">
+                    <Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem Header="Rename" Command="{Binding RenameCommand}" />
+                        <MenuItem Header="Delete" Command="{Binding DeleteCommand}" />
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Name="NewCustomTagButton" Classes="chip" Content="New tag" Command="{Binding CustomTags.CreateCommand}" />
+        </StackPanel>
+      </Expander>
+
       <Expander Name="TagSection" Classes="filter">
         <Expander.Header>
           <StackPanel Margin="0,4">

@@ -10,6 +10,9 @@ internal sealed class TestChoices : IFilterChoices
     public ITagFilter Tags { get; } = new TagFilter();
 
     /// <inheritdoc />
+    public ICustomTagFilter CustomTags { get; } = new CustomTagFilter(new CustomTags(Mock.Of<ICustomTagStore>()));
+
+    /// <inheritdoc />
     public ITraitFilter Traits { get; } = new TraitFilter();
 
     /// <inheritdoc />

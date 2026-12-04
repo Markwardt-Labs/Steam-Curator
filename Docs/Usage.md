@@ -43,20 +43,21 @@ Steam account's security settings.
 
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
-the game's full information. To appraise or wishlist the game, right click its card, or focus the card and press
-the Menu key. The information screen has buttons for the same.
+the game's full information. To appraise, wishlist or tag the game, right click its card, or focus the card and
+press the Menu key. The information screen has buttons to appraise and wishlist.
 
 A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
 the page. All are the same height, so long names, tags and descriptions are cut short.
 
 The filters decide which games it holds and how they are ordered:
 
-| `Ownership` and `Appraisal` | Shows | Order |
+| `Ownership`, `Appraisal` and custom tags | Shows | Order |
 | --- | --- | --- |
-| Neither asks for anything | Every game on the store | Highest rated first, unless a release date filter says otherwise |
+| No `+` ownership or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
 | `+` on `Wishlisted`, alone or with others | Your wishlist, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised and ignored games | Highest rated first |
+| A `+` custom tag, without `+` ownership | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
@@ -109,10 +110,11 @@ what is chosen in it even while closed.
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
 | `Release date` | Earliest and latest release date | `This year`, `This month`, `This week`, `Upcoming` |
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
+| `Custom tags` | Your own tags to require or hide | |
 | `Tags` | Store tags to require or hide | |
 
-- Press `+` beside a type or tag to show only games that have it, or `−` to hide games that have it: a game must
-  have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
+- Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
+  game must have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
 - Under `Ownership` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
   library. It must still be none of the `−` ones.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
@@ -126,13 +128,13 @@ what is chosen in it even while closed.
 `Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose everything and empty
 it. The filters stay in place on the recommendation screen.
 
-Unless `Ownership` has a `+` or `Appraisal` is set, the games are searched on the store, which is read further as
+Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is read further as
 you move through its pages. Also:
 
 - A release date range starting within the last three months, `This week` and `This month` among them, lists the
   newest first, and `Upcoming` the soonest first.
-- The store cannot exclude types and does not know what is yours, so a `−` type or ownership is applied by the
-  app: the game count then reads `Up to`, and there may be far fewer pages than shown.
+- The store cannot exclude types and does not know what is yours, so a `−` type, ownership or custom tag is applied
+  by the app: the game count then reads `Up to`, and there may be far fewer pages than shown.
 - The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown: the count
   says how many were `found so far`, and only one more page is offered at a time.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
@@ -230,6 +232,29 @@ signing out leaves in place. Back it up if you want to keep it.
 If the file is damaged, the app says so, disables appraising and leaves it untouched. Repair or remove it, then
 refresh.
 
+## Custom tags
+
+Make your own tags to sort games by. Any game can have any number of them, owned or not.
+
+- To make one, press `New tag` in the `Custom tags` section of the filters.
+- To rename or delete one, press `…` beside it there. Deleting asks first, and takes the tag from every game.
+- To give a game a tag or take it away, choose it under `Custom tags` in the card's menu. A tick marks the ones the
+  game has. `New tag...` there makes a tag and gives it to the game.
+
+A card lists its game's custom tags above the store's tags, cut short if they do not fit one line, and the
+information screen shows them all. Names differ by more than their casing.
+
+Views keep the `+` and `−` choices, following a tag when it is renamed and forgetting it when it is deleted.
+
+Steam never sees custom tags. They are kept on this machine, separately for each account, in a file that signing
+out leaves in place. Back it up if you want to keep them.
+
+- Linux: `~/.local/share/SteamCurator/custom-tags.json`
+- Windows: `%LOCALAPPDATA%\SteamCurator\custom-tags.json`
+
+If the file is damaged, the app says so, disables changing tags and leaves it untouched. Repair or remove it, then
+refresh.
+
 ## Recommendations
 
 Press `Recommend` in the title bar, choose any filters and name text as for the games, and press
@@ -238,7 +263,8 @@ the games it is similar to, in pages like the games. Press `Recommend` again or 
 
 - Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
   only games that pass them are suggested.
-- `Appraisal` chooses which of your games are compared against. If none of your `Like`, `Love` or `Favorite` games
+- `Appraisal` and `+` custom tags choose which of your games are compared against, and `−` custom tags apply to
+  both sides. If none of your `Like`, `Love` or `Favorite` games
   passes it and the filters above, nothing is searched.
 - `Ownership`, `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam
   considers similar, so a `+` ownership or a narrow release date range may leave very few.
@@ -246,7 +272,7 @@ the games it is similar to, in pages like the games. Press `Recommend` again or 
 - Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be: press
   `−` beside them under `Ownership` to be suggested only games that are new to you.
 - Only released games are suggested, unless `Upcoming` is chosen.
-- After changing filters or appraisals, press `Find recommendations` again.
+- After changing filters, appraisals or custom tags, press `Find recommendations` again.
 
 ## Wishlist
 
@@ -256,7 +282,7 @@ the filter, stays on screen until you change filters or leave the list. Games yo
 wishlist.
 
 Cards do not show whether a game is wishlisted. Its menu does: the choice reads as what it would undo. The menu
-also ticks the appraisal.
+also ticks the appraisal and custom tags.
 
 The wishlist choice and button are disabled until Steam has accepted the sign in, and when your wishlist and
 ignored games have never been read.

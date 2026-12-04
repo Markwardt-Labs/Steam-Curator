@@ -55,6 +55,22 @@
                   <Separator />
                   <MenuItem Header="{Binding Entry.WishlistActionText}" Command="{Binding Entry.ToggleWishlistCommand}"
                             IsVisible="{Binding Entry.CanWishlist}" />
+                  <MenuItem Header="Custom tags" ItemsSource="{Binding Entry.CustomTagToggles}" IsEnabled="{Binding Entry.CanTag}">
+                    <MenuItem.ItemContainerTheme>
+                      <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="app:ICustomTagToggle">
+                        <Setter Property="Command" Value="{Binding ToggleCommand}" />
+                      </ControlTheme>
+                    </MenuItem.ItemContainerTheme>
+                    <MenuItem.ItemTemplate>
+                      <DataTemplate x:DataType="app:ICustomTagToggle">
+                        <!-- TextBlocks, so that underscores in names are not taken as access keys. -->
+                        <Grid ColumnDefinitions="18,*" MinWidth="140">
+                          <TextBlock Text="✓" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsChecked}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                        </Grid>
+                      </DataTemplate>
+                    </MenuItem.ItemTemplate>
+                  </MenuItem>
                 </MenuFlyout>
               </Border.ContextFlyout>
 
@@ -104,6 +120,9 @@
                                    IsVisible="{Binding Entry.IsOwned}" />
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.PlayedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}"
                                    TextWrapping="Wrap" IsVisible="{Binding Entry.IsOwned}" />
+                        <TextBlock Name="CardCustomTags" DockPanel.Dock="Top" Text="{Binding Entry.CustomTagsText}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource CustomTagBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Entry.CustomTagsText}"
+                                   IsVisible="{Binding Entry.CustomTagsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.TagsText}" FontSize="11" Foreground="{DynamicResource MutedBrush}"
                                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                         <!-- Last, so that it has what the others leave and is cut short to fit it. -->

@@ -1,6 +1,8 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A question about a view, asked over the games before anything is changed: for a name, or to confirm.</summary>
+/// <summary>
+/// A question about a view or a custom tag, asked over the games before anything is changed: for a name, or to confirm.
+/// </summary>
 internal interface IViewPrompt : INotifyPropertyChanged
 {
     /// <summary>Gets the heading.</summary>

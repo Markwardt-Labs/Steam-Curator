@@ -28,6 +28,11 @@ internal interface IRecommendationHost : IFilterChoices
     /// <returns>The ways, none for a game that is not known to belong in any.</returns>
     GameOwnership OwnershipOf(uint appId);
 
+    /// <summary>Gets the user's custom tags on a game.</summary>
+    /// <param name="appId">The game.</param>
+    /// <returns>The tags.</returns>
+    IReadOnlyList<CustomTag> CustomTagsOf(uint appId);
+
     /// <summary>Gets the one entry standing for a game.</summary>
     /// <param name="appId">The game.</param>
     /// <returns>The entry.</returns>

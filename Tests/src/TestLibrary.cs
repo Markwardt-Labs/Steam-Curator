@@ -26,6 +26,15 @@ internal sealed class TestLibrary
         ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Views);
 
+        CustomTagStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => CustomTags);
+        CustomTagStore.Setup(x => x.Save("user", It.IsAny<CustomTagSet>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, CustomTagSet tags, CancellationToken _) =>
+            {
+                CustomTags = tags;
+                return Task.CompletedTask;
+            });
+
         // The games are searched for in the store unless a filter says otherwise.
         Found(0);
     }
@@ -60,6 +69,12 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked views file.</summary>
     public Mock<IViewStore> ViewStore { get; } = new();
 
+    /// <summary>Gets the mocked custom tags file.</summary>
+    public Mock<ICustomTagStore> CustomTagStore { get; } = new();
+
+    /// <summary>Gets or sets the saved custom tags.</summary>
+    public CustomTagSet CustomTags { get; set; } = new();
+
     /// <summary>Gets or sets the saved views.</summary>
     public SavedViews Views { get; set; } = new();
 
@@ -85,7 +100,22 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, ViewStore.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TimeSpan.Zero);
+
+    /// <summary>Saves a custom tag as given to some games.</summary>
+    /// <param name="id">The tag's number.</param>
+    /// <param name="name">Its name.</param>
+    /// <param name="appIds">The games that have it.</param>
+    public void Tag(int id, string name, params uint[] appIds)
+    {
+        Dictionary<uint, IReadOnlyList<int>> games = new(CustomTags.Games);
+        foreach (uint appId in appIds)
+        {
+            games[appId] = [.. games.GetValueOrDefault(appId) ?? [], id];
+        }
+
+        CustomTags = new() { Tags = [.. CustomTags.Tags, new() { Id = id, Name = name }], Games = games, NextId = Math.Max(CustomTags.NextId, id + 1) };
+    }
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

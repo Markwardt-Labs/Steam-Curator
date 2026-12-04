@@ -27,6 +27,12 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the appraisal can be changed.</summary>
     bool CanAppraise { get; set; }
 
+    /// <summary>Gets or sets the user's custom tags on the game, by name.</summary>
+    IReadOnlyList<CustomTag> CustomTags { get; set; }
+
+    /// <summary>Gets or sets whether custom tags can be changed.</summary>
+    bool CanTag { get; set; }
+
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
@@ -66,6 +72,12 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the most relevant tag names.</summary>
     string TagsText { get; }
 
+    /// <summary>Gets the names of the custom tags.</summary>
+    string CustomTagsText { get; }
+
+    /// <summary>Gets the items of the game's menu of custom tags.</summary>
+    IReadOnlyList<ICustomTagToggle> CustomTagToggles { get; }
+
     /// <summary>Gets how long the account has played the game, and when it last did if that is known.</summary>
     string PlayedText { get; }
 
@@ -95,6 +107,9 @@ internal interface IGameEntry : INotifyPropertyChanged
 
     /// <summary>Rereads the tag names, after they have been loaded.</summary>
     void RefreshTags();
+
+    /// <summary>Rereads the menu of custom tags, after the tags or those of the game have changed.</summary>
+    void RefreshCustomTags();
 }
 
 /// <inheritdoc cref="IGameEntry" />
@@ -146,6 +161,15 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public partial bool CanAppraise { get; set; }
 
     /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CustomTagsText))]
+    public partial IReadOnlyList<CustomTag> CustomTags { get; set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool CanTag { get; set; }
+
+    /// <inheritdoc />
     public string Name => Info?.Name ?? Owned?.Name ?? $"App {AppId}";
 
     /// <inheritdoc />
@@ -186,6 +210,12 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string TagsText => string.Join(", ", (Info?.TagIds ?? []).Select(actions.TagName).OfType<string>().Take(6));
 
     /// <inheritdoc />
+    public string CustomTagsText => string.Join(", ", CustomTags.Select(x => x.Name));
+
+    /// <inheritdoc />
+    public IReadOnlyList<ICustomTagToggle> CustomTagToggles => actions.CustomTagToggles(this);
+
+    /// <inheritdoc />
     public string PlayedText => Owned switch
     {
         null => string.Empty,
@@ -220,6 +250,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public void RefreshTags()
         => OnPropertyChanged(nameof(TagsText));
+
+    /// <inheritdoc />
+    public void RefreshCustomTags()
+        => OnPropertyChanged(nameof(CustomTagToggles));
 
     private bool Has(GameTraits trait)
         => Info?.Traits.HasFlag(trait) == true;

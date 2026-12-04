@@ -64,6 +64,23 @@
                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" TextWrapping="Wrap" />
               </Grid>
 
+              <ItemsControl Name="DetailsCustomTags" ItemsSource="{Binding Entry.CustomTags}"
+                            IsVisible="{Binding Entry.CustomTagsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:CustomTag">
+                    <Border Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource CustomTagBrush}" BorderThickness="1"
+                            CornerRadius="2" Padding="8,3">
+                      <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{DynamicResource CustomTagBrush}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
               <ItemsControl Name="DetailsTags" ItemsSource="{Binding Tags}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
