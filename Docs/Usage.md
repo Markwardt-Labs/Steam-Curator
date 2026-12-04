@@ -126,8 +126,8 @@ was saved.
 ## Filtering
 
 The filters are in a sidebar on the left, open each time the app starts. Drag its right edge to make it wider or
-narrower; the width is kept until you close the app. Click `«` to collapse it and the `Filters` strip to open it
-again. Chosen filters keep applying while it is collapsed, and the strip shows how many there are, a name searched
+narrower; the width is kept until you close the app. Click `Collapse` at its foot to collapse it and the `Filters`
+strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many there are, a name searched
 for counting as one.
 
 The sidebar is divided into sections that open and close, of which `Ownership` starts open. A section shows
@@ -156,8 +156,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-`Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose every filter and empty
-it, leaving the sort. The filters stay in place on the recommendation screen.
+`Search by name`, above the sections, narrows the games further. The filters stay in place on the recommendation
+screen.
 
 Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you move through its pages. Also:
@@ -178,8 +178,8 @@ A view is a set of filters, and a sort, under a name. The dropdown at the top of
 it. `Default` is listed first and the others by name. The app starts with `Default` selected, as it does after
 signing in.
 
-Changing a filter changes only what is shown: an amber dot then marks the view until you save, and choosing a view,
-the selected one included, discards the change.
+Changing a filter changes only what is shown: an amber dot then marks the view until you save. Resetting, or
+choosing a view, the selected one included, discards the change.
 
 The colored buttons under the dropdown:
 
@@ -187,14 +187,17 @@ The colored buttons under the dropdown:
 | --- | --- | --- |
 | Green plus | Saves the filters as a new view and selects it | For its name |
 | Blue disk | Replaces what the selected view filters by | To confirm |
+| Grey circling arrow | Puts the filters and sort back to what the selected view has saved | No |
 | Amber pencil | Renames the selected view | For the new name |
 | Red bin | Deletes the selected view, then selects `Default` | To confirm |
 
-`Default` can be saved to, but not renamed or deleted. The disk is dimmed while there is nothing to save. Names
+`Default` can be saved to, but not renamed or deleted. The disk and the arrow are dimmed while nothing differs from
+what is saved. Names
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.
 
-A view keeps every section of the sidebar, `Sort` included, but not `Search by name`. Its `This year`, `This month` or `This week`
+A view keeps every section of the sidebar, `Sort` included, but not `Search by name`, which resetting leaves as
+it is. Its `This year`, `This month` or `This week`
 always means the present one.
 
 Views are kept on this machine, separately for each account, and signing out leaves them in place. If they cannot be

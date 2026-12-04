@@ -3,7 +3,7 @@ namespace Markwardt.SteamCurator;
 /// <summary>The games, their filters and a game's information screen.</summary>
 internal sealed partial class LibraryView : UserControl
 {
-    private readonly double sidebarStep = 4;
+    private readonly double sidebarStep = 5;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryView"/> class.</summary>
     public LibraryView()
@@ -12,8 +12,10 @@ internal sealed partial class LibraryView : UserControl
         SidebarGrip.DragDelta += (_, args) => ResizeSidebar(args.Vector.X);
     }
 
-    // Whole steps keep the sidebar's four view buttons exactly as wide as each other.
+    // Whole steps from the narrowest keep the sidebar's five view buttons exactly as wide as each other.
     private void ResizeSidebar(double change)
         => SidebarContent.Width = Math.Clamp(
-            Math.Round((SidebarContent.Width + change) / sidebarStep) * sidebarStep, SidebarContent.MinWidth, SidebarContent.MaxWidth);
+            SidebarContent.MinWidth + (Math.Round((SidebarContent.Width + change - SidebarContent.MinWidth) / sidebarStep) * sidebarStep),
+            SidebarContent.MinWidth,
+            SidebarContent.MaxWidth);
 }

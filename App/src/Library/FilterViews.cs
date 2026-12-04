@@ -24,6 +24,9 @@ internal interface IFilterViews : INotifyPropertyChanged
     /// <summary>Gets the command that asks to confirm replacing the selected view's filters.</summary>
     IRelayCommand SaveCommand { get; }
 
+    /// <summary>Gets the command that filters by what the selected view has again, discarding unsaved changes.</summary>
+    IRelayCommand RevertCommand { get; }
+
     /// <summary>Gets the command that asks for a new name of the selected view, which Default cannot be given.</summary>
     IRelayCommand RenameCommand { get; }
 
@@ -71,6 +74,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         this.store = store;
         SaveAsCommand = new RelayCommand(AskSaveAs, () => IsFree);
         SaveCommand = new RelayCommand(AskSave, () => IsFree && IsChanged);
+        RevertCommand = new RelayCommand(Revert, () => IsFree && IsChanged);
         RenameCommand = new RelayCommand(AskRename, () => IsFree && !IsDefault);
         DeleteCommand = new RelayCommand(AskDelete, () => IsFree && !IsDefault);
         Name = defaultName;
@@ -102,6 +106,9 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
     /// <inheritdoc />
     public IRelayCommand SaveCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand RevertCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand RenameCommand { get; }
@@ -147,6 +154,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         IsChanged = IsLoaded && !Current.IsChosenIn(host);
         SaveAsCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
+        RevertCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
     }
@@ -186,6 +194,11 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         Dismiss();
         Name = name;
         Offer();
+        Revert();
+    }
+
+    private void Revert()
+    {
         host.FilterBy(Current);
         Reconsider();
     }

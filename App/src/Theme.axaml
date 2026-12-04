@@ -227,6 +227,9 @@
   <Style Selector="Button.icon.save Path">
     <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
   </Style>
+  <Style Selector="Button.icon.reset Path">
+    <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
+  </Style>
   <Style Selector="Button.icon.rename Path">
     <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
   </Style>

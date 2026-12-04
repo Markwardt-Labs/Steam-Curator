@@ -103,15 +103,41 @@ public sealed class FilterViewsTests
     }
 
     [Fact]
-    public async Task ClearingLeavesTheViewSelectedAndChanged()
+    public async Task ResettingBringsBackWhatTheSelectedViewHasSavedAndLeavesTheNameSearch()
     {
         test.Defaults = Own();
+        test.Views = test.Views with { Named = [View("Horror", Own() with { IncludedTags = [Tag(3, "Horror")] })] };
+        await Open();
+        Choose("Horror");
+        Assert.False(Views.RevertCommand.CanExecute(null));
+        library.NameFilter = "a";
+        TagChoice("Horror").ExcludeCommand.Execute(null);
+        library.Sort.Choices.Single(x => x.Label == "Alphabetical").ToggleCommand.Execute(null);
+        Assert.True(Views.RevertCommand.CanExecute(null));
+
+        Views.RevertCommand.Execute(null);
+
+        Assert.Equal("Horror", Views.Name);
+        Assert.Equal([3], library.Tags.Included);
+        Assert.Empty(library.Tags.Excluded);
+        Assert.Equal(GameSort.Default, library.Sort.Value);
+        Assert.Equal("a", library.NameFilter);
+        Assert.Equal(["Gamma"], Names());
+        Assert.False(Views.IsChanged);
+        Assert.False(Views.RevertCommand.CanExecute(null));
+        Assert.Null(Views.Prompt);
+        Assert.Empty(saves);
+    }
+
+    [Fact]
+    public async Task NothingCanBeResetUntilTheViewsHaveBeenRead()
+    {
+        test.ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
         await Open();
 
-        library.ClearFiltersCommand.Execute(null);
+        TagChoice("Action").IncludeCommand.Execute(null);
 
-        Assert.Equal("Default", Views.Name);
-        Assert.True(Views.IsChanged);
+        Assert.False(Views.RevertCommand.CanExecute(null));
     }
 
     [Fact]
@@ -338,7 +364,7 @@ public sealed class FilterViewsTests
         Assert.Equal(GameOwnership.Wishlisted, saved.ExcludedOwnership);
         Assert.Equal([Tag(2, "Puzzle")], saved.ExcludedTags);
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         Choose("Default");
 
         Assert.Equal(7, library.ChosenFilterCount);
@@ -378,7 +404,7 @@ public sealed class FilterViewsTests
         test.Views = test.Views with { Named = [View("Mine", Own())] };
         await Open();
         Choose("Mine");
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
 
         await library.RefreshCommand.ExecuteAsync(null);
 
@@ -400,7 +426,7 @@ public sealed class FilterViewsTests
 
         Views.SaveCommand.Execute(null);
         await Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         Choose("Default");
 
         Assert.Equal([1], saves[^1].Default.IncludedCustomTags);

@@ -290,7 +290,7 @@ public sealed class CustomTagsTests
         Assert.Equal(["Gamma"], Names());
         test.Store.Verify(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
 
         Assert.Equal(0, library.CustomTags.ChosenCount);
     }

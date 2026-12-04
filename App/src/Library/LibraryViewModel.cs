@@ -77,9 +77,6 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the command that opens or collapses the filter sidebar.</summary>
     IRelayCommand ToggleFiltersCommand { get; }
 
-    /// <summary>Gets the command that stops filtering by anything.</summary>
-    IRelayCommand ClearFiltersCommand { get; }
-
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
 
@@ -203,7 +200,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Price = new PriceFilter();
         Price.Changed += Apply;
         ToggleFiltersCommand = new RelayCommand(() => AreFiltersOpen = !AreFiltersOpen);
-        ClearFiltersCommand = new RelayCommand(ClearFilters);
         ShowCommand = new RelayCommand<GameList>(Show);
         ToggleRecommendationsCommand = new RelayCommand(() => Show(IsRecommendedList && IsBrowsing ? GameList.All : GameList.Recommended));
         RefreshCommand = new AsyncRelayCommand(Refresh);
@@ -341,9 +337,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public IRelayCommand ToggleFiltersCommand { get; }
-
-    /// <inheritdoc />
-    public IRelayCommand ClearFiltersCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand<GameList> ShowCommand { get; }
@@ -1202,21 +1195,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         else
         {
             StartSearch(false, 0, TimeSpan.Zero);
-        }
-    }
-
-    private void ClearFilters()
-    {
-        new FilterSet { Sort = Sort.Value }.ApplyTo(this);
-
-        // Clearing the name applies the filters by itself, and applying them twice would start two searches.
-        if (NameFilter.Length > 0)
-        {
-            NameFilter = string.Empty;
-        }
-        else
-        {
-            Apply();
         }
     }
 

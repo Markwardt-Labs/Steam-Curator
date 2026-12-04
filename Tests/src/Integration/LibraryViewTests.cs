@@ -167,7 +167,7 @@ public sealed class LibraryViewTests
         Click(include);
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
-        Assert.True(Find<Button>("ClearFiltersButton").IsEffectivelyVisible);
+        Assert.True(Find<ViewBarView>("ViewBar").FindControl<Button>("ResetViewButton")!.IsEffectivelyEnabled);
         window.Close();
     }
 
@@ -205,9 +205,9 @@ public sealed class LibraryViewTests
         Assert.Equal(["2"], Texts(Find<Border>("ChosenFiltersBadge")));
 
         Click(Find<Button>("ShowFiltersButton"));
-        Click(Find<Button>("ClearFiltersButton"));
-        Assert.False(Find<Button>("ClearFiltersButton").IsEffectivelyVisible);
-        Show(GameOwnership.Owned);
+        Click(Find<ViewBarView>("ViewBar").FindControl<Button>("ResetViewButton")!);
+        Assert.Equal(GameTraits.None, library.Traits.Included);
+        Assert.Equal(GameOwnership.Owned, library.Ownership.Included);
         Assert.Equal(81, library.Games.Count);
         window.Close();
     }
@@ -316,7 +316,7 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(new ReleaseWindow { From = new(2020, 1, 2), To = new(2020, 3, 4) }, library.Release.Value);
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         Dispatcher.UIThread.RunJobs();
 
         Assert.Null(from.SelectedDate);
@@ -334,6 +334,7 @@ public sealed class LibraryViewTests
         TextBlock name = bar.FindControl<TextBlock>("ViewNameText")!;
         TextBlock mark = bar.FindControl<TextBlock>("ViewChangedMark")!;
         Button save = bar.FindControl<Button>("SaveViewButton")!;
+        Button reset = bar.FindControl<Button>("ResetViewButton")!;
         Button rename = bar.FindControl<Button>("RenameViewButton")!;
         Button delete = bar.FindControl<Button>("DeleteViewButton")!;
         ViewPromptView prompt = window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
@@ -341,11 +342,12 @@ public sealed class LibraryViewTests
         Assert.Equal("Default", name.Text);
         Assert.False(mark.IsEffectivelyVisible);
         Assert.False(save.IsEffectivelyEnabled);
+        Assert.False(reset.IsEffectivelyEnabled);
         Assert.False(rename.IsEffectivelyEnabled);
         Assert.False(delete.IsEffectivelyEnabled);
 
-        // The four buttons share the width of the dropdown above them equally.
-        Button[] buttons = [bar.FindControl<Button>("SaveAsViewButton")!, save, rename, delete];
+        // The five buttons share the width of the dropdown above them equally.
+        Button[] buttons = [bar.FindControl<Button>("SaveAsViewButton")!, save, reset, rename, delete];
         Button dropdown = bar.FindControl<Button>("ViewButton")!;
         double Left(Control control)
             => control.TranslatePoint(default, bar)!.Value.X;
@@ -359,6 +361,12 @@ public sealed class LibraryViewTests
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(save.IsEffectivelyEnabled);
+        Click(reset);
+        Assert.False(mark.IsEffectivelyVisible);
+        Assert.Empty(library.Tags.Included);
+        Assert.False(reset.IsEffectivelyEnabled);
+        Click(Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
 
         Click(bar.FindControl<Button>("SaveAsViewButton")!);
         Assert.True(prompt.IsEffectivelyVisible);
@@ -500,14 +508,15 @@ public sealed class LibraryViewTests
 
         // The view buttons go on sharing the width equally, whatever it is dragged to.
         Drag(grip, 7);
-        Assert.Equal(328, sidebar.Bounds.Width);
-        Assert.Single(Find<ViewBarView>("ViewBar").GetVisualDescendants().OfType<Button>()
-            .Where(x => x.Classes.Contains("icon")).Select(x => x.Bounds.Width).Distinct());
+        Assert.Equal(325, sidebar.Bounds.Width);
+        Assert.Single(ViewButtonWidths());
 
         Drag(grip, 600);
         Assert.Equal(480, sidebar.Bounds.Width);
+        Assert.Single(ViewButtonWidths());
         Drag(grip, -400);
-        Assert.Equal(188, sidebar.Bounds.Width);
+        Assert.Equal(190, sidebar.Bounds.Width);
+        Assert.Single(ViewButtonWidths());
 
         Drag(grip, 112);
         Click(Find<Button>("HideFiltersButton"));
@@ -517,6 +526,36 @@ public sealed class LibraryViewTests
         Click(Find<Button>("ShowFiltersButton"));
         Assert.True(grip.IsEffectivelyVisible);
         Assert.Equal(300, sidebar.Bounds.Width);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AStretchedButtonAtTheFootOfTheSidebarCollapsesIt()
+    {
+        window.Height = 600;
+        Open();
+        Border sidebar = Find<Border>("FilterSidebar");
+        Button collapse = Find<Button>("HideFiltersButton");
+        Button views = Find<ViewBarView>("ViewBar").FindControl<Button>("ViewButton")!;
+        Rect Area(Control control)
+            => new(control.TranslatePoint(default, sidebar)!.Value, control.Bounds.Size);
+
+        Assert.Equal("Collapse", collapse.Content);
+        Assert.Equal(Area(views).Left, Area(collapse).Left);
+        Assert.Equal(Area(views).Width, Area(collapse).Width);
+        Assert.Equal(sidebar.Bounds.Height - 8, Area(collapse).Bottom);
+        Assert.True(Area(Find<FilterPanelView>("Filters")).Bottom <= Area(collapse).Top);
+        TextBlock label = collapse.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.Equal(Area(collapse).Center.X, Area(label).Center.X, 1.0);
+
+        // The sections scroll above it, however far they reach.
+        Expand(Find<FilterPanelView>("Filters"), "TagSection");
+        Assert.Equal(sidebar.Bounds.Height - 8, Area(collapse).Bottom);
+
+        Click(collapse);
+
+        Assert.False(collapse.IsEffectivelyVisible);
+        Assert.True(Find<Button>("ShowFiltersButton").IsEffectivelyVisible);
         window.Close();
     }
 
@@ -542,9 +581,10 @@ public sealed class LibraryViewTests
         Assert.False(search.IsEffectivelyVisible);
         Assert.True(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
 
+        // Resetting the view leaves the name, which no view keeps.
         Click(Find<Button>("ShowFiltersButton"));
-        Click(Find<Button>("ClearFiltersButton"));
-        Assert.Empty(search.Text ?? string.Empty);
+        Assert.False(Find<ViewBarView>("ViewBar").FindControl<Button>("ResetViewButton")!.IsEffectivelyEnabled);
+        Assert.Equal("Alpha", search.Text);
         window.Close();
     }
 
@@ -995,6 +1035,10 @@ public sealed class LibraryViewTests
         window.MouseUp(start + new Point(distance, 0), MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }
+
+    private IEnumerable<double> ViewButtonWidths()
+        => Find<ViewBarView>("ViewBar").GetVisualDescendants().OfType<Button>()
+            .Where(x => x.Classes.Contains("icon")).Select(x => x.Bounds.Width).Distinct();
 
     // The filter controls are a view of their own, with its own names.
     private T Sidebar<T>(string name)

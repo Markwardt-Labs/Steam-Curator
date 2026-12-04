@@ -53,7 +53,7 @@ public sealed class RangeFilteringTests
         Assert.Equal(["Gamma"], Names());
         Assert.Equal(3, library.ChosenFilterCount);
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         Assert.Equal(0, library.ChosenFilterCount);
         library.Show(GameOwnership.Wishlisted);
         Assert.Equal(4, library.Games.Count);

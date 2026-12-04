@@ -257,17 +257,11 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task ClearingTheFiltersKeepsTheOrderWhichIsNotCountedAsAFilter()
+    public async Task TheOrderIsNotCountedAsAFilter()
     {
         await OpenWishlist();
         Sort("Alphabetical");
         Assert.Equal(1, library.ChosenFilterCount);
-
-        library.ClearFiltersCommand.Execute(null);
-
-        Assert.Equal(GameSort.Alphabetical, library.Sort.Value);
-        Assert.Equal(0, library.ChosenFilterCount);
-        Assert.False(library.HasChosenFilters);
     }
 
     [Fact]

@@ -183,8 +183,8 @@ The Default view is applied when an account is opened, before there are games to
 change only when the user changes them or chooses a view: a refresh must not undo what the user has chosen since.
 
 Changes are not saved to the selected view as they are made, since a view would then not survive being looked
-around from. Choosing the selected view again is how to go back to it, which is why the dropdown is a button with a
-menu: a combo box reports nothing when its selection is chosen again.
+around from. Resetting goes back to what is saved, and so does choosing the selected view again, which is why the
+dropdown is a button with a menu: a combo box reports nothing when its selection is chosen again.
 
 Prompts are drawn over the games rather than as windows of their own, which would need their own title bar and
 could not be placed the same way on every platform. A change shows only once it is saved.

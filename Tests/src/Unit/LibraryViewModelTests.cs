@@ -51,17 +51,17 @@ public sealed class LibraryViewModelTests
         Choice("Puzzle").ExcludeCommand.Execute(null);
         Assert.Equal(["Alpha"], Names());
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         library.Show(TestOwnership.InLibrary);
         library.NameFilter = "MM";
         Assert.Equal(["Gamma"], Names());
     }
 
     [Fact]
-    public async Task TheNameCountsAsAChosenFilterAndIsClearedWithTheRest()
+    public async Task TheNameCountsAsAChosenFilter()
     {
         await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         library.Show(TestOwnership.InLibrary);
         int chosen = library.ChosenFilterCount;
 
@@ -72,10 +72,8 @@ public sealed class LibraryViewModelTests
         Assert.Equal(chosen + 1, library.ChosenFilterCount);
         Assert.Equal(["Gamma"], Names());
 
-        library.ClearFiltersCommand.Execute(null);
-        Assert.Empty(library.NameFilter);
-        Assert.Equal(0, library.ChosenFilterCount);
-        Assert.False(library.HasChosenFilters);
+        library.NameFilter = string.Empty;
+        Assert.Equal(chosen, library.ChosenFilterCount);
     }
 
     [Fact]
@@ -93,7 +91,7 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Beta"], Names());
 
         // A game the store says nothing about has none of the traits.
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         library.Show(TestOwnership.InLibrary);
         Trait("Singleplayer").ExcludeCommand.Execute(null);
         Assert.Equal(["Beta", "Unknown"], Names());
@@ -103,7 +101,7 @@ public sealed class LibraryViewModelTests
         Assert.Equal(4, library.ChosenFilterCount);
         Assert.True(library.HasChosenFilters);
 
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         Assert.Equal(0, library.ChosenFilterCount);
         library.Show(TestOwnership.InLibrary);
         Assert.Equal(4, library.Games.Count);
@@ -181,23 +179,6 @@ public sealed class LibraryViewModelTests
         Assert.Null(library.Status);
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "a" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
             && q.RequiredTraits == GameTraits.None && q.Order == StoreSearchOrder.Rating && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
-    }
-
-    [Fact]
-    public async Task ClearingTheNameWithOtherFiltersSearchesOnceForBoth()
-    {
-        test.Found(2, 3, 4);
-        await Open();
-        Choice("Action").IncludeCommand.Execute(null);
-        library.NameFilter = "a";
-        await library.Searching;
-        test.Store.Invocations.Clear();
-
-        library.ClearFiltersCommand.Execute(null);
-        await library.Searching;
-
-        test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == string.Empty && q.IncludedTags.Count == 0), It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
     }
 
     [Fact]

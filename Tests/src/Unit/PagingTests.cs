@@ -146,7 +146,7 @@ public sealed class PagingTests
     public async Task NoFurtherPageCanBeTurnedToWhileOneIsBeingReadAndGoingBackAbandonsIt()
     {
         await Open(0);
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
         await library.Searching;
@@ -177,7 +177,7 @@ public sealed class PagingTests
     public async Task AFailureToReadFurtherKeepsThePageAndCanBeRetried()
     {
         await Open(0);
-        library.ClearFiltersCommand.Execute(null);
+        library.ClearFilters();
         await library.Searching;
         library.Pager.NextCommand.Execute(null);
         test.Store.SetupSequence(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
