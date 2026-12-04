@@ -2,11 +2,11 @@ namespace Markwardt.SteamCurator.Tests;
 
 public sealed class ViewStoreTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly TestStorage storage = new();
     private readonly ViewStore store;
 
     public ViewStoreTests()
-        => store = new(directory);
+        => store = Create();
 
     [Fact]
     public async Task KeepsViewsForEachAccountBetweenRuns()
@@ -25,7 +25,7 @@ public sealed class ViewStoreTests : IDisposable
         await store.Save("User", new() { Default = filters, Named = [new() { Name = "Backlog", Filters = filters }] }, TestContext.Current.CancellationToken);
         await store.Save("other", new() { Default = new() { IncludedTraits = GameTraits.Multiplayer } }, TestContext.Current.CancellationToken);
 
-        SavedViews saved = await new ViewStore(directory).Load("user", TestContext.Current.CancellationToken);
+        SavedViews saved = await Create().Load("user", TestContext.Current.CancellationToken);
 
         SavedView named = Assert.Single(saved.Named);
         Assert.Equal("Backlog", named.Name);
@@ -57,7 +57,7 @@ public sealed class ViewStoreTests : IDisposable
         await store.Save("user", new() { Default = filters }, TestContext.Current.CancellationToken);
         await store.Save("other", new() { Default = new() { Release = new() { Period = ReleasePeriod.Upcoming } } }, TestContext.Current.CancellationToken);
 
-        FilterSet saved = (await new ViewStore(directory).Load("user", TestContext.Current.CancellationToken)).Default;
+        FilterSet saved = (await Create().Load("user", TestContext.Current.CancellationToken)).Default;
 
         Assert.Equal(filters.Sort, saved.Sort);
         Assert.Equal(filters.Appraisals, saved.Appraisals);
@@ -70,10 +70,8 @@ public sealed class ViewStoreTests : IDisposable
     [Fact]
     public async Task EarlierDefaultFiltersBecomeTheDefaultViewUntilViewsAreSaved()
     {
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "defaults.json");
         string earlier = """{"user":{"IncludedTags":[{"Id":1,"Name":"Action"}],"ExcludedTags":[],"IncludedTraits":4,"ExcludedTraits":0}}""";
-        await File.WriteAllTextAsync(path, earlier, TestContext.Current.CancellationToken);
+        await storage.Write("defaults.json", earlier);
 
         SavedViews saved = await store.Load("User", TestContext.Current.CancellationToken);
 
@@ -85,7 +83,7 @@ public sealed class ViewStoreTests : IDisposable
         await store.Save("user", new(), TestContext.Current.CancellationToken);
 
         Assert.True((await store.Load("user", TestContext.Current.CancellationToken)).Default.IsEmpty);
-        Assert.Equal(earlier, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(earlier, await storage.Read("defaults.json"));
     }
 
     [Fact]
@@ -129,16 +127,14 @@ public sealed class ViewStoreTests : IDisposable
     [InlineData("""{"user":{"Default":{"ExcludedCustomTags":null}}}""")]
     [InlineData("""{"user":{"Default":{"IncludedTags":[{"Id":1,"Name":null}]}}}""")]
     [InlineData("""{"user":{"Default":{"IncludedTags":[{"Id":1}]}}}""")]
-    public async Task ADamagedFileIsReportedAndNeverWrittenOver(string content)
+    public async Task ADamagedEarlierFileIsReportedAndNeverWrittenOver(string content)
     {
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "views.json");
-        await File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
+        await storage.Write("views.json", content);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => store.Load("user", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidDataException>(() => store.Save("user", new(), TestContext.Current.CancellationToken));
 
-        Assert.Equal(content, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(content, await storage.Read("views.json"));
     }
 
     [Theory]
@@ -147,19 +143,29 @@ public sealed class ViewStoreTests : IDisposable
     [InlineData("""{"user":{"Price":null}}""")]
     public async Task ADamagedFileOfEarlierDefaultsIsReported(string content)
     {
-        Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(Path.Combine(directory, "defaults.json"), content, TestContext.Current.CancellationToken);
+        await storage.Write("defaults.json", content);
 
         InvalidDataException exception = await Assert.ThrowsAsync<InvalidDataException>(() => store.Load("user", TestContext.Current.CancellationToken));
 
         Assert.Contains("defaults.json", exception.Message);
     }
 
-    public void Dispose()
+    [Fact]
+    public async Task EarlierViewsAreBroughtInOnceAndTheirFileKept()
     {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, true);
-        }
+        string earlier = """{"user":{"Default":{},"Named":[{"Name":"Backlog","Filters":{"IncludedTraits":4}}]}}""";
+        await storage.Write("views.json", earlier);
+
+        Assert.Equal("Backlog", (await store.Load("User", TestContext.Current.CancellationToken)).Named.Single().Name);
+        await store.Save("user", new(), TestContext.Current.CancellationToken);
+
+        Assert.Empty((await Create().Load("user", TestContext.Current.CancellationToken)).Named);
+        Assert.Equal(earlier, await storage.Read("views.json"));
     }
+
+    public void Dispose()
+        => storage.Dispose();
+
+    private ViewStore Create()
+        => new(storage.Databases(), storage.Earlier());
 }

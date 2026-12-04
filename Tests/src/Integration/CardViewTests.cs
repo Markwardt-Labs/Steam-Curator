@@ -4,6 +4,7 @@ public sealed class CardViewTests
 {
     private readonly Mock<ISteamStore> store = new();
     private readonly Mock<IImageLoader> images = new();
+    private readonly Mock<ICardCache> cache = new();
     private readonly Mock<IGameActions> actions = new();
     private readonly TaskCompletionSource<IReadOnlyList<StoreGameDetails>> details = new();
     private readonly TaskCompletionSource arrival = new();
@@ -20,7 +21,9 @@ public sealed class CardViewTests
             .Returns(() => Picture(460, 215));
         images.Setup(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .Returns(() => Picture(240, 135));
-        page = new(store.Object, images.Object);
+        cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
+        page = new(store.Object, images.Object, cache.Object);
         view = new() { DataContext = page };
         window = new() { Content = view, Width = 1000, Height = 800 };
     }
@@ -107,6 +110,36 @@ public sealed class CardViewTests
         entry.Appraisal = null;
         Dispatcher.UIThread.RunJobs();
         Assert.False(Named<Border>("Mark").Single().IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ChangedPicturesTakeThePlaceOfTheOldWithoutALoadingBlock()
+    {
+        GameEntry entry = new(1, actions.Object);
+        cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<uint, StoreGameDetails>
+            {
+                [1] = new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header", ScreenshotUrls = ["a", "b", "c"] }
+            });
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        IGameCard card = page.Cards[0];
+        Bitmap banner = card.Banner!;
+        List<Bitmap> screenshots = [.. card.Screenshots];
+        Assert.Equal(3, screenshots.Count);
+
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, ShortDescription = "Newer", HeaderUrl = "new header", ScreenshotUrls = ["d", "e"] }]);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(card.IsLoading);
+        Assert.Equal("Newer", card.Description);
+        Assert.NotSame(banner, card.Banner);
+        Assert.Equal(2, card.Screenshots.Count);
+        Assert.Empty(card.Screenshots.Intersect(screenshots));
+        Assert.All(Named<Border>("CardPlaceholder"), x => Assert.False(x.IsVisible));
         window.Close();
     }
 

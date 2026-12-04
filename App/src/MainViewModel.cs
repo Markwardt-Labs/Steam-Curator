@@ -245,10 +245,9 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
             ErrorMessage = $"Your saved sign in could not be removed: {exception.Message}";
         }
 
-        Task forgetting = Library.Forget();
+        Library.Close();
         Password = string.Empty;
         Warning = null;
         IsSignedIn = false;
-        await forgetting;
     }
 }

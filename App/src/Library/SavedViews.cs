@@ -8,4 +8,7 @@ internal sealed record SavedViews
 
     /// <summary>Gets the views the user made.</summary>
     public IReadOnlyList<SavedView> Named { get; init; } = [];
+
+    /// <summary>Gets whether nothing is missing, as JSON can put a null wherever the types say there is none.</summary>
+    public bool IsWhole => Default is { IsWhole: true } && Named is not null && Named.All(x => x is { Name: not null, Filters.IsWhole: true });
 }

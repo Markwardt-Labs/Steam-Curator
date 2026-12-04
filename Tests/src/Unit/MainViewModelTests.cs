@@ -50,7 +50,7 @@ public sealed class MainViewModelTests
         Assert.False(viewModel.IsSignedIn);
         Assert.Empty(viewModel.Username);
         Assert.Null(viewModel.SavedAccountName);
-        lists.Verify(x => x.Forget());
+        lists.Verify(x => x.Close());
         store.Verify(x => x.Delete(It.IsAny<CancellationToken>()));
     }
 
@@ -182,7 +182,7 @@ public sealed class MainViewModelTests
         await viewModel.ResumeCommand.ExecuteAsync(null);
 
         store.Verify(x => x.Delete(It.IsAny<CancellationToken>()));
-        lists.Verify(x => x.Forget());
+        lists.Verify(x => x.Close());
         Assert.False(viewModel.IsSignedIn);
         Assert.Null(viewModel.SavedAccountName);
         Assert.Equal("Expired.", viewModel.ErrorMessage);

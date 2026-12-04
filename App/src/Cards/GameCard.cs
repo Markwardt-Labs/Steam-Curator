@@ -29,6 +29,14 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <returns>A task that completes when everything available is shown.</returns>
     Task Describe(StoreGameDetails details);
 
+    /// <summary>
+    /// Brings a described card up to date, as it is and without going back to loading. New pictures take the place of
+    /// the old only once all of them have been downloaded.
+    /// </summary>
+    /// <param name="details">What the store says now.</param>
+    /// <returns>A task that completes when the card is up to date.</returns>
+    Task Renew(StoreGameDetails details);
+
     /// <summary>Goes back to loading, for a card that is about to be read again.</summary>
     void Expect();
 
@@ -48,6 +56,10 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
     private readonly CancellationTokenSource lifetime = new();
     private readonly int screenshotCount = 3;
     private readonly int screenshotWidth = 240;
+
+    // The latest showing, which the next one follows, and what it was of.
+    private Task showing = Task.CompletedTask;
+    private StoreGameDetails? shown;
 
     /// <inheritdoc />
     public IGameEntry Entry => entry;
@@ -74,56 +86,23 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
     public ObservableCollection<Bitmap> Screenshots { get; } = [];
 
     /// <inheritdoc />
-    public async Task Describe(StoreGameDetails details)
+    public Task Describe(StoreGameDetails details)
     {
-        CancellationToken cancellation = lifetime.Token;
-        if (IsDescribed || cancellation.IsCancellationRequested)
+        if (IsDescribed || lifetime.IsCancellationRequested)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         IsDescribed = true;
         IsLoading = true;
-
-        // All at once, since the card is shown only when the last of them has arrived.
-        Task<Bitmap?> banner = (details.HeaderUrl ?? details.BannerUrl) is string header
-            ? images.Load(header, cancellation)
-            : Task.FromResult<Bitmap?>(null);
-        List<Task<Bitmap?>> screenshots = details.ScreenshotUrls
-            .Take(screenshotCount)
-            .Select(url => images.LoadThumbnail(url, screenshotWidth, cancellation))
-            .ToList();
-        List<Task<Bitmap?>> downloads = [banner, .. screenshots];
-        try
-        {
-            await Task.WhenAll(downloads);
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-        }
-
-        if (cancellation.IsCancellationRequested)
-        {
-            foreach (Task<Bitmap?> download in downloads.Where(x => x.IsCompletedSuccessfully))
-            {
-                (await download)?.Dispose();
-            }
-
-            return;
-        }
-
-        Description = details.ShortDescription.Length > 0 ? details.ShortDescription : details.Description.ReplaceLineEndings(" ");
-        Banner = await banner;
-        foreach (Task<Bitmap?> screenshot in screenshots)
-        {
-            if (await screenshot is Bitmap picture)
-            {
-                Screenshots.Add(picture);
-            }
-        }
-
-        IsLoading = false;
+        return showing = Fill(details, lifetime.Token);
     }
+
+    /// <inheritdoc />
+    public Task Renew(StoreGameDetails details)
+        => IsDescribed && !lifetime.IsCancellationRequested
+            ? showing = Update(showing, details, lifetime.Token)
+            : Task.CompletedTask;
 
     /// <inheritdoc />
     public void Expect()
@@ -152,4 +131,128 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
             picture.Dispose();
         }
     }
+
+    private async Task Fill(StoreGameDetails details, CancellationToken cancellation = default)
+    {
+        if (await Download(details, cancellation) is not { } downloaded)
+        {
+            return;
+        }
+
+        shown = details;
+        Description = Summarize(details);
+        Banner = downloaded.Banner;
+        foreach (Bitmap picture in downloaded.Screenshots.OfType<Bitmap>())
+        {
+            Screenshots.Add(picture);
+        }
+
+        IsLoading = false;
+    }
+
+    private async Task Update(Task before, StoreGameDetails details, CancellationToken cancellation = default)
+    {
+        await before;
+        if (cancellation.IsCancellationRequested || shown is not StoreGameDetails previous)
+        {
+            return;
+        }
+
+        Description = Summarize(details);
+        if (PictureUrls(previous).SequenceEqual(PictureUrls(details)))
+        {
+            shown = details;
+            return;
+        }
+
+        if (await Download(details, cancellation) is not { } downloaded)
+        {
+            return;
+        }
+
+        // A picture that could not be had leaves the old ones, which are better than a gap.
+        (Bitmap? banner, List<Bitmap?> screenshots) = downloaded;
+        if ((banner is null && Header(details) is not null) || screenshots.Contains(null))
+        {
+            banner?.Dispose();
+            foreach (Bitmap? picture in screenshots)
+            {
+                picture?.Dispose();
+            }
+
+            return;
+        }
+
+        shown = details;
+        List<Bitmap> replaced = [.. Screenshots];
+        if (Banner is Bitmap old)
+        {
+            replaced.Add(old);
+        }
+
+        Banner = banner;
+        List<Bitmap> pictures = screenshots.OfType<Bitmap>().ToList();
+        for (int index = 0; index < pictures.Count; index++)
+        {
+            if (index < Screenshots.Count)
+            {
+                Screenshots[index] = pictures[index];
+            }
+            else
+            {
+                Screenshots.Add(pictures[index]);
+            }
+        }
+
+        while (Screenshots.Count > pictures.Count)
+        {
+            Screenshots.RemoveAt(Screenshots.Count - 1);
+        }
+
+        foreach (Bitmap picture in replaced)
+        {
+            picture.Dispose();
+        }
+    }
+
+    // All at once, since the card is shown only when the last of them has arrived. Null once the card is released.
+    private async Task<(Bitmap? Banner, List<Bitmap?> Screenshots)?> Download(StoreGameDetails details, CancellationToken cancellation = default)
+    {
+        Task<Bitmap?> banner = Header(details) is string header
+            ? images.Load(header, cancellation)
+            : Task.FromResult<Bitmap?>(null);
+        List<Task<Bitmap?>> screenshots = details.ScreenshotUrls
+            .Take(screenshotCount)
+            .Select(url => images.LoadThumbnail(url, screenshotWidth, cancellation))
+            .ToList();
+        List<Task<Bitmap?>> downloads = [banner, .. screenshots];
+        try
+        {
+            await Task.WhenAll(downloads);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+
+        if (cancellation.IsCancellationRequested)
+        {
+            foreach (Task<Bitmap?> download in downloads.Where(x => x.IsCompletedSuccessfully))
+            {
+                (await download)?.Dispose();
+            }
+
+            return null;
+        }
+
+        return (await banner, [.. await Task.WhenAll(screenshots)]);
+    }
+
+    private string? Header(StoreGameDetails details)
+        => details.HeaderUrl ?? details.BannerUrl;
+
+    private IEnumerable<string?> PictureUrls(StoreGameDetails details)
+        => details.ScreenshotUrls.Take(screenshotCount).Prepend(Header(details));
+
+    private string Summarize(StoreGameDetails details)
+        => details.ShortDescription.Length > 0 ? details.ShortDescription : details.Description.ReplaceLineEndings(" ");
 }

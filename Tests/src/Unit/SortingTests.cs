@@ -68,28 +68,28 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task SortingByLastPlayedListsTheLibraryWithoutSearchingTheStore()
+    public async Task SortingByLastPlayedListsThePlayedGamesAndThenTheStores()
     {
-        Find(0);
+        Find(3, 2, 3, 4);
         test.Resumes(test.SignIn(
             new OwnedGame { AppId = 1, Name = "Alpha", LastPlayed = now.AddDays(-9) },
             new OwnedGame { AppId = 2, Name = "Beta" },
             new OwnedGame { AppId = 3, Name = "Gamma", LastPlayed = now.AddDays(-1) }));
         await library.Open(test.Session);
         await library.Searching;
-        queries.Clear();
-
-        Sort("Last played");
-
-        Assert.Equal(["Gamma", "Alpha", "Beta"], Names());
-        Assert.Equal("Your games", library.Title);
-        Assert.Empty(queries);
 
         Sort("Last played");
         await library.Searching;
 
+        // Gamma is among the store's matches too, but is listed once.
+        Assert.Equal(["Gamma", "Alpha", "Beta", "Delta"], Names());
         Assert.Equal("All games", library.Title);
-        Assert.Single(queries);
+        Assert.Equal("3 games", library.Summary);
+
+        Sort("Last played");
+        await library.Searching;
+
+        Assert.Equal(["Beta", "Gamma", "Delta"], Names());
     }
 
     [Fact]
@@ -106,15 +106,94 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task SortingByAppraisalAloneListsTheAppraisedAndIgnoredGames()
+    public async Task SortingByAppraisalListsTheAppraisedGamesAndThenTheStores()
     {
-        test.Ignored.Add(4);
+        Find(3, 4, 2, 5);
         await Open();
 
         Sort("Appraisal");
+        await library.Searching;
 
-        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta"], Names());
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
         Assert.Equal("All games", library.Title);
+        Assert.Equal(StoreSearchOrder.Rating, queries[^1].Order);
+    }
+
+    [Fact]
+    public async Task TheLeadingGamesPassTheFiltersTooAndShowBeforeTheStoreAnswers()
+    {
+        TaskCompletionSource<StoreSearchPage> answer = new();
+        test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>())).Returns(answer.Task);
+        await Open();
+        Sort("Appraisal");
+
+        Assert.Equal(["Beta", "Alpha", "Gamma"], Names());
+        library.NameFilter = "a";
+        library.Rating.Shortcuts.Single(x => x.Label == "80%+").ToggleCommand.Execute(null);
+        Assert.Equal(["Beta", "Gamma"], Names());
+
+        answer.SetResult(new() { AppIds = [4], Total = 1 });
+        await library.Searching;
+
+        Assert.Equal(["Beta", "Gamma", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task TheLeadingGamesStayWhenTheStoreCannotBeSearched()
+    {
+        test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>())).ThrowsAsync(new SteamStoreException("Busy."));
+        await Open();
+
+        Sort("Appraisal");
+        await library.Searching;
+
+        Assert.Equal(["Beta", "Alpha", "Gamma"], Names());
+        Assert.Equal("Busy.", library.ErrorMessage);
+        Assert.True(library.CanRetry);
+    }
+
+    [Fact]
+    public async Task AGameAppraisedAmongTheStoresStaysWhereItIsUntilTheListIsRebuilt()
+    {
+        Find(2, 4, 5);
+        await Open();
+        Sort("Appraisal");
+        await library.Searching;
+
+        await library.Games.Single(x => x.Name == "Epsilon").AppraiseCommand.ExecuteAsync(Appraisal.Love);
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.Searching;
+
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
+
+        Sort("Appraisal");
+        Sort("Appraisal");
+        await library.Searching;
+
+        Assert.Equal(["Beta", "Epsilon", "Alpha", "Gamma", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task TheStoreIsReadOnlyOnceTheLeadingGamesNoLongerFillAPage()
+    {
+        uint[] mine = Enumerable.Range(101, 30).Select(x => (uint)x).ToArray();
+        foreach (uint appId in mine)
+        {
+            test.Add(appId, $"Mine {appId}");
+            test.Appraisals[appId] = Appraisal.Favorite;
+        }
+
+        Find(500, 4, 5);
+        await Open();
+        queries.Clear();
+
+        Sort("Appraisal");
+        await library.Searching;
+
+        // One reading, which tells how many matches the store has.
+        Assert.Single(queries);
+        Assert.Equal(24, library.Page.Cards.Count);
+        Assert.True(library.Pager.NextCommand.CanExecute(null));
     }
 
     [Theory]

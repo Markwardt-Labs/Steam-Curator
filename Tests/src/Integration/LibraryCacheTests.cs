@@ -2,11 +2,11 @@ namespace Markwardt.SteamCurator.Tests;
 
 public sealed class LibraryCacheTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly TestStorage storage = new();
     private readonly LibraryCache cache;
 
     public LibraryCacheTests()
-        => cache = new(directory);
+        => cache = Create();
 
     [Fact]
     public async Task KeepsAnAccountsListsBetweenRuns()
@@ -24,7 +24,7 @@ public sealed class LibraryCacheTests : IDisposable
             },
             TestContext.Current.CancellationToken);
 
-        LibrarySnapshot saved = (await new LibraryCache(directory).Load("user", TestContext.Current.CancellationToken))!;
+        LibrarySnapshot saved = (await Create().Load("user", TestContext.Current.CancellationToken))!;
 
         Assert.Equal("CA", saved.Country);
         Assert.Equal(new OwnedGame { AppId = 1, Name = "Alpha", IsShared = true, Playtime = TimeSpan.FromMinutes(90), LastPlayed = played }, saved.Games.Single());
@@ -37,11 +37,90 @@ public sealed class LibraryCacheTests : IDisposable
     }
 
     [Fact]
-    public async Task AnotherAccountsListsAreNotLoaded()
+    public async Task SavingBringsTheListsUpToDateAndKeepsWhatIsKnownOfGames()
+    {
+        await cache.Save(
+            new()
+            {
+                Account = "user",
+                Games = [new() { AppId = 1, Name = "Alpha" }, new() { AppId = 2, Name = "Beta" }],
+                Lists = new() { Wishlist = [3, 4], Ignored = [5] },
+                Info = [new() { AppId = 1, Name = "Alpha" }, new() { AppId = 2, Name = "Beta" }],
+                Tags = [new() { Id = 5, Name = "Action" }]
+            },
+            TestContext.Current.CancellationToken);
+
+        await cache.Save(
+            new()
+            {
+                Account = "user",
+                Games = [new() { AppId = 2, Name = "Beta II" }],
+                Lists = new() { Wishlist = [4, 6], Ignored = [] },
+                Info = [new() { AppId = 2, Name = "Beta II" }]
+            },
+            TestContext.Current.CancellationToken);
+
+        LibrarySnapshot saved = (await cache.Load("user", TestContext.Current.CancellationToken))!;
+        Assert.Equal("Beta II", saved.Games.Single().Name);
+        Assert.Equal([4u, 6u], saved.Lists!.Wishlist.Order());
+        Assert.Empty(saved.Lists.Ignored);
+        Assert.Equal(["Alpha", "Beta II"], saved.Info.Select(x => x.Name).Order());
+        Assert.Equal("Action", saved.Tags.Single().Name);
+    }
+
+    [Fact]
+    public async Task ListsNotReadLeaveThoseSaved()
     {
         await cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken);
+        Assert.Null((await cache.Load("user", TestContext.Current.CancellationToken))!.Lists);
+
+        await cache.Save(new() { Account = "user", Lists = new() { Wishlist = [1], Ignored = [] } }, TestContext.Current.CancellationToken);
+        await cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal([1u], (await cache.Load("user", TestContext.Current.CancellationToken))!.Lists!.Wishlist);
+    }
+
+    [Fact]
+    public async Task EachAccountHasItsOwnLists()
+    {
+        await cache.Save(new() { Account = "user", Games = [new() { AppId = 1, Name = "Alpha" }] }, TestContext.Current.CancellationToken);
 
         Assert.Null(await cache.Load("other", TestContext.Current.CancellationToken));
+        await cache.Save(new() { Account = "other" }, TestContext.Current.CancellationToken);
+
+        Assert.Single((await cache.Load("user", TestContext.Current.CancellationToken))!.Games);
+    }
+
+    [Fact]
+    public async Task EarlierListsAreMovedIntoTheDatabase()
+    {
+        await storage.Write("library.json", """{"Account":"User","Country":"CA","Games":[{"AppId":1,"Name":"Alpha"}],"Info":[{"AppId":1,"Name":"Alpha"}],"Tags":[]}""");
+
+        LibrarySnapshot saved = (await cache.Load("user", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal("CA", saved.Country);
+        Assert.Equal("Alpha", saved.Games.Single().Name);
+        Assert.False(File.Exists(storage.PathOf("library.json")));
+        Assert.Equal("Alpha", (await Create().Load("user", TestContext.Current.CancellationToken))!.Info.Single().Name);
+    }
+
+    [Fact]
+    public async Task AnotherAccountsEarlierListsAreLeftForIt()
+    {
+        await storage.Write("library.json", """{"Account":"other","Country":"CA"}""");
+
+        Assert.Null(await cache.Load("user", TestContext.Current.CancellationToken));
+
+        Assert.Equal("CA", (await cache.Load("other", TestContext.Current.CancellationToken))!.Country);
+    }
+
+    [Fact]
+    public async Task WhatWasSavedSinceIsNotReplacedByAnEarlierFile()
+    {
+        await cache.Save(new() { Account = "user", Country = "CA" }, TestContext.Current.CancellationToken);
+        await storage.Write("library.json", """{"Account":"user","Country":"DE"}""");
+
+        Assert.Equal("CA", (await cache.Load("user", TestContext.Current.CancellationToken))!.Country);
     }
 
     [Theory]
@@ -49,31 +128,30 @@ public sealed class LibraryCacheTests : IDisposable
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("{\"Account\":\"user\",\"Games\":null}")]
-    public async Task ADamagedFileLoadsAsNothing(string content)
+    public async Task ADamagedEarlierFileLoadsAsNothingAndIsLeft(string content)
     {
-        Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(Path.Combine(directory, "library.json"), content, TestContext.Current.CancellationToken);
+        await storage.Write("library.json", content);
 
         Assert.Null(await cache.Load("user", TestContext.Current.CancellationToken));
+
+        Assert.Equal(content, await storage.Read("library.json"));
     }
 
     [Fact]
-    public async Task DeletingRemovesTheListsAndIsSafeWithNothingSaved()
+    public async Task ADamagedDatabaseLoadsAsNothingAndFailsASaveWithoutBeingTouched()
     {
-        await cache.Delete(TestContext.Current.CancellationToken);
-        await cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken);
-
-        await cache.Delete(TestContext.Current.CancellationToken);
+        string content = new('x', 200);
+        await storage.Write("accounts/account-user.db", content);
 
         Assert.Null(await cache.Load("user", TestContext.Current.CancellationToken));
-        Assert.Empty(Directory.GetFiles(directory));
+        await Assert.ThrowsAsync<InvalidDataException>(() => cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken));
+
+        Assert.Equal(content, await storage.Read("accounts/account-user.db"));
     }
 
     public void Dispose()
-    {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, true);
-        }
-    }
+        => storage.Dispose();
+
+    private LibraryCache Create()
+        => new(storage.Databases(), storage.Earlier());
 }

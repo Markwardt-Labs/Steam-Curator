@@ -14,6 +14,7 @@ global using Avalonia.Threading;
 global using Avalonia.VisualTree;
 global using Markwardt.SteamCurator;
 global using Markwardt.SteamCurator.Tests;
+global using Microsoft.Data.Sqlite;
 global using Moq;
 global using Moq.Language.Flow;
 global using SteamKit2;

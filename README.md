@@ -11,7 +11,8 @@ them, save sets of filters as views, read about a game and see its trailers and 
 your own. Appraise games from `Favorite` to `Hate`, which ignores the ones you dislike, and get recommendations
 based on the ones you like best. It is built on
 [Avalonia](https://avaloniaui.net) and [SteamKit2](https://github.com/SteamRE/SteamKit). It keeps you signed
-in until you sign out, without ever saving your password. Its look follows the Steam client, but it is not
+in until you sign out, without ever saving your password, and saves what it has read so that it shows at once the
+next time. Its look follows the Steam client, but it is not
 affiliated with Valve. Licenses of redistributed components are in
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
@@ -45,4 +46,5 @@ Download the executable for your platform from the latest
 | [Docs/Architecture.md](Docs/Architecture.md) | Design decisions |
 | [Docs/Components/SteamStore.md](Docs/Components/SteamStore.md) | Where store and account data come from |
 | [Docs/Components/Recommendations.md](Docs/Components/Recommendations.md) | How recommendations are chosen and ranked |
+| [Docs/Components/Storage.md](Docs/Components/Storage.md) | What is saved of an account, and how |
 | [Docs/Project.md](Docs/Project.md) | Scripts, publishing and CI |

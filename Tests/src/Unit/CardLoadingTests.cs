@@ -4,6 +4,7 @@ public sealed class CardLoadingTests
 {
     private readonly Mock<ISteamStore> store = new();
     private readonly Mock<IImageLoader> images = new();
+    private readonly Mock<ICardCache> cache = new();
     private readonly List<uint[]> asked = [];
     private readonly ConcurrentQueue<(string Url, TaskCompletionSource<Bitmap?> Download)> downloads = new();
     private readonly CardPage page;
@@ -17,7 +18,9 @@ public sealed class CardLoadingTests
             .Returns((string url, CancellationToken cancellation) => Download(url, cancellation));
         images.Setup(x => x.LoadThumbnail(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .Returns((string url, int _, CancellationToken cancellation) => Download(url, cancellation));
-        page = new(store.Object, images.Object);
+        cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
+        page = new(store.Object, images.Object, cache.Object);
     }
 
     [Fact]
@@ -118,6 +121,128 @@ public sealed class CardLoadingTests
         Assert.False(page.Cards[0].IsLoading);
         Assert.Equal("About 1", page.Cards[0].Description);
     }
+
+    [Fact]
+    public async Task ACardSomethingWasSavedOfIsShownWithItBeforeTheStoreAnswers()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = Answers();
+        Saved(Details(1));
+
+        Show(1);
+        Arrive(CardUrls(1));
+
+        IGameCard card = page.Cards[0];
+        Assert.False(card.IsLoading);
+        Assert.Equal("About 1", card.Description);
+
+        // Only the words differ, so no picture is asked for again.
+        List<bool> loading = [];
+        card.PropertyChanged += (_, _) => loading.Add(card.IsLoading);
+        answer.SetResult([Details(1) with { ShortDescription = "Newer" }]);
+        await page.Loading;
+
+        Assert.Equal("Newer", card.Description);
+        Assert.DoesNotContain(true, loading);
+        Assert.Equal(4, downloads.Count);
+        cache.Verify(x => x.Save(It.Is<IReadOnlyList<StoreGameDetails>>(saved => saved.Single().ShortDescription == "Newer"), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task CardsWithSomethingSavedDoNotWaitForThoseWithout()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> unknown = new();
+        store.Setup(x => x.GetCards(It.Is<IReadOnlyCollection<uint>>(ids => ids.Contains(1u)), "US", It.IsAny<CancellationToken>()))
+            .Returns(unknown.Task);
+        Saved(Details(2));
+
+        Show(1, 2);
+
+        Assert.Equal([2], Games());
+        unknown.SetResult([Details(1)]);
+        await Started(8);
+        Arrive([.. CardUrls(1), .. CardUrls(2)]);
+        await page.Loading;
+        Assert.All(page.Cards, x => Assert.False(x.IsLoading));
+    }
+
+    [Fact]
+    public async Task AFailureToCheckASavedCardIsNotAnError()
+    {
+        store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), "US", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Busy."));
+        Saved(Details(1));
+
+        Show(1);
+        Arrive(CardUrls(1));
+        await page.Loading;
+
+        Assert.Null(page.ErrorMessage);
+        Assert.Equal("About 1", page.Cards[0].Description);
+    }
+
+    [Fact]
+    public async Task RefreshingAsksTheStoreAgainWithoutLoadingBlocks()
+    {
+        Show(1);
+        Arrive(CardUrls(1));
+        await page.Loading;
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = Answers();
+
+        page.Refresh();
+
+        Assert.False(page.Cards[0].IsLoading);
+        answer.SetResult([Details(1) with { ShortDescription = "Newer" }]);
+        await page.Loading;
+        Assert.Equal("Newer", page.Cards[0].Description);
+        Assert.Equal(4, downloads.Count);
+    }
+
+    [Fact]
+    public async Task APictureThatCannotBeHadLeavesTheOldOnesToBeTriedAgain()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = Answers();
+        Saved(Details(1));
+        Show(1);
+        Arrive(CardUrls(1));
+
+        answer.SetResult([Details(1) with { HeaderUrl = "new header" }]);
+        await Started(8);
+        foreach ((string _, TaskCompletionSource<Bitmap?> download) in downloads.Skip(4))
+        {
+            download.SetResult(null);
+        }
+
+        await page.Loading;
+
+        Assert.False(page.Cards[0].IsLoading);
+        Assert.Equal("new header", downloads.ElementAt(4).Url);
+    }
+
+    [Fact]
+    public void InformationAboutAGameComesFromTheSavedCardUntilTheStoreAnswers()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = Answers();
+        Saved(Details(1));
+        GameEntry entry = new(1, new Mock<IGameActions>().Object);
+
+        page.Show([(entry, string.Empty)], "US", true);
+        Assert.Equal("Game 1", entry.Name);
+
+        answer.SetResult([Details(1) with { Game = new() { AppId = 1, Name = "Renamed" } }]);
+        Assert.Equal("Renamed", entry.Name);
+    }
+
+    private TaskCompletionSource<IReadOnlyList<StoreGameDetails>> Answers()
+    {
+        TaskCompletionSource<IReadOnlyList<StoreGameDetails>> answer = new();
+        store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), "US", It.IsAny<CancellationToken>()))
+            .Returns(answer.Task);
+        return answer;
+    }
+
+    private void Saved(params StoreGameDetails[] cards)
+        => cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<uint> ids, CancellationToken _) => cards.Where(x => ids.Contains(x.Game.AppId)).ToDictionary(x => x.Game.AppId));
 
     private StoreGameDetails Details(uint appId)
         => new()

@@ -7,9 +7,9 @@ internal interface IViewStore
     /// <param name="account">The account name.</param>
     /// <param name="cancellation">Abandons the read.</param>
     /// <returns>The views, which are only a Default view filtering by nothing if none were saved.</returns>
-    /// <exception cref="IOException">A file could not be read.</exception>
-    /// <exception cref="UnauthorizedAccessException">Reading a file is not permitted.</exception>
-    /// <exception cref="InvalidDataException">A file is damaged.</exception>
+    /// <exception cref="IOException">The views could not be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">Reading them is not permitted.</exception>
+    /// <exception cref="InvalidDataException">What holds them is damaged.</exception>
     Task<SavedViews> Load(string account, CancellationToken cancellation = default);
 
     /// <summary>Replaces an account's views.</summary>
@@ -17,112 +17,56 @@ internal interface IViewStore
     /// <param name="views">The views.</param>
     /// <param name="cancellation">Abandons the write.</param>
     /// <returns>A task that completes when they are saved.</returns>
-    /// <exception cref="IOException">The file could not be written.</exception>
-    /// <exception cref="UnauthorizedAccessException">Writing the file is not permitted.</exception>
-    /// <exception cref="InvalidDataException">The file is damaged, and so was left as it is.</exception>
+    /// <exception cref="IOException">The views could not be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">Writing them is not permitted.</exception>
+    /// <exception cref="InvalidDataException">What holds them is damaged, and so was left as it is.</exception>
     Task Save(string account, SavedViews views, CancellationToken cancellation = default);
 }
 
-/// <summary>Keeps the views of every account in one JSON file.</summary>
-/// <param name="directory">The directory holding the file, created when first needed.</param>
-internal sealed class ViewStore(string directory) : IViewStore
+/// <summary>Keeps each account's views in its database.</summary>
+/// <param name="databases">The accounts' databases.</param>
+/// <param name="earlier">What earlier versions saved.</param>
+internal sealed class ViewStore(IAccountDatabases databases, IEarlierFiles earlier) : IViewStore
 {
-    private readonly string path = Path.Combine(directory, "views.json");
-
-    // Where earlier versions kept the one set of filters an account started with.
-    private readonly string defaultsPath = Path.Combine(directory, "defaults.json");
-    private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly JsonSerializerOptions options = new() { WriteIndented = true, IgnoreReadOnlyProperties = true };
+    private readonly string name = "views";
+    private readonly JsonSerializerOptions options = new() { IgnoreReadOnlyProperties = true };
 
     /// <inheritdoc />
     public async Task<SavedViews> Load(string account, CancellationToken cancellation = default)
     {
-        await gate.WaitAsync(cancellation);
-        try
-        {
-            if ((await Read<SavedViews>(path, IsWhole, cancellation)).GetValueOrDefault(Key(account)) is SavedViews views)
-            {
-                return views;
-            }
-
-            FilterSet? earlier = (await Read<FilterSet>(defaultsPath, IsWhole, cancellation)).GetValueOrDefault(Key(account));
-            return new() { Default = earlier ?? new() };
-        }
-        finally
-        {
-            gate.Release();
-        }
+        await Import(account, cancellation);
+        return await databases.Run(account, Read, cancellation) ?? new();
     }
 
     /// <inheritdoc />
     public async Task Save(string account, SavedViews views, CancellationToken cancellation = default)
     {
-        await gate.WaitAsync(cancellation);
-        try
-        {
-            // Reading first means that a damaged file fails the change instead of being written over.
-            Dictionary<string, SavedViews> accounts = await Read<SavedViews>(path, IsWhole, cancellation);
-            accounts[Key(account)] = views;
-            await Write(accounts, cancellation);
-        }
-        finally
-        {
-            gate.Release();
-        }
+        await Import(account, cancellation);
+        await databases.Run(
+            account,
+            connection => connection.Transact(() =>
+            {
+                // Reading first means that damaged data fails the change instead of being written over.
+                Read(connection);
+                connection.SetDocument(name, views, options);
+            }),
+            cancellation);
     }
 
-    // Steam account names ignore case.
-    private string Key(string account)
-        => account.ToLowerInvariant();
+    private SavedViews? Read(SqliteConnection connection)
+        => connection.Document<SavedViews>(name, options, x => x.IsWhole);
 
-    private async Task<Dictionary<string, T>> Read<T>(string file, Func<T, bool> isWhole, CancellationToken cancellation = default)
-        where T : class
-    {
-        if (!File.Exists(file))
-        {
-            return [];
-        }
-
-        string damaged = $"The views file is damaged: {file}";
-        try
-        {
-            await using FileStream stream = File.OpenRead(file);
-            Dictionary<string, T>? accounts = await JsonSerializer.DeserializeAsync<Dictionary<string, T>>(stream, options, cancellation);
-            return accounts is not null && accounts.Values.All(x => x is not null && isWhole(x)) ? accounts : throw new InvalidDataException(damaged);
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidDataException(damaged, exception);
-        }
-    }
-
-    // JSON can put a null wherever the types say there is none.
-    private bool IsWhole(FilterSet? filters)
-        => filters is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
-            && filters.IncludedTags.Concat(filters.ExcludedTags).All(x => x is { Name: not null });
-
-    private bool IsWhole(SavedViews views)
-        => IsWhole(views.Default) && views.Named is not null && views.Named.All(x => x is { Name: not null } && IsWhole(x.Filters));
-
-    private async Task Write(Dictionary<string, SavedViews> accounts, CancellationToken cancellation = default)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(directory);
-        }
-        else
-        {
-            // The saved session shares this directory.
-            Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        // Written aside and moved into place, so that an interrupted save leaves the old views whole.
-        string temporary = $"{path}.new";
-        await using (FileStream stream = File.Create(temporary))
-        {
-            await JsonSerializer.SerializeAsync(stream, accounts, options, cancellation);
-        }
-
-        File.Move(temporary, path, true);
-    }
+    private Task Import(string account, CancellationToken cancellation = default)
+        => databases.Import(
+            account,
+            name,
+            () => earlier.Views(account, cancellation),
+            (connection, saved) =>
+            {
+                if (saved is not null)
+                {
+                    connection.SetDocument(name, saved, options);
+                }
+            },
+            cancellation);
 }

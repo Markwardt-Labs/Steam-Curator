@@ -35,6 +35,9 @@ internal sealed class TestLibrary
                 return Task.CompletedTask;
             });
 
+        CardCache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
+
         // The games are searched for in the store unless a filter says otherwise.
         Found(0);
     }
@@ -62,6 +65,12 @@ internal sealed class TestLibrary
 
     /// <summary>Gets the mocked lists kept between runs, which hold nothing unless set up.</summary>
     public Mock<ILibraryCache> Cache { get; } = new();
+
+    /// <summary>Gets the mocked databases.</summary>
+    public Mock<IAccountDatabases> Databases { get; } = new();
+
+    /// <summary>Gets the mocked cards kept between runs, which hold nothing unless set up.</summary>
+    public Mock<ICardCache> CardCache { get; } = new();
 
     /// <summary>Gets the mocked video playing.</summary>
     public Mock<IVideoPlayer> Videos { get; } = new();
@@ -100,7 +109,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

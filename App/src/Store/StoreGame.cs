@@ -60,4 +60,16 @@ internal sealed record StoreGame
     public string RatingText => ReviewPercent is int percent && ReviewCount > 0
         ? string.Create(CultureInfo.InvariantCulture, $"{percent}% of {ReviewCount:N0}")
         : "No reviews";
+
+    /// <summary>Tells whether the store said the same, comparing the tags one by one, so that reading it again is not a change.</summary>
+    /// <param name="other">What it said before.</param>
+    /// <returns>Whether nothing differs.</returns>
+    public bool Equals(StoreGame? other)
+        => other is not null && AppId == other.AppId && Name == other.Name && TagIds.SequenceEqual(other.TagIds) && Traits == other.Traits
+            && ReviewPercent == other.ReviewPercent && ReviewCount == other.ReviewCount && ReviewLabel == other.ReviewLabel && Price == other.Price
+            && ReleaseDate == other.ReleaseDate && IsComingSoon == other.IsComingSoon;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+        => HashCode.Combine(AppId, Name, ReviewPercent, ReviewCount, Price, ReleaseDate);
 }

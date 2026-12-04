@@ -19,7 +19,8 @@ internal interface IImageLoader
 
 /// <inheritdoc />
 /// <param name="http">Sends the requests.</param>
-internal sealed class ImageLoader(HttpClient http) : IImageLoader
+/// <param name="cache">Keeps the pictures, so that each is downloaded once, or null to keep none.</param>
+internal sealed class ImageLoader(HttpClient http, IPictureCache? cache = null) : IImageLoader
 {
     // A grid asks for many pictures at once.
     private readonly SemaphoreSlim downloads = new(6, 6);
@@ -34,21 +35,53 @@ internal sealed class ImageLoader(HttpClient http) : IImageLoader
 
     private async Task<Bitmap?> Fetch(string url, Func<Stream, Bitmap> decode, CancellationToken cancellation = default)
     {
-        await downloads.WaitAsync(cancellation);
+        // Taken now, so that a picture is never kept for an account that has since taken this one's place.
+        string? account = cache?.Account;
         try
         {
-            // Not resumed on the caller's thread, so that decoding does not hold up the window.
-            using MemoryStream data = new(await http.GetByteArrayAsync(url, cancellation).ConfigureAwait(false));
-            return decode(data);
+            // Nothing is resumed on the caller's thread, so that decoding does not hold up the window.
+            if (account is not null && await cache!.Load(account, url, cancellation).ConfigureAwait(false) is byte[] kept && Decode(kept, decode) is Bitmap saved)
+            {
+                return saved;
+            }
+
+            await downloads.WaitAsync(cancellation).ConfigureAwait(false);
+            try
+            {
+                byte[] data = await http.GetByteArrayAsync(url, cancellation).ConfigureAwait(false);
+                using MemoryStream stream = new(data);
+                Bitmap picture = decode(stream);
+                if (account is not null)
+                {
+                    // Not canceled with the picture's loading: having been downloaded, it is worth keeping.
+                    await cache!.Save(account, url, data, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                return picture;
+            }
+            finally
+            {
+                downloads.Release();
+            }
         }
         catch (Exception) when (!cancellation.IsCancellationRequested)
         {
             // A missing picture only leaves a gap on the screen.
             return null;
         }
-        finally
+    }
+
+    // A kept picture that cannot be decoded is downloaded again.
+    private Bitmap? Decode(byte[] data, Func<Stream, Bitmap> decode)
+    {
+        try
         {
-            downloads.Release();
+            using MemoryStream stream = new(data);
+            return decode(stream);
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 }

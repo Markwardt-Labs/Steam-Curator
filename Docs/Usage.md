@@ -23,7 +23,7 @@ press `Sign in`.
 
 After a successful sign in, the app goes straight to the games each time it starts, with no password or Steam
 Guard prompt, and signs in to Steam behind them. `Sign out`, in the menu under your account name, ends this and
-deletes what was saved.
+deletes the saved sign in. The rest of what the app has saved about your games stays on this machine.
 
 If signing in fails, for example because you are offline, your games as last read stay available with the reason;
 choose `Refresh` from that menu or press F5 to try again. If Steam no longer accepts the saved sign in, for example because it expired or
@@ -47,7 +47,8 @@ the game's full information. To appraise, wishlist or tag the game, right click 
 press the Menu key: the menu has `Appraise`, `Wishlist` or `Unwishlist`, and `Tag`. The information screen has
 buttons to appraise and wishlist.
 
-A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
+A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
+other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
 the page. All are the same height, so long names, tags and descriptions are cut short.
 
 The filters decide which games it holds and, unless you choose a sort, how they are ordered:
@@ -89,9 +90,9 @@ order above. Games that are equal are listed by name.
 | `Release date` | Newest, or soonest under `Upcoming` | Without a date |
 | `Alphabetical` | A to Z | |
 
-Steam's store knows nothing of your appraisals or playtime, so those two sorts list games kept on this machine. With
-no `+` ownership or custom tag and no `Appraisal`, `Appraisal` shows your appraised and ignored games and
-`Last played` your library.
+A sort never hides a game. Steam's store knows nothing of your appraisals or playtime, so when the games come from
+the store, `Appraisal` lists your appraised games first and `Last played` the games you have played, those that pass
+the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
 Where the games come from the store, it does the ordering:
 
@@ -118,7 +119,8 @@ No game or screenshot is hidden for its content, whatever your Steam store prefe
 
 The grid shows 24 games at a time. In the bar below it, `‹` and `›` turn to the previous and next page, and `«`
 returns to the first. Only the descriptions and pictures of the page you are on are downloaded. Changing a filter
-starts again at the first page.
+starts again at the first page. Which games the store matches is always asked of the store, never taken from what
+was saved.
 
 ## Filtering
 
@@ -155,8 +157,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
 `Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose every filter and empty
 it, leaving the sort. The filters stay in place on the recommendation screen.
 
-Unless `Ownership` or `Custom tags` has a `+`, `Appraisal` is set, or the sort is `Appraisal` or `Last played`, the
-games are searched on the store, which is read further as you move through its pages. Also:
+Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+read further as you move through its pages. Also:
 
 - Without a sort, a release date range starting within the last three months, `This week` and `This month` among
   them, lists the newest first, and `Upcoming` the soonest first.
@@ -193,15 +195,8 @@ confirmations start on `Cancel`.
 A view keeps every section of the sidebar, `Sort` included, but not `Search by name`. Its `This year`, `This month` or `This week`
 always means the present one.
 
-Views are kept on this machine, separately for each account, in a file that signing out leaves in place.
-
-- Linux: `~/.local/share/SteamCurator/views.json`
-- Windows: `%LOCALAPPDATA%\SteamCurator\views.json`
-
-Default filters saved by an earlier version, in `defaults.json` beside it, become your `Default` view.
-
-If a file is damaged, the app says so, disables the dropdown and buttons and leaves it untouched. Repair or remove
-it, then refresh.
+Views are kept on this machine, separately for each account, and signing out leaves them in place. If they cannot be
+read, the app says why and disables the dropdown and buttons.
 
 ## Game information
 
@@ -250,14 +245,8 @@ Your appraisal decides whether a game is ignored on your Steam account:
 - Only what you do in the app counts. Appraisals already saved, and games ignored elsewhere, are left as they are
   until you choose an appraisal for them.
 
-Steam never sees your appraisals, only the ignoring. They are kept separately for each account in a file that
-signing out leaves in place. Back it up if you want to keep it.
-
-- Linux: `~/.local/share/SteamCurator/appraisals.json`
-- Windows: `%LOCALAPPDATA%\SteamCurator\appraisals.json`
-
-If the file is damaged, the app says so, disables appraising and leaves it untouched. Repair or remove it, then
-refresh.
+Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
+and signing out leaves them in place. If they cannot be read, the app says why and disables appraising.
 
 ## Custom tags
 
@@ -273,14 +262,8 @@ information screen shows them all. Names differ by more than their casing.
 
 Views keep the `+` and `−` choices, following a tag when it is renamed and forgetting it when it is deleted.
 
-Steam never sees custom tags. They are kept on this machine, separately for each account, in a file that signing
-out leaves in place. Back it up if you want to keep them.
-
-- Linux: `~/.local/share/SteamCurator/custom-tags.json`
-- Windows: `%LOCALAPPDATA%\SteamCurator\custom-tags.json`
-
-If the file is damaged, the app says so, disables changing tags and leaves it untouched. Repair or remove it, then
-refresh.
+Steam never sees custom tags. They are kept on this machine, separately for each account, and signing out leaves
+them in place. If they cannot be read, the app says why and disables changing tags.
 
 ## Recommendations
 
@@ -321,14 +304,32 @@ The app reads from Steam when it starts, and again when you choose `Refresh` fro
 name or press F5. Do that after changing your games, wishlist or ignored games elsewhere, or when an error asks for
 it.
 
-You can keep using the app meanwhile; the bottom bar says what is being read. Games appear in and leave the
-shown list as answers arrive, without moving you off your page. Owned games come first, and the ones found
+You can keep using the app meanwhile; the bottom bar says what is being read. Your games as last read show at once,
+and games appear in, move within and leave the shown list as answers arrive, without moving you off your page. The
+cards on screen are brought up to date too. Owned games come first, and the ones found
 through licenses or your Steam Family a little later. The store is not searched again from the start unless the
 search had failed, but games that turn out to be filtered out leave its results. On a first start the store is searched once Steam has said
 which country your account is in.
 
-So that your games show as soon as the app starts, a copy of what was last read is kept, without any password
-or token. `Sign out` deletes it.
+## Saved data
 
-- Linux: `~/.local/share/SteamCurator/library.json`
-- Windows: `%LOCALAPPDATA%\SteamCurator\library.json`
+The app keeps one database for each account, holding your appraisals, custom tags and views, your games, wishlist and
+ignored games as last read, and what cards you have seen showed, pictures included. It holds no password or token.
+
+- Linux: `~/.local/share/SteamCurator/accounts/account-<name>.db`, readable only by your user
+- Windows: `%LOCALAPPDATA%\SteamCurator\accounts\account-<name>.db`
+
+`<name>` is your account name in lower case. Pictures take up most of it, up to 300 MB for an account, after which
+those longest unused are dropped. Signing out keeps all of it. To remove it, delete the account's files while the app
+is closed.
+
+Steam has no copy of your appraisals, custom tags or views, so back the database up if you want to keep them. Close
+the app first, and take any files beside it whose names end in `-wal` or `-shm` too.
+
+Appraisals, custom tags and views saved by an earlier version, in `appraisals.json`, `custom-tags.json`, `views.json`
+and `defaults.json` in the folder above `accounts`, are brought in the first time you sign in with this one. Those
+files are left as they are and not read again, so changes made afterwards by an earlier version do not carry over.
+The earlier `library.json` is moved into the database.
+
+If a database or one of those files is damaged, the app says which and leaves it untouched. Repair or remove it, then
+refresh.

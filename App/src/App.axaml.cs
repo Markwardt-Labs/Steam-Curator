@@ -21,13 +21,35 @@ internal sealed partial class App : Application
             HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
             string folder = Path.Combine(data, "SteamCurator");
             SteamStore store = new(web);
-            LibraryViewModel lists = new(library, store, new SteamAccount(signedIn), new ImageLoader(web), new AppraisalStore(folder), new Recommender(store), new LibraryCache(folder), new VideoPlayer(), new ViewStore(folder), new CustomTagStore(folder), TimeSpan.FromMilliseconds(600));
+            AccountDatabases databases = new(folder);
+            EarlierFiles earlier = new(folder);
+            LibraryViewModel lists = new(
+                library,
+                store,
+                new SteamAccount(signedIn),
+                new ImageLoader(web),
+                new AppraisalStore(databases, earlier),
+                new Recommender(store),
+                new LibraryCache(databases, earlier),
+                new VideoPlayer(),
+                new ViewStore(databases, earlier),
+                new CustomTagStore(databases, earlier),
+                databases,
+                new CardCache(databases),
+                new ImageLoader(web, new PictureCache(databases)),
+                TimeSpan.FromMilliseconds(600));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);
 
-            // Stops any playing video while there is still a program to stop it.
-            desktop.Exit += (_, _) => lists.CloseDetailsCommand.Execute(null);
+            desktop.Exit += (_, _) =>
+            {
+                // Stops any playing video while there is still a program to stop it.
+                lists.CloseDetailsCommand.Execute(null);
+
+                // Folds the write ahead log into the database.
+                databases.Close();
+            };
 
             // Posted, so that the automatic sign in starts once the dispatcher is running.
             Dispatcher.UIThread.Post(() => viewModel.ResumeCommand.Execute(null));

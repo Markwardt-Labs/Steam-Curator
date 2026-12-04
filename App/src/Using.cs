@@ -21,6 +21,7 @@ global using Avalonia.VisualTree;
 global using Avalonia.Threading;
 global using CommunityToolkit.Mvvm.ComponentModel;
 global using CommunityToolkit.Mvvm.Input;
+global using Microsoft.Data.Sqlite;
 global using SteamKit2;
 global using SteamKit2.Authentication;
 global using SteamKit2.Internal;

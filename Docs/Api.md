@@ -9,9 +9,12 @@ Three types talk to Steam. `ISteamLibrary` signs in over the Steam network proto
 login into a `SteamSession`, and another takes a session and returns the owned and shared games, a web sign in
 and the account's country, handing over the first of these before it is done. No connection outlives a call.
 `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
-wishlist and ignored games. `IImageLoader` downloads pictures and `IVideoPlayer` streams trailers. `ISessionStore` keeps the session between runs
-and `ILibraryCache` a copy of the lists. Appraisals, views and custom tags never leave the machine and are kept by
-`IAppraisalStore`, `IViewStore` and `ICustomTagStore`.
+wishlist and ignored games. `IImageLoader` downloads pictures and `IVideoPlayer` streams trailers.
+
+`ISessionStore` keeps the session between runs. All else that is saved of an account is in its database, which
+`IAccountDatabases` opens. `ILibraryCache` keeps the lists there, `ICardCache` and `IPictureCache` what cards show,
+and `IAppraisalStore`, `IViewStore` and `ICustomTagStore` what never leaves the machine. `IEarlierFiles` reads what
+earlier versions saved, to be brought in.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
@@ -37,29 +40,33 @@ onto the UI thread.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
    A rejected code is asked for again. The view model then clears the password, resets the prompt, saves the
    session, where failing only shows a warning, and opens the library view model.
-5. The library view model reads the account's custom tags and views and applies the Default view, reads its
-   appraisals and shows the cached lists, then asks `ISteamLibrary` to read with the session.
+5. The library view model takes the account's database into use, reads its custom tags and views and applies the
+   Default view, reads its appraisals and shows the saved lists, then asks `ISteamLibrary` to read with the session.
 6. The library connects again, logs on with the token, requests the owned games and a web access token, and
    hands both over. It then adds any games that only the account's licenses show and those its family shares,
    logs off and disconnects.
 7. As soon as the first games arrive, and alongside the rest of step 6, the library view model reads the tag
    names, the wishlist and ignored games, and the store information for all of them and the appraised games in
-   batches. When all is read it saves the cache.
+   batches. It saves the lists once the wishlist and ignored games are read, after each batch and when all is read, as
+   well as after a change to the wishlist, ignored games, an appraisal or a game's custom tags.
 
 `IRecommendations` is the state of the recommendation screen, which reaches the library through
 `IRecommendationHost` and leaves the choosing and ranking to `IRecommender`.
 
-Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals or the cache again. All of it runs
-asynchronously on the UI thread's context, so entries change between the user's actions and need no locking.
+Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals or the saved lists again, and asks
+the store again about the cards shown. All of it runs asynchronously on the UI thread's context, so entries change
+between the user's actions and need no locking. Signing out closes the library and its database, which stays.
 
 `GameList` names what is shown: the games or the recommendations. With an included kind of ownership or custom
-tag, an appraisal filter, or a sort by appraisal or last played, the games are arranged from the entries.
-Otherwise the filters go into a `StoreSearchQuery`, read further as later pages are turned to, and a newer search
-cancels the one before it. What the search cannot apply is left out of its results on this machine. A search asked
+tag, or an appraisal filter, the games are arranged from the entries. Otherwise the filters go into a
+`StoreSearchQuery`, read further as later pages are turned to, and a newer search cancels the one before it. Sorted
+by appraisal or last played, the results are led by the entries that have the one sorted by. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.
 
 An `ICardPage` makes a card at once for each game, then reads the descriptions of those on the page and downloads
-their pictures. A card's `IsLoading` is set until all it shows has arrived, or until there is nothing more to get.
+their pictures. What `ICardCache` holds is shown first, and the card is renewed once the store has answered. A
+card's `IsLoading` is set until all it shows has arrived, or until there is nothing more to get, and is not set again
+by renewing it. The `IImageLoader` of the cards looks in `IPictureCache` before downloading.
 
 An `IMediaGallery` holds one `IVideoPlayback` at most, started when the user asks and disposed when another item is
 chosen or the screen is left. Its view calls `Update` on a timer, which is when the playback's pictures, position and

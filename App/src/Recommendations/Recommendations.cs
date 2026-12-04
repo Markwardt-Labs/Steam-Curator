@@ -55,11 +55,12 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     /// <param name="recommender">Finds the suggestions.</param>
     /// <param name="store">Reads what the grid shows.</param>
     /// <param name="images">Downloads pictures.</param>
-    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images)
+    /// <param name="cache">Keeps what the grid shows between runs.</param>
+    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images, ICardCache cache)
     {
         this.host = host;
         this.recommender = recommender;
-        Page = new CardPage(store, images);
+        Page = new CardPage(store, images, cache);
         Pager = new Pager(Turn);
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
     }

@@ -2,11 +2,11 @@ namespace Markwardt.SteamCurator.Tests;
 
 public sealed class CustomTagStoreTests : IDisposable
 {
-    private readonly string directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+    private readonly TestStorage storage = new();
     private readonly CustomTagStore store;
 
     public CustomTagStoreTests()
-        => store = new(directory);
+        => store = Create();
 
     [Fact]
     public async Task KeepsTagsForEachAccountBetweenRuns()
@@ -20,7 +20,7 @@ public sealed class CustomTagStoreTests : IDisposable
         await store.Save("User", tags, TestContext.Current.CancellationToken);
         await store.Save("other", new() { Tags = [new() { Id = 1, Name = "Theirs" }] }, TestContext.Current.CancellationToken);
 
-        CustomTagSet saved = await new CustomTagStore(directory).Load("user", TestContext.Current.CancellationToken);
+        CustomTagSet saved = await Create().Load("user", TestContext.Current.CancellationToken);
 
         Assert.Equal(tags.Tags, saved.Tags);
         Assert.Equal([1, 4], Assert.Single(saved.Games).Value);
@@ -48,23 +48,47 @@ public sealed class CustomTagStoreTests : IDisposable
     [InlineData("""{"user":{"Tags":[{"Id":1}]}}""")]
     [InlineData("""{"user":{"Tags":[{"Id":1,"Name":null}]}}""")]
     [InlineData("""{"user":{"Games":{"1":null}}}""")]
-    public async Task ADamagedFileIsReportedAndNeverWrittenOver(string content)
+    public async Task ADamagedEarlierFileIsReportedAndNeverWrittenOver(string content)
     {
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "custom-tags.json");
-        await File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
+        await storage.Write("custom-tags.json", content);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => store.Load("user", TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<InvalidDataException>(() => store.Save("user", new(), TestContext.Current.CancellationToken));
 
-        Assert.Equal(content, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(content, await storage.Read("custom-tags.json"));
+    }
+
+    [Fact]
+    public async Task EarlierTagsAreBroughtInOnceAndTheirFileKept()
+    {
+        string earlier = """{"user":{"Tags":[{"Id":1,"Name":"Cozy"}],"Games":{"620":[1]},"NextId":2}}""";
+        await storage.Write("custom-tags.json", earlier);
+
+        CustomTagSet tags = await store.Load("User", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Cozy", tags.Tags.Single().Name);
+        Assert.Equal([1], tags.Games[620]);
+        await store.Save("user", new(), TestContext.Current.CancellationToken);
+        Assert.Empty((await Create().Load("user", TestContext.Current.CancellationToken)).Tags);
+        Assert.Equal(earlier, await storage.Read("custom-tags.json"));
+    }
+
+    [Fact]
+    public async Task DamagedSavedTagsAreReportedAndNeverWrittenOver()
+    {
+        await store.Save("user", new(), TestContext.Current.CancellationToken);
+        AccountDatabases databases = storage.Databases();
+        await databases.Run("user", x => x.Execute("""UPDATE documents SET json = '{"Tags":null}'"""), TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.Load("user", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.Save("user", new(), TestContext.Current.CancellationToken));
+
+        Assert.Equal("""{"Tags":null}""", await databases.Run("user", x => x.Scalar("SELECT json FROM documents"), TestContext.Current.CancellationToken));
     }
 
     public void Dispose()
-    {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, true);
-        }
-    }
+        => storage.Dispose();
+
+    private CustomTagStore Create()
+        => new(storage.Databases(), storage.Earlier());
 }

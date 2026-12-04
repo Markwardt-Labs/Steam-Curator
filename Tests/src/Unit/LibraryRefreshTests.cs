@@ -214,15 +214,57 @@ public sealed class LibraryRefreshTests
     }
 
     [Fact]
-    public async Task ForgettingRemovesWhatWasSavedAndAbandonsARefresh()
+    public async Task TheListsAreSavedAsTheRefreshGoes()
+    {
+        test.Add(1, "Alpha");
+        TaskCompletionSource<SteamSignIn> result = test.ResumesSlowly(test.SignIn(Owned(1, "Alpha", 1)));
+
+        Task opening = library.Open(test.Session);
+
+        // Once for the lists and once for the information, before the account's games have all been read.
+        test.Cache.Verify(x => x.Save(It.Is<LibrarySnapshot>(saved => saved.Games.Count == 1 && saved.Lists != null), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        result.SetResult(test.SignIn(Owned(1, "Alpha", 1)));
+        await opening;
+        test.Cache.Verify(x => x.Save(It.IsAny<LibrarySnapshot>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    public async Task AStoreGameThatIsAppraisedOrTaggedIsSavedForTheNextStart()
+    {
+        List<LibrarySnapshot> saved = [];
+        test.Cache.Setup(x => x.Save(It.IsAny<LibrarySnapshot>(), It.IsAny<CancellationToken>()))
+            .Callback((LibrarySnapshot snapshot, CancellationToken _) => saved.Add(snapshot))
+            .Returns(Task.CompletedTask);
+        test.Defaults = new();
+        test.Add(1, "Alpha");
+        test.Add(2, "Beta");
+        test.Tag(1, "Cozy");
+        test.Found(2, 1, 2);
+        test.Resumes(test.SignIn());
+        await library.Open(test.Session);
+        await library.Searching;
+        Assert.Empty(saved[^1].Info);
+
+        await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Like);
+        Assert.Equal([library.Games[0].AppId], saved[^1].Info.Select(x => x.AppId));
+
+        await library.CustomTagToggles(library.Games[1])[0].ToggleCommand.ExecuteAsync(null);
+        Assert.Equal([1u, 2u], saved[^1].Info.Select(x => x.AppId).Order());
+    }
+
+    [Fact]
+    public async Task ClosingLetsGoOfTheDatabaseAndAbandonsARefresh()
     {
         test.ResumesSlowly();
         Task opening = library.Open(test.Session);
 
-        await library.Forget();
+        test.Databases.Verify(x => x.Use("user"));
+        test.Databases.Invocations.Clear();
+
+        library.Close();
         await opening;
 
-        test.Cache.Verify(x => x.Delete(It.IsAny<CancellationToken>()));
+        test.Databases.Verify(x => x.Close());
         test.Cache.Verify(x => x.Save(It.IsAny<LibrarySnapshot>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.Empty(library.Games);
         Assert.Null(library.Status);

@@ -343,7 +343,16 @@ public sealed class LibraryViewTests
         Assert.False(save.IsEffectivelyEnabled);
         Assert.False(rename.IsEffectivelyEnabled);
         Assert.False(delete.IsEffectivelyEnabled);
-        Assert.All(new[] { save, rename, delete }, x => Assert.True(x.Bounds.Width is > 0 and <= 32));
+
+        // The four buttons share the width of the dropdown above them equally.
+        Button[] buttons = [bar.FindControl<Button>("SaveAsViewButton")!, save, rename, delete];
+        Button dropdown = bar.FindControl<Button>("ViewButton")!;
+        double Left(Control control)
+            => control.TranslatePoint(default, bar)!.Value.X;
+        Assert.True(buttons[0].Bounds.Width > 30);
+        Assert.All(buttons, x => Assert.Equal(buttons[0].Bounds.Width, x.Bounds.Width));
+        Assert.Equal(Left(dropdown), Left(buttons[0]));
+        Assert.Equal(Left(dropdown) + dropdown.Bounds.Width, Left(delete) + delete.Bounds.Width);
 
         Expand(Find<FilterPanelView>("Filters"), "TagSection");
         Click(Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()

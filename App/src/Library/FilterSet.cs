@@ -47,6 +47,10 @@ internal sealed record FilterSet
         && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
         && Appraisals.IsEmpty && Rating.IsEmpty && Release.IsEmpty && Price.IsEmpty;
 
+    /// <summary>Gets whether nothing is missing, as JSON can put a null wherever the types say there is none.</summary>
+    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
+        && IncludedTags.Concat(ExcludedTags).All(x => x is { Name: not null });
+
     /// <summary>Takes down what filters have chosen.</summary>
     /// <param name="choices">The filters.</param>
     /// <returns>Their choices.</returns>

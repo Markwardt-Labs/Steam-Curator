@@ -2,6 +2,7 @@ namespace Markwardt.SteamCurator;
 
 /// <summary>
 /// The cards of the page of games on screen. Only these have their descriptions and pictures loaded, the first ones first.
+/// A card of which something was saved is shown with it at once, and brought up to date when the store has answered.
 /// </summary>
 internal interface ICardPage : INotifyPropertyChanged
 {
@@ -26,6 +27,9 @@ internal interface ICardPage : INotifyPropertyChanged
     /// <param name="isTurned">Whether this is another page, to be read from its start, and not the same one brought up to date.</param>
     void Show(IReadOnlyList<(IGameEntry Entry, string Note)> games, string country, bool isTurned);
 
+    /// <summary>Asks the store again about the games, bringing the cards up to date as they are, without loading blocks.</summary>
+    void Refresh();
+
     /// <summary>Removes the cards and forgets what has been read.</summary>
     void Reset();
 }
@@ -35,13 +39,14 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
 {
     private readonly ISteamStore store;
     private readonly IImageLoader images;
+    private readonly ICardCache cache;
 
     // How many cards download their pictures at once. One alone would leave most of the connections idle and hold up the
     // page, and all of them at once would leave the first card waiting nearly as long as the last.
     private readonly int together = 3;
     private readonly SemaphoreSlim turns;
 
-    // Kept so that turning back to a page does not ask the store again.
+    // What the store has said since the last refresh, so that turning back to a page does not ask it again.
     private readonly Dictionary<uint, StoreGameDetails> known = [];
     private CancellationTokenSource reading = new();
     private string country = "US";
@@ -49,10 +54,12 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     /// <summary>Initializes a new instance of the <see cref="CardPage"/> class.</summary>
     /// <param name="store">Reads what cards show.</param>
     /// <param name="images">Downloads pictures.</param>
-    public CardPage(ISteamStore store, IImageLoader images)
+    /// <param name="cache">Keeps what the store says between runs.</param>
+    public CardPage(ISteamStore store, IImageLoader images, ICardCache cache)
     {
         this.store = store;
         this.images = images;
+        this.cache = cache;
         turns = new(together, together);
         RetryCommand = new RelayCommand(Retry);
     }
@@ -104,6 +111,19 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     }
 
     /// <inheritdoc />
+    public void Refresh()
+    {
+        // Cards still waiting to be shown are being read already, and rely on what has been read of them.
+        HashSet<uint> awaited = [.. Cards.Where(x => !x.IsDescribed).Select(x => x.Entry.AppId)];
+        foreach (uint appId in known.Keys.Where(x => !awaited.Contains(x)).ToList())
+        {
+            known.Remove(appId);
+        }
+
+        Describe(Cards.Where(x => x.IsDescribed).ToList());
+    }
+
+    /// <inheritdoc />
     public void Reset()
     {
         Show([], country, true);
@@ -150,33 +170,50 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     private void Describe(IReadOnlyList<IGameCard> cards)
     {
         List<IGameCard> waiting = cards.Where(x => !x.IsDescribed).ToList();
-        Loading = Task.WhenAll(Loading, Load(waiting, reading.Token));
+
+        // Cards shown from what was saved, or before a refresh, that the store has yet to be asked about.
+        List<IGameCard> outdated = cards.Where(x => x.IsDescribed && !known.ContainsKey(x.Entry.AppId)).ToList();
+        Loading = Task.WhenAll(Loading, Load(waiting, outdated, reading.Token));
     }
 
-    private async Task Load(List<IGameCard> cards, CancellationToken cancellation = default)
+    private async Task Load(List<IGameCard> cards, List<IGameCard> outdated, CancellationToken cancellation = default)
     {
         foreach (IGameCard card in cards)
         {
             card.Expect();
         }
 
-        // The first cards are asked about on their own, as the store answers sooner about a few games than about many.
-        List<IGameCard> unknown = cards.Where(x => !known.ContainsKey(x.Entry.AppId)).ToList();
-        Dictionary<IGameCard, Task> reads = [];
-        foreach (List<IGameCard> batch in new[] { unknown.Take(together).ToList(), unknown.Skip(together).ToList() }.Where(x => x.Count > 0))
-        {
-            Task read = Read(batch, cancellation);
-            foreach (IGameCard card in batch)
-            {
-                reads[card] = read;
-            }
-        }
-
         List<Task> filling = [];
         try
         {
-            // One after another, so that turns are taken in the order of the cards.
+            IReadOnlyDictionary<uint, StoreGameDetails> saved = await cache.Load(cards.Select(x => x.Entry.AppId).Where(x => !known.ContainsKey(x)).ToList(), cancellation);
+            cancellation.ThrowIfCancellationRequested();
             foreach (IGameCard card in cards)
+            {
+                if (saved.TryGetValue(card.Entry.AppId, out StoreGameDetails? kept))
+                {
+                    card.Entry.Info ??= kept.Game;
+                }
+            }
+
+            // The first cards are asked about on their own, as the store answers sooner about a few games than about many.
+            List<IGameCard> unknown = cards.Where(x => !known.ContainsKey(x.Entry.AppId) && !saved.ContainsKey(x.Entry.AppId)).ToList();
+            Dictionary<IGameCard, Task> reads = [];
+            foreach (List<IGameCard> batch in new[] { unknown.Take(together).ToList(), unknown.Skip(together).ToList() }.Where(x => x.Count > 0))
+            {
+                Task read = Read(batch, true, cancellation);
+                foreach (IGameCard card in batch)
+                {
+                    reads[card] = read;
+                }
+            }
+
+            // What can already be shown is asked about meanwhile, and a failure to do so leaves it as it is.
+            List<IGameCard> old = [.. cards.Where(x => saved.ContainsKey(x.Entry.AppId)), .. outdated];
+            Task check = old.Count > 0 ? Read(old, false, cancellation) : Task.CompletedTask;
+
+            // Those that need no wait first, and otherwise one after another, so that turns are taken in the order of the cards.
+            foreach (IGameCard card in cards.OrderBy(reads.ContainsKey))
             {
                 if (reads.TryGetValue(card, out Task? read))
                 {
@@ -184,15 +221,34 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
                 }
 
                 cancellation.ThrowIfCancellationRequested();
-                if (known.TryGetValue(card.Entry.AppId, out StoreGameDetails? details))
+                if ((known.GetValueOrDefault(card.Entry.AppId) ?? saved.GetValueOrDefault(card.Entry.AppId)) is StoreGameDetails details)
                 {
                     await turns.WaitAsync(cancellation);
-                    filling.Add(Fill(card, details));
+                    filling.Add(Fill(card, () => card.Describe(details)));
                 }
                 else
                 {
                     card.Settle();
                 }
+            }
+
+            await check;
+            cancellation.ThrowIfCancellationRequested();
+            foreach (IGameCard card in old)
+            {
+                if (!known.TryGetValue(card.Entry.AppId, out StoreGameDetails? fresh))
+                {
+                    continue;
+                }
+
+                // Information that was only taken from the saved card gives way to what the store says now.
+                if (saved.TryGetValue(card.Entry.AppId, out StoreGameDetails? kept) && ReferenceEquals(card.Entry.Info, kept.Game))
+                {
+                    card.Entry.Info = fresh.Game;
+                }
+
+                await turns.WaitAsync(cancellation);
+                filling.Add(Fill(card, () => card.Renew(fresh)));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -202,11 +258,11 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
         await Task.WhenAll(filling);
     }
 
-    private async Task Fill(IGameCard card, StoreGameDetails details)
+    private async Task Fill(IGameCard card, Func<Task> show)
     {
         try
         {
-            await card.Describe(details);
+            await show();
         }
         catch (Exception exception)
         {
@@ -220,7 +276,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
         }
     }
 
-    private async Task Read(List<IGameCard> cards, CancellationToken cancellation = default)
+    private async Task Read(List<IGameCard> cards, bool isAwaited, CancellationToken cancellation = default)
     {
         try
         {
@@ -238,13 +294,19 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
                     card.Entry.Info ??= details.Game;
                 }
             }
+
+            // Not canceled by turning the page: having been read, it is worth keeping.
+            await cache.Save(read, CancellationToken.None);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
         }
         catch (SteamStoreException exception)
         {
-            ErrorMessage = exception.Message;
+            if (isAwaited)
+            {
+                ErrorMessage = exception.Message;
+            }
         }
         catch (Exception exception)
         {

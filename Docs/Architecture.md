@@ -35,8 +35,10 @@ machine knows what belongs to the account and what is appraised, so asking for e
 anything else searches the store. Excluding a kind of ownership does not ask for games of this machine, so it
 filters the store's matches.
 
-Sorting follows the same line: only this machine knows appraisals and playtime, so ordering by either lists its games
-too, and the store does every other order of its own matches. Without a chosen sort the filters pick the order most
+A sort hides nothing, so it does not change where the games come from. The store does the ordering of its own
+matches, except by appraisal and playtime, which only this machine knows: a search ordered by either is led by the
+games this machine knows them of, followed by the store's matches without repeating any. Listing only those games
+was rejected, since choosing an order would then hide games. Without a chosen sort the filters pick the order most
 useful for what they ask for, which is why no sort is itself a choice. A sort is kept in views like a filter but is
 not one: it hides nothing, so it is neither counted nor cleared with them.
 
@@ -44,7 +46,7 @@ Included kinds of ownership are alternatives, unlike included types and tags: a 
 them, so requiring all would show next to nothing.
 
 The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
-until that is known from the saved copy or from Steam.
+until that is known from what was saved or from Steam.
 
 ## One entry per game
 
@@ -70,8 +72,9 @@ Descriptions and pictures are far the heaviest part of a game, so they are loade
 pictures are freed when their card leaves it. Numbered pages were chosen over a list that keeps growing as it is
 scrolled, which would hold everything passed.
 
-A card is a loading block until its text and all its pictures have arrived, so that it is never read while it is
-still changing. If the store cannot be read or no longer knows the game, it shows what its entry knows instead, so
+A card with nothing saved is a loading block until its text and all its pictures have arrived, so that it is never
+read while it is still changing. One with something saved is shown with it at once and asked about meanwhile, and
+only what differs changes, new pictures only once all of them have arrived. If the store cannot be read or no longer knows the game, it shows what its entry knows instead, so
 no game is missing from its list. Its height follows from its width alone, which keeps cards from moving as others
 fill: text that does not fit is cut short.
 
@@ -106,17 +109,24 @@ is usually nothing.
 The player starts no threads of its own and raises no events: the viewer asks it for news and the newest picture
 about 30 times a second. Pictures are scaled down to at most 1280 by 720 before they are copied to the screen.
 
-## Appraisals in a local file
+## A database for each account
+
+So that there is something to show before Steam answers, what is read of an account is saved, along with what only
+the app knows of it. It is a SQLite database for each account: whole JSON files would be rewritten for every change,
+and saving pictures and the progress of a refresh would make that often. One database for each account, rather than
+one shared or a separate cache, makes an account's data one thing to keep, move or remove. It is kept when signing
+out, since the next sign in is quicker with it.
+
+Which games a store search finds is not saved. A saved first page could be of other games than the search now finds.
+
+## Appraisals kept by the app
 
 Steam has no five step rating, and its reviews are public and only for owned games, so appraisals are kept by the
-app. One JSON file holds every account's, keyed by account name. A database was rejected for data this small.
-The trade-off is that appraisals do not follow the user to another machine.
+app. The trade-off is that appraisals do not follow the user to another machine.
 
-The file is written aside and moved into place, and a file that cannot be read is never written over.
+## Custom tags kept by the app
 
-## Custom tags in a local file
-
-Steam has no private tags, so they are kept like appraisals, in a file of their own. A tag is known by a number that
+Steam has no private tags, so they are kept like appraisals. A tag is known by a number that
 is never reused, so renaming one changes nothing that refers to it, and a deleted tag's number left in a saved view
 cannot come to mean another. They are read before the views, which choose among them.
 
@@ -157,9 +167,8 @@ menu: a combo box reports nothing when its selection is chosen again.
 Prompts are drawn over the games rather than as windows of their own, which would need their own title bar and
 could not be placed the same way on every platform. A change shows only once it is saved.
 
-Like appraisals, views are kept in a local file keyed by account name. Tag names are saved with their ids, so that
-chosen tags can be shown before the store has been read. The file of the earlier single set of default filters is
-read when the new one has nothing for an account, and left in place.
+Like appraisals, views are kept on this machine. Tag names are saved with their ids, so that chosen tags can be
+shown before the store has been read.
 
 ## Toggled games stay until the list is rebuilt
 
@@ -180,12 +189,6 @@ Three things follow from acting on partial answers:
 - A wishlist or ignore change made while those lists are being read is applied over the answer, which may predate
   it.
 - A game known only by its id is left out until the store has been asked about it.
-
-## A copy of the lists on disk
-
-Without one there would be nothing to show or use until Steam answered. It is one JSON file for the last account,
-holding games, lists, store information and tags but no secrets, and Steam's answers replace it. A file that
-cannot be read, or belongs to another account, is ignored.
 
 ## Only the refresh token is persisted
 
