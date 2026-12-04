@@ -41,11 +41,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// </summary>
     IReadOnlyList<IGameEntry> Games { get; }
 
-    /// <summary>Gets the cards of the shown page of <see cref="Games"/>.</summary>
+    /// <summary>Gets the cards of those of <see cref="Games"/> loaded so far.</summary>
     ICardPage Page { get; }
-
-    /// <summary>Gets which page of the list is shown.</summary>
-    IPager Pager { get; }
 
     /// <summary>Gets what is being loaded or searched for in the background, or null when nothing is.</summary>
     string? Status { get; }
@@ -148,7 +145,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private List<IGameEntry>? results;
     private int nextStart;
     private int allTotal;
-    private int wantedPage;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryViewModel"/> class.</summary>
     /// <param name="library">Reads the owned games.</param>
@@ -202,7 +198,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
         Page = new CardPage(store, cardImages, cardCache);
-        Pager = new Pager(Turn);
+        Page.Rows.Refitted += () =>
+        {
+            if (List != GameList.Recommended)
+            {
+                Fill();
+            }
+        };
+        Page.Rows.EndReached += More;
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache);
         Recommendations.PropertyChanged += OnRecommending;
@@ -286,9 +289,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public ICardPage Page { get; }
-
-    /// <inheritdoc />
-    public IPager Pager { get; }
 
     /// <inheritdoc />
     public string? Status => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus;
@@ -394,8 +394,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         search.Cancel();
         CloseDetails();
         Page.Reset();
-        Pager.IsBusy = false;
-        Pager.Show(0, 0);
         entries.Clear();
         appraisals.Clear();
         areAppraisalsLoaded = false;
@@ -1169,22 +1167,22 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             // Returning to results that still fit the filters, less what is known by now not to.
             kept.Clear();
             ListSearched([]);
-            ShowPage(0, true);
-            if (IsShort(0))
+            ShowGames(true);
+            if (IsShort())
             {
-                StartSearch(true, 0, TimeSpan.Zero);
+                StartSearch(true, TimeSpan.Zero);
             }
         }
         else
         {
-            StartSearch(false, 0, TimeSpan.Zero);
+            StartSearch(false, TimeSpan.Zero);
         }
     }
 
     /// <inheritdoc />
     void IViewHost.FilterBy(FilterSet filters)
     {
-        // Filtering anew goes back to the first page, which is not worth it when nothing would change.
+        // Filtering anew goes back to the top of the list, which is not worth it when nothing would change.
         if (filters.IsChosenIn(this))
         {
             CountFilters();
@@ -1226,7 +1224,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         results = null;
         if (IsSearched)
         {
-            StartSearch(false, 0, searchDelay);
+            StartSearch(false, searchDelay);
         }
         else
         {
@@ -1242,7 +1240,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
-    // For what the user asks to see: from the first page, without the games that were kept in the list before.
+    // For what the user asks to see: from the top, without the games that were kept in the list before.
     private void Rebuild()
     {
         kept.Clear();
@@ -1252,10 +1250,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         Games = Arrange([]);
-        ShowPage(0, true);
+        ShowGames(true);
     }
 
-    // For what arrives by itself: the user stays on their page, and its cards are changed in place.
+    // For what arrives by itself: the user stays where they are, and the cards are changed in place.
     private void Sync()
     {
         if (List == GameList.Recommended)
@@ -1267,12 +1265,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (!IsSearched)
         {
             Games = Arrange(staying);
-            ShowPage(Pager.Page, false);
+            ShowGames(false);
         }
         else if (results is not null || IsLed)
         {
             ListSearched(staying);
-            ShowPage(LastFilled(Pager.Page), false);
+            ShowGames(false);
         }
     }
 
@@ -1367,45 +1365,58 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Games = Showable(head, staying);
     }
 
-    private void ShowPage(int page, bool isTurned)
+    // Shows as many of the games as the loaded rows hold, from the first rows again for another list.
+    private void ShowGames(bool isReplaced)
     {
-        // The store's further matches count towards the pages although they have not been read. How many of them pass what
-        // is sifted here is unknown, so then only one further page is offered.
-        int unread = !IsSearched || nextStart >= allTotal ? 0 : IsSiftedHere ? 1 : allTotal - nextStart;
-        Pager.Show(page, Games.Count + unread);
-        Page.Show(Games.Skip(Pager.Page * Pager.PageSize).Take(Pager.PageSize).Select(x => (x, string.Empty)).ToList(), country, isTurned);
-    }
-
-    private void Turn(int page)
-    {
-        // Before the store has first answered, only the games leading its matches can be turned through.
-        if (IsSearched && results is not null)
+        if (isReplaced)
         {
-            StopSearch();
-            ErrorMessage = null;
-            if (IsShort(page))
-            {
-                StartSearch(true, page, TimeSpan.Zero);
-                return;
-            }
+            Page.Rows.Restart();
         }
 
-        ShowPage(page, true);
+        Page.Show(Games.Take(Page.Rows.Count).Select(x => (x, string.Empty)).ToList(), country, isReplaced);
     }
 
-    // Whether the store has to be read further before a page of its games can be filled.
-    private bool IsShort(int page)
-        => nextStart < allTotal && Showable(Lead([]), []).Count < (page + 1) * Pager.PageSize;
+    // The end of the loaded rows is in sight. Further rows are loaded only once these are full and there is more to fill
+    // them with, so that being told again and again while the store is read adds nothing.
+    private void More()
+    {
+        if (List == GameList.Recommended)
+        {
+            return;
+        }
 
-    // The given page, or the last one with games on it if that is earlier.
-    private int LastFilled(int page)
-        => Math.Min(page, Math.Max(0, Games.Count - 1) / Pager.PageSize);
+        // A reading that failed or gave up waits for the user to ask for it again.
+        bool isUnread = IsSearched && results is not null && nextStart < allTotal && !CanRetry && Searching.IsCompleted;
+        if (Games.Count > Page.Rows.Count || (isUnread && Games.Count == Page.Rows.Count))
+        {
+            Page.Rows.Extend();
+        }
+        else if (!isUnread)
+        {
+            return;
+        }
+
+        Fill();
+    }
+
+    private void Fill()
+    {
+        ShowGames(false);
+        if (IsSearched && results is not null && Searching.IsCompleted && !CanRetry && IsShort())
+        {
+            StartSearch(true, TimeSpan.Zero);
+        }
+    }
+
+    // Whether the store has to be read further before the loaded rows of its games can be filled.
+    private bool IsShort()
+        => nextStart < allTotal && Showable(Lead([]), []).Count < Page.Rows.Count;
 
     private void Retry()
     {
         if (CanRetry)
         {
-            StartSearch(results is not null, wantedPage, TimeSpan.Zero);
+            StartSearch(results is not null, TimeSpan.Zero);
         }
     }
 
@@ -1418,11 +1429,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             SearchStatus = null;
         }
 
-        Pager.IsBusy = false;
         CanRetry = false;
     }
 
-    private void StartSearch(bool isFurther, int page, TimeSpan delay)
+    private void StartSearch(bool isFurther, TimeSpan delay, bool keepsPlace = false)
     {
         search.Cancel();
         search = new();
@@ -1435,7 +1445,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             nextStart = 0;
             allTotal = 0;
             ListSearched([]);
-            ShowPage(0, true);
+            ShowGames(!keepsPlace);
         }
 
         // The store is viewed from the account's country, so until that is known the search waits.
@@ -1444,8 +1454,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
-        Pager.IsBusy = true;
-        Searching = Search(page, delay, search.Token);
+        Searching = Search(delay, search.Token);
     }
 
     // Starts the search that was waiting for the country, once it is known or there is no more hope of learning it.
@@ -1463,16 +1472,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
-    // For a first search that the user did not just ask for, which leaves them on their page.
+    // For a first search that the user did not just ask for, which leaves them where they are.
     private void StartAwaitedSearch()
-    {
-        int page = Pager.Page;
-        StartSearch(false, 0, TimeSpan.Zero);
-        if (page > 0)
-        {
-            ShowPage(LastFilled(page), true);
-        }
-    }
+        => StartSearch(false, TimeSpan.Zero, true);
 
     // For the end of a refresh, which may have shown that games of a finished search are to be left out, or may mean that
     // a search which found nothing at all for a failure would now succeed.
@@ -1487,23 +1489,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             StartAwaitedSearch();
         }
-        else if (!CanRetry && IsShort(Pager.Page))
+        else if (!CanRetry && IsShort())
         {
-            StartSearch(true, Pager.Page, TimeSpan.Zero);
+            StartSearch(true, TimeSpan.Zero);
         }
     }
 
-    private async Task Search(int page, TimeSpan delay, CancellationToken cancellation = default)
+    private async Task Search(TimeSpan delay, CancellationToken cancellation = default)
     {
         SearchStatus = "Searching the store...";
-        bool isFirst = results is null;
-        int shown = page;
         int requests = 0;
         try
         {
             await Task.Delay(delay, cancellation);
 
-            // Some games are left out here, so filling the page can take more than one request.
+            // Some games are left out here, so filling the rows can take more than one request.
             do
             {
                 StoreSearchQuery query = Query();
@@ -1529,11 +1529,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 allTotal = found.Total;
                 nextStart = found.AppIds.Count > 0 && !IsPastWindow(query, found.AppIds, info) ? nextStart + query.Count : allTotal;
             }
-            while (IsShort(page) && ++requests < searchLimit);
+            while (IsShort() && ++requests < searchLimit);
 
-            if (IsShort(page))
+            if (IsShort())
             {
-                OfferRetry(page, string.Create(CultureInfo.InvariantCulture, $"Search further ({nextStart:N0} of {allTotal:N0} searched)"));
+                OfferRetry(string.Create(CultureInfo.InvariantCulture, $"Search further ({nextStart:N0} of {allTotal:N0} searched)"));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -1544,19 +1544,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (SteamStoreException exception)
         {
             ErrorMessage = exception.Message;
-            OfferRetry(page, "Try again");
-            shown = Pager.Page;
+            OfferRetry("Try again");
         }
 
         SearchStatus = null;
-        Pager.IsBusy = false;
         if (results is not null)
         {
             ListSearched([.. Games.Where(x => kept.Contains(x.AppId))]);
-
-            // The user may have turned among the leading games while the store was first being asked.
-            shown = LastFilled(isFirst ? Pager.Page : shown);
-            ShowPage(shown, shown != Pager.Page);
+            ShowGames(false);
         }
     }
 
@@ -1598,9 +1593,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         return released.Count > 0 && released.All(x => DateOnly.FromDateTime(x.LocalDateTime) < start);
     }
 
-    private void OfferRetry(int page, string text)
+    private void OfferRetry(string text)
     {
-        wantedPage = page;
         RetryText = text;
         CanRetry = true;
     }

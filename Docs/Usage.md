@@ -50,7 +50,7 @@ buttons to appraise and wishlist.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
-the page. All are the same height, so long names, tags and descriptions are cut short.
+the grid. All are the same height, so long names, tags and descriptions are cut short.
 
 The filters decide which games it holds and, unless you choose a sort, how they are ordered:
 
@@ -116,12 +116,13 @@ A game the store no longer shows has no badges.
 No game or screenshot is hidden for its content, whatever your Steam store preferences. Press `−` beside
 `Adult` to hide those games.
 
-## Pages
+## Scrolling
 
-The grid shows 24 games at a time. In the bar below it, `‹` and `›` turn to the previous and next page, and `«`
-returns to the first. Only the descriptions and pictures of the page you are on are downloaded. Changing a filter
-starts again at the first page. Which games the store matches is always asked of the store, never taken from what
-was saved.
+The grid starts with four rows of cards. Each time the second to last row comes into view as you scroll, two more are
+added below, and a window tall enough to show that row at once gets more straight away. How many cards a row holds
+follows from the window's width. Only the descriptions and pictures of the cards added are downloaded. Changing a
+filter starts again at the top with four rows. Which games the store matches is always asked of the store, never
+taken from what was saved.
 
 ## Filtering
 
@@ -160,14 +161,12 @@ what is chosen in it even while closed. Those below `Sort` filter:
 screen.
 
 Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
-read further as you move through its pages. Also:
+read further as you scroll down. Also:
 
 - Without a sort, a release date range starting within the last three months, `This week` and `This month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, ownership or custom tag is applied
-  by the app, and there may be far fewer pages than shown.
-- The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown, so only one
-  more page is offered at a time.
+  by the app, as are `Rating`, `Release date` and `Price`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
@@ -208,7 +207,7 @@ read, the app says why and disables the dropdown and buttons.
 Click a game's card to open its information screen, which fills the window's width. The title and rating are at the
 top beside the game's buttons and a link to its store page. Below them, videos and screenshots, the description and
 user reviews are on the left; the banner, summary, release date, developer, publisher, price and tags are on the
-right. `Back` returns to the page and place you were at.
+right. `Back` returns to your place in the grid.
 
 ## Videos and screenshots
 
@@ -309,7 +308,8 @@ them in place. If they cannot be read, the app says why and disables changing ta
 
 Press `Recommend` in the title bar, choose any filters and name text as for the games, and press
 `Find recommendations`. Games like your highest appraised ones are shown as cards, best matches first, each naming
-the games it is similar to, in pages like the games. Press `Recommend` again or `Back` to return.
+the games it is similar to, more of them loading as you scroll, as with the games. Press `Recommend` again or `Back`
+to return.
 
 - Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
   only games that pass them are suggested.
@@ -345,7 +345,7 @@ name or press F5. Do that after changing your games, wishlist or ignored games e
 it.
 
 You can keep using the app meanwhile; the top bar says what is being read. Your games as last read show at once,
-and games appear in, move within and leave the shown list as answers arrive, without moving you off your page. The
+and games appear in, move within and leave the shown list as answers arrive, without losing your place. The
 cards on screen are brought up to date too. Owned games come first, and the ones found
 through licenses or your Steam Family a little later. The store is not searched again from the start unless the
 search had failed, but games that turn out to be filtered out leave its results. On a first start the store is searched once Steam has said

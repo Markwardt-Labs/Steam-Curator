@@ -1,16 +1,19 @@
 namespace Markwardt.SteamCurator;
 
 /// <summary>
-/// The cards of the page of games on screen. Only these have their descriptions and pictures loaded, the first ones first.
-/// A card of which something was saved is shown with it at once, and brought up to date when the store has answered.
+/// The cards of a grid of games. Only these have their descriptions and pictures loaded, the first ones first. A card of
+/// which something was saved is shown with it at once, and brought up to date when the store has answered.
 /// </summary>
 internal interface ICardPage : INotifyPropertyChanged
 {
     /// <summary>
-    /// Gets the cards. The collection is replaced when another page is turned to, and changed in place when the games
-    /// of the same page change.
+    /// Gets the cards. The collection is replaced when another list is shown, and changed in place when the games of the
+    /// same list change or more of them are loaded.
     /// </summary>
     ObservableCollection<IGameCard> Cards { get; }
+
+    /// <summary>Gets how many cards are to be shown.</summary>
+    ICardRows Rows { get; }
 
     /// <summary>Gets why descriptions and pictures could not be read, or null.</summary>
     string? ErrorMessage { get; }
@@ -22,10 +25,10 @@ internal interface ICardPage : INotifyPropertyChanged
     IRelayCommand RetryCommand { get; }
 
     /// <summary>Shows games, keeping the cards of those already shown.</summary>
-    /// <param name="games">The games of the page, in order, each with why it is shown or empty.</param>
+    /// <param name="games">The games to show, in order, each with why it is shown or empty.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
-    /// <param name="isTurned">Whether this is another page, to be read from its start, and not the same one brought up to date.</param>
-    void Show(IReadOnlyList<(IGameEntry Entry, string Note)> games, string country, bool isTurned);
+    /// <param name="isReplaced">Whether this is another list, to be read from its start, and not the same one brought up to date.</param>
+    void Show(IReadOnlyList<(IGameEntry Entry, string Note)> games, string country, bool isReplaced);
 
     /// <summary>Asks the store again about the games, bringing the cards up to date as they are, without loading blocks.</summary>
     void Refresh();
@@ -42,11 +45,11 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     private readonly ICardCache cache;
 
     // How many cards download their pictures at once. One alone would leave most of the connections idle and hold up the
-    // page, and all of them at once would leave the first card waiting nearly as long as the last.
+    // rest, and all of them at once would leave the first card waiting nearly as long as the last.
     private readonly int together = 3;
     private readonly SemaphoreSlim turns;
 
-    // What the store has said since the last refresh, so that turning back to a page does not ask it again.
+    // What the store has said since the last refresh, so that showing a game again does not ask it again.
     private readonly Dictionary<uint, StoreGameDetails> known = [];
     private CancellationTokenSource reading = new();
     private string country = "US";
@@ -69,6 +72,9 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public partial ObservableCollection<IGameCard> Cards { get; private set; } = [];
 
     /// <inheritdoc />
+    public ICardRows Rows { get; } = new CardRows();
+
+    /// <inheritdoc />
     [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
 
@@ -79,7 +85,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public IRelayCommand RetryCommand { get; }
 
     /// <inheritdoc />
-    public void Show(IReadOnlyList<(IGameEntry Entry, string Note)> games, string country, bool isTurned)
+    public void Show(IReadOnlyList<(IGameEntry Entry, string Note)> games, string country, bool isReplaced)
     {
         this.country = country;
         Dictionary<IGameEntry, IGameCard> shown = Cards.ToDictionary(x => x.Entry);
@@ -88,7 +94,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
             .ToList();
         List<IGameCard> removed = Cards.Except(wanted).ToList();
         List<IGameCard> added = wanted.Except(Cards).ToList();
-        if (isTurned)
+        if (isReplaced)
         {
             reading.Cancel();
             reading = new();
@@ -106,8 +112,8 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
             card.Release();
         }
 
-        // A turn abandons what was being read, so the cards it keeps are asked about again.
-        Describe(isTurned ? wanted : added);
+        // Replacing abandons what was being read, so the cards it keeps are asked about again.
+        Describe(isReplaced ? wanted : added);
     }
 
     /// <inheritdoc />
@@ -126,6 +132,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     /// <inheritdoc />
     public void Reset()
     {
+        Rows.Restart();
         Show([], country, true);
         known.Clear();
     }
@@ -295,7 +302,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
                 }
             }
 
-            // Not canceled by turning the page: having been read, it is worth keeping.
+            // Not canceled by showing another list: having been read, it is worth keeping.
             await cache.Save(read, CancellationToken.None);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

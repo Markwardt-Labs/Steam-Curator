@@ -42,7 +42,7 @@ internal sealed partial class Pager : ObservableObject, IPager
     /// <summary>Initializes a new instance of the <see cref="Pager"/> class.</summary>
     /// <param name="turn">Carries out a turn to the given page, then calls <see cref="Show"/>.</param>
     /// <param name="pageSize">The number of things on a page.</param>
-    public Pager(Action<int> turn, int pageSize = 24)
+    public Pager(Action<int> turn, int pageSize)
     {
         PageSize = pageSize;
         FirstCommand = new RelayCommand(() => turn(0), () => Page > 0);

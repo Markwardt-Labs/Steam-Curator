@@ -1,12 +1,12 @@
 namespace Markwardt.SteamCurator.Tests;
 
-public sealed class PagingTests
+public sealed class LoadingMoreTests
 {
     private readonly TestLibrary test = new();
     private readonly LibraryViewModel library;
     private readonly List<uint[]> described = [];
 
-    public PagingTests()
+    public LoadingMoreTests()
     {
         for (uint appId = 1; appId <= 200; appId++)
         {
@@ -25,49 +25,69 @@ public sealed class PagingTests
         library = test.Create();
     }
 
+    // Until a view says otherwise a row holds six cards, so four rows are 24 and two more are 12.
     [Fact]
-    public async Task OnlyTheShownPageIsLoaded()
+    public async Task FourRowsAreLoadedAndTwoMoreEachTimeTheirEndIsReached()
     {
-        await Open(60);
+        await Open(45);
 
-        Assert.Equal(60, library.Games.Count);
-        Assert.Equal("Page 1 of 3", library.Pager.Text);
+        Assert.Equal(45, library.Games.Count);
         Assert.Equal(Ids(1, 24), Shown());
         Assert.Equal(Ids(1, 24), described.SelectMany(x => x));
         Assert.Equal("About 1", library.Page.Cards[0].Description);
-        Assert.False(library.Pager.PreviousCommand.CanExecute(null));
+        ObservableCollection<IGameCard> cards = library.Page.Cards;
+        IGameCard first = cards[0];
 
-        library.Pager.NextCommand.Execute(null);
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
+        Assert.Equal(Ids(1, 36), Shown());
+        ReachEnd();
+        Assert.Equal(Ids(1, 45), Shown());
+        ReachEnd();
 
-        Assert.Equal(Ids(49, 12), Shown());
-        Assert.False(library.Pager.NextCommand.CanExecute(null));
-        Assert.Equal(Ids(1, 60), described.SelectMany(x => x));
-
-        // A page seen before is not asked about again.
-        library.Pager.FirstCommand.Execute(null);
-        Assert.Equal("About 1", library.Page.Cards[0].Description);
-        Assert.Equal(Ids(1, 60), described.SelectMany(x => x));
+        Assert.Equal(Ids(1, 45), Shown());
+        Assert.Equal(Ids(1, 45), described.SelectMany(x => x));
+        Assert.Same(cards, library.Page.Cards);
+        Assert.Same(first, cards[0]);
     }
 
     [Fact]
-    public async Task ChangingTheListOrItsFiltersStartsAtTheFirstPage()
+    public async Task AnotherWidthKeepsTheFirstRowsAtFourAndNeverTakesAwayWhatWasScrolledTo()
     {
-        test.Wishlist.AddRange(Ids(101, 30));
+        await Open(100);
+
+        library.Page.Rows.Fit(3);
+        Assert.Equal(Ids(1, 12), Shown());
+        library.Page.Rows.Fit(5);
+        Assert.Equal(Ids(1, 20), Shown());
+
+        ReachEnd();
+        Assert.Equal(Ids(1, 30), Shown());
+        library.Page.Rows.Fit(4);
+        Assert.Equal(Ids(1, 32), Shown());
+        library.Page.Rows.Fit(7);
+        Assert.Equal(Ids(1, 35), Shown());
+
+        library.NameFilter = "Game 0";
+        Assert.Equal(Ids(1, 28), Shown());
+    }
+
+    [Fact]
+    public async Task ChangingTheListOrItsFiltersStartsWithTheFirstRows()
+    {
+        test.Wishlist.AddRange(Ids(101, 50));
         await Open(60);
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
 
         library.Show(GameOwnership.Wishlisted);
 
-        Assert.Equal("Page 1 of 2", library.Pager.Text);
-        library.Pager.NextCommand.Execute(null);
+        Assert.Equal(24, library.Page.Cards.Count);
+        ReachEnd();
         library.NameFilter = "Game 1";
-        Assert.False(library.Pager.IsNeeded && library.Pager.Page > 0);
-        Assert.Equal(0, library.Pager.Page);
+        Assert.Equal(24, library.Page.Cards.Count);
     }
 
     [Fact]
-    public async Task TurningPagesDoesNotShiftThemAfterAGameIsTakenOffTheList()
+    public async Task LoadingMoreDoesNotShiftTheCardsAfterAGameIsTakenOffTheList()
     {
         test.Wishlist.AddRange(Ids(101, 30));
         await Open(0);
@@ -75,19 +95,17 @@ public sealed class PagingTests
         uint[] first = Shown();
 
         await library.Page.Cards[3].Entry.ToggleWishlistCommand.ExecuteAsync(null);
-        library.Pager.NextCommand.Execute(null);
-        Assert.Equal(6, library.Page.Cards.Count);
-        library.Pager.PreviousCommand.Execute(null);
+        ReachEnd();
 
-        Assert.Equal(first, Shown());
+        Assert.Equal(30, library.Page.Cards.Count);
+        Assert.Equal(first, Shown().Take(24));
     }
 
     [Fact]
-    public async Task ARefreshStaysOnThePageUnlessItNoLongerExists()
+    public async Task ARefreshKeepsTheRowsThatWereLoaded()
     {
         await Open(60);
-        library.Pager.NextCommand.Execute(null);
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         IGameCard first = cards[0];
 
@@ -95,12 +113,11 @@ public sealed class PagingTests
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.Same(cards, library.Page.Cards);
         Assert.Same(first, library.Page.Cards[0]);
-        Assert.Equal(7, library.Page.Cards.Count);
+        Assert.Equal(Ids(1, 36), Shown());
 
         test.Resumes(test.SignIn(Owned(30)));
         await library.RefreshCommand.ExecuteAsync(null);
-        Assert.Equal("Page 2 of 2", library.Pager.Text);
-        Assert.Equal(Ids(25, 6), Shown());
+        Assert.Equal(Ids(1, 30), Shown());
     }
 
     [Fact]
@@ -117,85 +134,85 @@ public sealed class PagingTests
     }
 
     [Fact]
-    public async Task AllGamesAreReadFromTheStoreAsTheirPagesAreReached()
+    public async Task AllGamesAreReadFromTheStoreAsTheEndIsReached()
     {
-        // Enough games left out that one request cannot fill the second page.
+        // Enough games left out that one request cannot fill six rows.
         test.Wishlist.AddRange(Ids(1, 10));
         test.Defaults = new() { ExcludedOwnership = GameOwnership.Wishlisted };
         await Open(0);
         await library.Searching;
 
         Assert.Equal(Ids(11, 24), Shown());
-        Assert.Equal("Page 1 of 8", library.Pager.Text);
         Assert.Equal(1, Searches());
 
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
+        Assert.Equal(Ids(11, 36), Shown());
+        Assert.Equal(1, Searches());
+
+        ReachEnd();
         await library.Searching;
 
-        Assert.Equal(Ids(35, 24), Shown());
+        Assert.Equal(Ids(11, 48), Shown());
         Assert.Equal(2, Searches());
-        library.Pager.PreviousCommand.Execute(null);
-        Assert.Equal(Ids(11, 24), Shown());
         library.ToggleRecommendationsCommand.Execute(null);
+        ReachEnd();
         library.ShowCommand.Execute(GameList.All);
         Assert.Equal(Ids(11, 24), Shown());
         Assert.Equal(2, Searches());
     }
 
     [Fact]
-    public async Task NoFurtherPageCanBeTurnedToWhileOneIsBeingReadAndGoingBackAbandonsIt()
+    public async Task NothingFurtherIsAskedForWhileTheStoreIsBeingRead()
     {
         await Open(0);
         library.ClearFilters();
         await library.Searching;
-        library.Pager.NextCommand.Execute(null);
-        await library.Searching;
+        ReachEnd();
+        ReachEnd();
         test.Store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .Returns(async (StoreSearchQuery _, CancellationToken cancellation) =>
             {
                 await Task.Delay(Timeout.Infinite, cancellation);
                 return new StoreSearchPage { AppIds = [], Total = 0 };
             });
-        library.Pager.NextCommand.Execute(null);
-        library.Pager.NextCommand.Execute(null);
+        int searches = Searches();
 
-        // The fourth page needs a request, so the third stays up meanwhile.
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
+        ReachEnd();
+        ReachEnd();
+
         Assert.NotNull(library.Status);
-        Assert.Equal(1, library.Pager.Page);
-        Assert.False(library.Pager.NextCommand.CanExecute(null));
-
-        library.Pager.PreviousCommand.Execute(null);
-        await library.Searching;
-
-        Assert.Null(library.Status);
-        Assert.Equal(Ids(1, 24), Shown());
-        Assert.True(library.Pager.NextCommand.CanExecute(null));
+        Assert.Equal(searches + 1, Searches());
+        Assert.Equal(60, library.Page.Rows.Count);
+        Assert.Equal(Ids(1, 50), Shown());
     }
 
     [Fact]
-    public async Task AFailureToReadFurtherKeepsThePageAndCanBeRetried()
+    public async Task AFailureToReadFurtherKeepsTheCardsAndWaitsToBeRetried()
     {
         await Open(0);
         library.ClearFilters();
         await library.Searching;
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
+        ReachEnd();
         test.Store.SetupSequence(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."))
             .ReturnsAsync(new StoreSearchPage { AppIds = Ids(51, 50), Total = 200 });
+        int searches = Searches();
 
-        library.Pager.NextCommand.Execute(null);
+        ReachEnd();
         await library.Searching;
+        ReachEnd();
 
         Assert.Equal("Busy.", library.ErrorMessage);
-        Assert.Equal(1, library.Pager.Page);
+        Assert.Equal(Ids(1, 50), Shown());
+        Assert.Equal(searches + 1, Searches());
         Assert.True(library.CanRetry);
 
         library.RetryCommand.Execute(null);
         await library.Searching;
 
-        Assert.Equal(2, library.Pager.Page);
-        Assert.Equal(Ids(49, 24), Shown());
+        Assert.Equal(Ids(1, 60), Shown());
         Assert.False(library.CanRetry);
     }
 
@@ -213,6 +230,9 @@ public sealed class PagingTests
 
     private uint[] Shown()
         => [.. library.Page.Cards.Select(x => x.Entry.AppId)];
+
+    private void ReachEnd()
+        => library.Page.Rows.ReachEnd();
 
     private int Searches()
         => test.Store.Invocations.Count(x => x.Method.Name == nameof(ISteamStore.Search));

@@ -26,7 +26,7 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task ShowsUnappraisedGamesInPagesWithEverythingACardNeeds()
+    public async Task ShowsUnappraisedGamesAFewRowsAtATimeWithEverythingACardNeeds()
     {
         await Open();
         await library.Page.Loading;
@@ -46,21 +46,21 @@ public sealed class RecommendationsTests
         Assert.Equal("Similar to Seed", first.Note);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId is 1 or 2 or 3);
         Assert.Equal("31 suggestions", recommendations.Summary);
-        Assert.Equal("Page 1 of 2", recommendations.Pager.Text);
         Assert.False(recommendations.IsSearching);
         Assert.Empty(recommendations.Message);
         test.Images.Verify(x => x.Load("header", It.IsAny<CancellationToken>()), Times.Exactly(24));
         test.Images.Verify(x => x.LoadThumbnail(It.IsAny<string>(), 240, It.IsAny<CancellationToken>()), Times.Exactly(24 * 3));
 
         uint[] shown = recommendations.Page.Cards.Select(x => x.Entry.AppId).ToArray();
-        recommendations.Pager.NextCommand.Execute(null);
+        recommendations.Page.Rows.ReachEnd();
 
-        Assert.Equal(7, recommendations.Page.Cards.Count);
-        Assert.Empty(recommendations.Page.Cards.Select(x => x.Entry.AppId).Intersect(shown));
-        Assert.False(recommendations.Pager.NextCommand.CanExecute(null));
+        Assert.Equal(31, recommendations.Page.Cards.Count);
+        Assert.Equal(shown, recommendations.Page.Cards.Take(24).Select(x => x.Entry.AppId));
+        recommendations.Page.Rows.ReachEnd();
+        Assert.Equal(31, recommendations.Page.Cards.Count);
 
-        recommendations.Pager.PreviousCommand.Execute(null);
-        Assert.Equal(shown, recommendations.Page.Cards.Select(x => x.Entry.AppId));
+        recommendations.Page.Rows.Fit(3);
+        Assert.Equal(31, recommendations.Page.Cards.Count);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task GamesIgnoredSinceTheSearchAreNotOnLaterPages()
+    public async Task GamesIgnoredSinceTheSearchAreNotAmongThoseLoadedLater()
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
@@ -151,11 +151,10 @@ public sealed class RecommendationsTests
         await library.Searching;
         await library.Games.Single().AppraiseCommand.ExecuteAsync(Appraisal.Hate);
 
-        recommendations.Pager.NextCommand.Execute(null);
+        recommendations.Page.Rows.ReachEnd();
 
-        Assert.Equal(6, recommendations.Page.Cards.Count);
+        Assert.Equal(30, recommendations.Page.Cards.Count);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 128);
-        Assert.False(recommendations.Pager.NextCommand.CanExecute(null));
     }
 
     [Fact]
@@ -207,7 +206,6 @@ public sealed class RecommendationsTests
 
         Assert.Empty(recommendations.Page.Cards);
         Assert.Empty(recommendations.Summary);
-        Assert.False(recommendations.Pager.IsNeeded);
         Assert.Empty(recommendations.Message);
         Assert.False(recommendations.FindCommand.CanExecute(null));
     }

@@ -9,6 +9,12 @@ internal sealed class CardGrid : Panel
     private readonly double minimumColumnWidth = 300;
     private readonly double spacing = 12;
 
+    /// <summary>Gets the number of cards side by side, as last laid out.</summary>
+    public int ColumnCount { get; private set; }
+
+    /// <summary>Gets how far down the second to last row starts, as last laid out, or zero with fewer than two rows.</summary>
+    public double SecondToLastRowTop { get; private set; }
+
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -33,8 +39,12 @@ internal sealed class CardGrid : Panel
     {
         (int columns, double columnWidth) = Columns(finalSize.Width);
         double top = 0;
+        double previous = 0;
+        double last = 0;
         foreach (Control[] row in Children.Chunk(columns))
         {
+            previous = last;
+            last = top;
             double height = row.Max(x => x.DesiredSize.Height);
             for (int i = 0; i < row.Length; i++)
             {
@@ -44,6 +54,8 @@ internal sealed class CardGrid : Panel
             top += height + spacing;
         }
 
+        ColumnCount = columns;
+        SecondToLastRowTop = previous;
         return finalSize;
     }
 

@@ -169,7 +169,7 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task TheStoreIsReadOnlyOnceTheLeadingGamesNoLongerFillAPage()
+    public async Task TheStoreIsReadOnlyOnceTheLeadingGamesNoLongerFillTheRows()
     {
         uint[] mine = Enumerable.Range(101, 30).Select(x => (uint)x).ToArray();
         foreach (uint appId in mine)
@@ -188,7 +188,8 @@ public sealed class SortingTests
         // One reading, which tells how many matches the store has.
         Assert.Single(queries);
         Assert.Equal(24, library.Page.Cards.Count);
-        Assert.True(library.Pager.NextCommand.CanExecute(null));
+        library.Page.Rows.ReachEnd();
+        Assert.True(library.Page.Cards.Count > 24);
     }
 
     [Theory]

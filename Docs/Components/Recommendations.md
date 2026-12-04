@@ -12,7 +12,8 @@
 4. Drop appraised and ignored games, those with an excluded custom tag, and anything that does not pass the
    ownership, tag, type, name, rating, release date and price filters.
 5. Merge the lists into one ranking.
-6. Read pictures and descriptions only for the page being shown, 24 at a time.
+6. Read pictures and descriptions only for the cards shown: four rows at first, and two more as the end of the grid
+   is scrolled to.
 
 ## Choices
 

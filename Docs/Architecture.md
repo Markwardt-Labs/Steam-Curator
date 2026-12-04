@@ -66,11 +66,15 @@ they arrive with data that is read anyway.
 Left to itself, the store hides games with sexual content from visitors who are not signed in and keeps mature
 screenshots apart. The app asks for both, so that the only thing hiding a game is a filter the user chose.
 
-## Pages of cards
+## Cards loaded as they are scrolled to
 
-Descriptions and pictures are far the heaviest part of a game, so they are loaded only for a page of 24, and the
-pictures are freed when their card leaves it. Numbered pages were chosen over a list that keeps growing as it is
-scrolled, which would hold everything passed.
+Descriptions and pictures are far the heaviest part of a game, so a grid starts with four rows of cards and adds two
+whenever the second to last comes into view, which leaves a row in hand while they load. Counting rows rather than
+games keeps the end of the grid even whatever the window's width, and a narrower window never takes away what was
+scrolled to. The view only reports the width and the reaching of the end, to `ICardRows`; the owner of the grid
+decides whether that shows more of what it has or reads the store further. A card keeps its pictures until the grid is
+rebuilt, so memory grows with how far one scrolls, by about 2 MB a card as measured. Freeing those scrolled past was
+left out: it needs a grid that virtualizes and pictures read again on the way back.
 
 A card with nothing saved is a loading block until its text and all its pictures have arrived, so that it is never
 read while it is still changing. One with something saved is shown with it at once and asked about meanwhile, and
@@ -79,17 +83,17 @@ no game is missing from its list. Its height follows from its width alone, which
 fill: text that does not fit is cut short.
 
 Pictures are downloaded for three cards at a time, in the order of the grid, and the store is asked about the first
-three on their own. Measured against Steam, the first card of a page is then complete in about 0.8 seconds instead
-of 2.3, and the first six in 1.3 instead of 2.5, with the whole page taking as long as before. Filling strictly one
-card at a time was no quicker for the first and made the whole page over half as long again, and asking the store
+three on their own. Measured against Steam, the first of 24 cards is then complete in about 0.8 seconds instead
+of 2.3, and the first six in 1.3 instead of 2.5, with all 24 taking as long as before. Filling strictly one card at a
+time was no quicker for the first and made all 24 over half as long again, and asking the store
 about each game separately would have added a request and its wait to every card.
 
 Excluded types and ownership and the rating, release date and price limits are applied to search
-results on this machine, since the store search cannot do them. The store is therefore asked for more until a page
-is full, which is why the number of its pages is only an estimate. With limits applied here its count means so little
-that only one unread page is offered. Such filters can leave very few games, so one reading stops after 10
-requests and the user chooses whether to go on, rather than reading the whole store and being throttled. A recently
-starting release window is searched newest first, which finds its games at once and shows where to stop.
+results on this machine, since the store search cannot do them. The store is therefore asked for more until the rows
+wanted are full. Such filters can leave very few games, so one reading stops after 10 requests and the user chooses
+whether to go on, rather than reading the whole store and being throttled; for the same reason, reaching the end does
+not repeat a reading that stopped or failed. A recently starting release window is searched newest first, which finds
+its games at once and shows where to stop.
 
 ## Filters are values
 
@@ -195,12 +199,13 @@ shown before the store has been read.
 ## Toggled games stay until the list is rebuilt
 
 Removing a card as soon as its game is toggled would move another game under the pointer and take away the way
-to undo. It also keeps pages from shifting, which would carry a game past the user unseen.
+to undo. It also keeps the cards after it where they are.
 
-## Refreshing changes pages in place
+## Refreshing changes the grid in place
 
-What the user asks for, another list, filter or page, builds a new grid read from its top. What arrives by itself
-is applied to the shown one as insertions, moves and removals of cards, which keeps the page and scroll position.
+What the user asks for, another list or filter, builds a new grid read from its top. What arrives by itself, or by
+scrolling to the end, is applied to the shown one as insertions, moves and removals of cards, which keeps the loaded
+cards and scroll position.
 Replacing it, or disabling controls until a refresh ends, was rejected: reading a large library takes long enough
 to be in the way.
 

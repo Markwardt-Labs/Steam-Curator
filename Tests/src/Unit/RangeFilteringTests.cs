@@ -111,8 +111,9 @@ public sealed class RangeFilteringTests
 
         Press(library.Appraisals, "Like");
         Assert.Equal(["Alpha"], Names());
+        library.Page.Rows.ReachEnd();
         Assert.Null(library.Status);
-        Assert.False(library.Pager.NextCommand.CanExecute(null));
+        Assert.Equal(["Alpha"], Names());
 
         Press(library.Appraisals, "Like");
         await library.Searching;
@@ -151,7 +152,10 @@ public sealed class RangeFilteringTests
 
         Assert.Equal("Search further (1,000 of 5,000 searched)", library.RetryText);
         Assert.Equal(Enumerable.Range(0, 10).Select(x => x * 100), queries.Select(x => x.Start));
-        Assert.False(library.Pager.NextCommand.CanExecute(null));
+
+        // Reaching the end does not go on by itself where the reading gave up.
+        library.Page.Rows.ReachEnd();
+        Assert.Equal(10, queries.Count);
     }
 
     [Fact]

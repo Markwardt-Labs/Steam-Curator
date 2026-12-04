@@ -3,11 +3,8 @@ namespace Markwardt.SteamCurator;
 /// <summary>The state of the recommendation screen.</summary>
 internal interface IRecommendations : INotifyPropertyChanged
 {
-    /// <summary>Gets the cards of the shown page of suggestions.</summary>
+    /// <summary>Gets the cards of the loaded suggestions.</summary>
     ICardPage Page { get; }
-
-    /// <summary>Gets which page of the suggestions is shown.</summary>
-    IPager Pager { get; }
 
     /// <summary>Gets whether a search is under way.</summary>
     bool IsSearching { get; }
@@ -61,15 +58,13 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         this.host = host;
         this.recommender = recommender;
         Page = new CardPage(store, images, cache);
-        Pager = new Pager(Turn);
+        Page.Rows.Refitted += () => Show(false);
+        Page.Rows.EndReached += More;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
     }
 
     /// <inheritdoc />
     public ICardPage Page { get; }
-
-    /// <inheritdoc />
-    public IPager Pager { get; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -122,7 +117,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         ranked = [];
         seen = 0;
         Page.Reset();
-        Pager.Show(0, 0);
         Status = string.Empty;
         Message = string.Empty;
         Summary = string.Empty;
@@ -167,7 +161,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             }
             else
             {
-                Turn(0);
+                Show(true);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -188,22 +182,35 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Status = string.Empty;
     }
 
-    private void Turn(int page)
+    private void More()
     {
-        // Games appraised or ignored since the search are no longer suggestions. Pages already seen are left as they were.
+        if (ranked.Count > Page.Rows.Count)
+        {
+            Page.Rows.Extend();
+            Show(false);
+        }
+    }
+
+    private void Show(bool isReplaced)
+    {
+        if (ranked.Count == 0)
+        {
+            return;
+        }
+
+        // Games appraised or ignored since the search are no longer suggestions. Those already shown are left as they were.
         ranked = [.. ranked.Take(seen), .. ranked.Skip(seen).Where(x => !host.IsExcluded(x.Game.AppId))];
-        Pager.Show(page, ranked.Count);
-        seen = Math.Max(seen, Math.Min(ranked.Count, (Pager.Page + 1) * Pager.PageSize));
+        seen = Math.Max(seen, Math.Min(ranked.Count, Page.Rows.Count));
 
         List<(IGameEntry Entry, string Note)> games = [];
-        foreach (Recommendation recommendation in ranked.Skip(Pager.Page * Pager.PageSize).Take(Pager.PageSize))
+        foreach (Recommendation recommendation in ranked.Take(Page.Rows.Count))
         {
             IGameEntry entry = host.Entry(recommendation.Game.AppId);
             entry.Info = recommendation.Game;
             games.Add((entry, Note(recommendation.SimilarTo)));
         }
 
-        Page.Show(games, host.Country, true);
+        Page.Show(games, host.Country, isReplaced);
         Summary = string.Create(CultureInfo.InvariantCulture, $"{ranked.Count:N0} {(ranked.Count == 1 ? "suggestion" : "suggestions")}");
     }
 

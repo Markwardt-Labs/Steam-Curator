@@ -19,8 +19,8 @@ earlier versions saved, to be brought in.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
-`IGameCard`s, one for each game of the shown page, turned by an `IPager`; the games and the recommendations each
-have their own. The filters are shared by them:
+`IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is; the games and the
+recommendations each have their own. The filters are shared by them:
 `IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
 for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
@@ -61,12 +61,12 @@ between the user's actions and need no locking. Signing out closes the library a
 
 `GameList` names what is shown: the games or the recommendations. With an included kind of ownership or custom
 tag, or an appraisal filter, the games are arranged from the entries. Otherwise the filters go into a
-`StoreSearchQuery`, read further as later pages are turned to, and a newer search cancels the one before it. Sorted
+`StoreSearchQuery`, read further as the end of the grid is reached, and a newer search cancels the one before it. Sorted
 by appraisal or last played, the results are led by the entries that have the one sorted by. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.
 
-An `ICardPage` makes a card at once for each game, then reads the descriptions of those on the page and downloads
-their pictures. What `ICardCache` holds is shown first, and the card is renewed once the store has answered. A
+An `ICardPage` makes a card at once for each game, then reads the descriptions of those added and downloads their
+pictures. What `ICardCache` holds is shown first, and the card is renewed once the store has answered. A
 card's `IsLoading` is set until all it shows has arrived, or until there is nothing more to get, and is not set again
 by renewing it. The `IImageLoader` of the cards looks in `IPictureCache` before downloading.
 

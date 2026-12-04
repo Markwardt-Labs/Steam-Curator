@@ -607,40 +607,72 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void ListsAreGridsShownAPageAtATime()
+    public void ListsAreGridsThatLoadFourRowsAndTwoMoreAsTheSecondToLastComesIntoSight()
     {
+        window.Height = 500;
         Open();
-        List<Control> cards = Games().GetVisualDescendants().OfType<CardGrid>().Single().Children.ToList();
+        CardGrid grid = Grid();
+        int columns = grid.ColumnCount;
+        List<Control> cards = grid.Children.ToList();
 
-        Assert.Equal(24, cards.Count);
+        Assert.True(columns > 1);
+        Assert.Equal(columns * 4, cards.Count);
         Assert.Equal(81, library.Games.Count);
         Assert.Equal(cards[0].Bounds.Y, cards[1].Bounds.Y);
         Assert.True(cards[1].Bounds.X >= cards[0].Bounds.Right);
-        TextBlock page = Pager().FindControl<TextBlock>("PageText")!;
-        Assert.True(page.IsEffectivelyVisible);
-        Assert.Equal("Page 1 of 4", page.Text);
-        Assert.False(Pager().FindControl<Button>("PreviousPageButton")!.IsEffectivelyEnabled);
 
-        // Arrows say nothing by themselves to a screen reader.
-        string[] buttons = ["FirstPageButton", "PreviousPageButton", "NextPageButton"];
-        Assert.Equal(["First page", "Previous page", "Next page"],
-            buttons.Select(x => Avalonia.Automation.AutomationProperties.GetName(Pager().FindControl<Button>(x)!)));
-        Rect next = Pager().FindControl<Button>("NextPageButton")!.Bounds;
+        // Just short of the third of the four rows coming into sight, and then just into it.
+        double third = cards[columns * 2].Bounds.Y - Scroller().Viewport.Height;
+        ScrollTo(third - 10);
+        Assert.Equal(columns * 4, grid.Children.Count);
+        ScrollTo(third + 10);
 
-        Scroller().Offset = new(0, 600);
-        Click(Pager().FindControl<Button>("NextPageButton")!);
-        Assert.Equal(next, Pager().FindControl<Button>("NextPageButton")!.Bounds);
+        Assert.Equal(columns * 6, grid.Children.Count);
+        Assert.Same(cards[0], grid.Children[0]);
+        Assert.Equal(third + 10, Scroller().Offset.Y, 1.0);
 
-        Assert.Equal("Page 2 of 4", page.Text);
-        Assert.Equal(0, Scroller().Offset.Y);
-        Assert.Contains(Texts(Games()), x => x == "Filler 24");
-        Assert.DoesNotContain(Texts(Games()), x => x == "Alpha");
+        // To the very end, however many times it takes.
+        for (int i = 0; i < 20; i++)
+        {
+            ScrollTo(Scroller().Extent.Height);
+        }
 
-        Click(Pager().FindControl<Button>("FirstPageButton")!);
-        Assert.Contains(Texts(Games()), x => x == "Alpha");
+        Assert.Equal(81, grid.Children.Count);
+        Assert.Contains(Texts(Games()), x => x == "Filler 79");
 
+        // Another list is read from its start.
         Show(GameOwnership.Wishlisted);
-        Assert.False(page.IsEffectivelyVisible);
+        Show(GameOwnership.Owned);
+        Assert.Equal(0, Scroller().Offset.Y);
+        Assert.Equal(columns * 4, Grid().Children.Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ATallWindowLoadsRowsUntilTheSecondToLastIsBelowIt()
+    {
+        window.Height = 2400;
+        Open();
+        CardGrid grid = Grid();
+
+        Assert.True(grid.Children.Count > grid.ColumnCount * 4);
+        Assert.True(grid.Children.Count < 81);
+        Assert.True(grid.SecondToLastRowTop >= Scroller().Viewport.Height);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AWiderWindowStillHasFourFullRows()
+    {
+        window.Height = 500;
+        Open();
+        int narrow = Grid().ColumnCount;
+
+        window.Width += 700;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(Grid().ColumnCount > narrow);
+        Assert.Equal(Grid().ColumnCount * 4, Grid().Children.Count);
         window.Close();
     }
 
@@ -649,10 +681,10 @@ public sealed class LibraryViewTests
     {
         test.Store.Setup(x => x.GetDetails(It.IsAny<uint>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha" }, ShortDescription = "A fine game" });
+        window.Height = 500;
         Open();
-        Click(Pager().FindControl<Button>("NextPageButton")!);
-        Scroller().Offset = new(0, 600);
-        Dispatcher.UIThread.RunJobs();
+        ScrollTo(600);
+        int loaded = library.Page.Cards.Count;
         Button card = Cards().First(x =>
         {
             double y = x.TranslatePoint(new(0, x.Bounds.Height / 2), Scroller())!.Value.Y;
@@ -672,7 +704,7 @@ public sealed class LibraryViewTests
         Click(Find<Button>("BackButton"));
 
         Assert.True(Games().IsEffectivelyVisible);
-        Assert.Equal(1, library.Pager.Page);
+        Assert.Equal(loaded, library.Page.Cards.Count);
         Assert.True(offset > 0);
         Assert.Equal(offset, Scroller().Offset.Y);
         window.Close();
@@ -732,12 +764,12 @@ public sealed class LibraryViewTests
     [AvaloniaFact]
     public void ARefreshLeavesTheListUsableAndWhereItWasScrolled()
     {
+        window.Height = 500;
         Open();
-        Click(Pager().FindControl<Button>("NextPageButton")!);
-        Scroller().Offset = new(0, 600);
-        Dispatcher.UIThread.RunJobs();
+        ScrollTo(600);
         double offset = Scroller().Offset.Y;
         ObservableCollection<IGameCard> cards = library.Page.Cards;
+        int loaded = cards.Count;
         OwnedGame[] before = [.. library.Games.Select(x => x.Owned!)];
         TaskCompletionSource<SteamSignIn> steam = test.ResumesSlowly(test.SignIn(before));
 
@@ -747,14 +779,15 @@ public sealed class LibraryViewTests
         Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
         Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleWishlistCommand.CanExecute(null)));
 
-        // The last game of the shown page is gone, so the first of the next one moves up into it.
-        steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 47")]));
+        // The last loaded game is gone, so the one after it moves up into its place.
+        string last = cards[^1].Entry.Name;
+        string next = library.Games[loaded].Name;
+        steam.SetResult(test.SignIn([.. before.Where(x => x.Name != last)]));
         Dispatcher.UIThread.RunJobs();
 
         Assert.Same(cards, library.Page.Cards);
-        Assert.Equal("Filler 48", cards[^1].Entry.Name);
-        Assert.Equal(24, Games().GetVisualDescendants().OfType<CardGrid>().Single().Children.Count);
-        Assert.Equal(1, library.Pager.Page);
+        Assert.Equal(next, cards[^1].Entry.Name);
+        Assert.Equal(loaded, Grid().Children.Count);
         Assert.True(offset > 0);
         Assert.InRange(Scroller().Offset.Y, offset - 5, offset + 5);
         window.Close();
@@ -1008,8 +1041,14 @@ public sealed class LibraryViewTests
     private CardPageView Games()
         => Find<CardPageView>("ListPage");
 
-    private PagerView Pager()
-        => Find<PagerView>("ListPager");
+    private CardGrid Grid()
+        => Games().GetVisualDescendants().OfType<CardGrid>().Single();
+
+    private void ScrollTo(double offset)
+    {
+        Scroller().Offset = new(0, offset);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private ScrollViewer Scroller()
         => Games().FindControl<ScrollViewer>("CardScroller")!;
