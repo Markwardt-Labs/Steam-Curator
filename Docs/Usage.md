@@ -177,14 +177,17 @@ it, then refresh.
 
 ## Game information
 
-Click a game's card to see its banner, rating, tags, videos and screenshots, description, release date,
-developer, publisher and price, and a link to its store page. `Back` returns to the page and place you were at.
+Click a game's card to open its information screen, which fills the window's width. The title and rating are at the
+top beside the game's buttons and a link to its store page. Below them, videos and screenshots and the description
+are on the left; the banner, summary, release date, developer, publisher, price and tags are on the right.
+`Back` returns to the page and place you were at.
 
 ## Videos and screenshots
 
 The viewer on the information screen cycles through every video and screenshot of the game's store page, videos
 first. Use the arrows at its sides or the Left and Right keys, which go round from the last to the first, or click a
-thumbnail below it.
+thumbnail below it. The viewer grows with the window, but no taller than leaves its thumbnails in view where the
+window allows.
 
 Videos do not start by themselves. Click the picture or `Play` to start and pause one. Below it you can move
 through the video and set the volume, which is kept for the next video until you close the app. Showing something

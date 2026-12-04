@@ -5,62 +5,85 @@
              x:ClassModifier="internal"
              x:DataType="app:IGameDetails">
   <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel MaxWidth="820" Margin="16,0,16,24" Spacing="12">
-      <Image Name="BannerImage" Source="{Binding Banner}" MaxHeight="330" Stretch="Uniform"
-             IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <TextBlock Name="DetailsTitle" Text="{Binding Entry.Name}" FontSize="28" Foreground="White" TextWrapping="Wrap" />
-      <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+    <StackPanel Margin="16,0,16,24" Spacing="12">
+      <Grid Name="Header" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+        <StackPanel Spacing="2">
+          <TextBlock Name="DetailsTitle" Text="{Binding Entry.Name}" FontSize="28" Foreground="White" TextWrapping="Wrap" />
+          <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+        </StackPanel>
 
-      <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
-        <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
-                Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
-        <Button Name="DetailsIgnoreButton" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
-                Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
-        <HyperlinkButton Content="Open store page" NavigateUri="{Binding StoreUrl}" />
-      </WrapPanel>
-
-      <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
-      </Panel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
+          <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
+                  Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
+          <Button Name="DetailsIgnoreButton" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
+                  Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
+          <HyperlinkButton Content="Open store page" NavigateUri="{Binding StoreUrl}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
 
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
       <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                  IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-      <StackPanel Spacing="12" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <ItemsControl Name="DetailsTags" ItemsSource="{Binding Tags}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel ItemSpacing="6" LineSpacing="6" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <Border Background="{DynamicResource PanelBrush}" CornerRadius="2" Padding="8,3">
-                <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+      <!-- What there is to look at and read on the left, and the facts about the game in a column beside it. -->
+      <Grid Name="Columns" ColumnSpacing="20">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="2.2*" />
+          <ColumnDefinition Width="*" MinWidth="320" MaxWidth="440" />
+        </Grid.ColumnDefinitions>
 
-        <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
-                   IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Name="MainColumn" Spacing="16">
+          <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
+          </Panel>
 
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4">
-          <TextBlock Classes="label" Text="RELEASED" />
-          <TextBlock Grid.Column="1" Text="{Binding ReleaseText}" />
-          <TextBlock Classes="label" Grid.Row="1" Text="DEVELOPER" />
-          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DeveloperText}" TextWrapping="Wrap" />
-          <TextBlock Classes="label" Grid.Row="2" Text="PUBLISHER" />
-          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PublisherText}" TextWrapping="Wrap" />
-          <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
-          <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" />
-        </Grid>
+          <StackPanel Spacing="8" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
+            <SelectableTextBlock Name="DetailsDescription" Text="{Binding Details.Description}" TextWrapping="Wrap" FontSize="14"
+                                 LineHeight="22" />
+          </StackPanel>
+        </StackPanel>
 
-        <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
-        <SelectableTextBlock Name="DetailsDescription" Text="{Binding Details.Description}" TextWrapping="Wrap" />
-      </StackPanel>
+        <StackPanel Name="SideColumn" Grid.Column="1" Spacing="12">
+          <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform"
+                 IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14"
+                  IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="14">
+              <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
+                         IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                <TextBlock Classes="label" Text="RELEASED" />
+                <TextBlock Grid.Column="1" Text="{Binding ReleaseText}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" Grid.Row="1" Text="DEVELOPER" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DeveloperText}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" Grid.Row="2" Text="PUBLISHER" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PublisherText}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" TextWrapping="Wrap" />
+              </Grid>
+
+              <ItemsControl Name="DetailsTags" ItemsSource="{Binding Tags}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,3">
+                      <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

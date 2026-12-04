@@ -152,11 +152,9 @@ public sealed class MediaViewerTests
     [AvaloniaFact]
     public void TheScreenOpensAtItsTopThoughTheThumbnailsAreBelowTheFold()
     {
-        window.Height = 700;
-
-        // As tall as the banner of a real store page, which pushes the thumbnails out of sight.
-        test.Images.Setup(x => x.Load("banner", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => new WriteableBitmap(new PixelSize(960, 310), new Vector(96, 96)));
+        // Lower than the real window can be made, since the viewer otherwise leaves room for the thumbnails.
+        window.MinHeight = 0;
+        window.Height = 400;
 
         // Enough screenshots that the strip itself has to scroll.
         test.Store.Setup(x => x.GetDetails(1, "CA", It.IsAny<CancellationToken>()))
@@ -182,6 +180,35 @@ public sealed class MediaViewerTests
         ScrollViewer sideways = Media<ListBox>("MediaStrip").GetVisualDescendants().OfType<ScrollViewer>().Single();
         Assert.True(sideways.Offset.X > 0);
         Assert.Equal(0, scroller.Offset.Y);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1000, 560)]
+    [InlineData(1200, 760)]
+    [InlineData(2560, 1440)]
+    public void TheScreenFillsTheWindowsWidthWithTheViewerAndThumbnailsInSight(int width, int height)
+    {
+        window.Width = width;
+        window.Height = height;
+        Open();
+        DetailsView details = Details();
+        StackPanel main = View<StackPanel>(details, "MainColumn");
+        StackPanel side = View<StackPanel>(details, "SideColumn");
+
+        Assert.Equal(16, main.TranslatePoint(default, details)!.Value.X, 1.0);
+        Assert.Equal(details.Bounds.Width - 16, side.TranslatePoint(new(side.Bounds.Width, 0), details)!.Value.X, 1.0);
+        Assert.InRange(side.Bounds.Width, 320, 440);
+        Assert.True(main.Bounds.Width > side.Bounds.Width);
+        Assert.Equal(main.TranslatePoint(default, details)!.Value.Y, side.TranslatePoint(default, details)!.Value.Y);
+
+        Control viewer = Media<Border>("Viewer");
+        ListBox strip = Media<ListBox>("MediaStrip");
+        ScrollViewer scroller = View<ScrollViewer>(details, "Scroller");
+        Assert.Equal(main.Bounds.Width, viewer.Bounds.Width, 1.0);
+        Assert.True(viewer.Bounds.Height >= 240);
+        Assert.True(viewer.Bounds.Height <= (viewer.Bounds.Width * 9 / 16) + 1);
+        Assert.True(strip.TranslatePoint(new(0, strip.Bounds.Height), scroller)!.Value.Y <= scroller.Bounds.Height);
         window.Close();
     }
 

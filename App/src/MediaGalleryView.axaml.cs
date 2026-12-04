@@ -4,6 +4,10 @@ namespace Markwardt.SteamCurator;
 internal sealed partial class MediaGalleryView : UserControl
 {
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+
+    // What the video controls, the caption and the thumbnails take below the viewer.
+    private readonly double controlsHeight = 150;
+    private readonly double minimumViewerHeight = 240;
     private TopLevel? window;
 
     /// <summary>Initializes a new instance of the <see cref="MediaGalleryView"/> class.</summary>
@@ -26,6 +30,14 @@ internal sealed partial class MediaGalleryView : UserControl
             }
         };
     }
+
+    /// <summary>
+    /// Keeps the viewer low enough that it and what is below it fit in a height, however wide it is, unless that would
+    /// make it too small to see.
+    /// </summary>
+    /// <param name="height">The height there is.</param>
+    public void Fit(double height)
+        => ViewerBox.MaxHeight = Math.Max(minimumViewerHeight, height - controlsHeight);
 
     /// <inheritdoc />
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
