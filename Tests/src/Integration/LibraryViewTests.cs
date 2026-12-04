@@ -485,6 +485,42 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheSidebarIsResizedByDraggingItsRightEdgeWithinLimits()
+    {
+        Open();
+        Border sidebar = Find<Border>("FilterSidebar");
+        Thumb grip = Find<Thumb>("SidebarGrip");
+        double list = Games().Bounds.Width;
+
+        Drag(grip, 100);
+
+        Assert.Equal(320, sidebar.Bounds.Width);
+        Assert.Equal(list - 100, Games().Bounds.Width);
+        Assert.Equal(sidebar.Bounds.Width, grip.TranslatePoint(default, window)!.Value.X - sidebar.TranslatePoint(default, window)!.Value.X);
+
+        // The view buttons go on sharing the width equally, whatever it is dragged to.
+        Drag(grip, 7);
+        Assert.Equal(328, sidebar.Bounds.Width);
+        Assert.Single(Find<ViewBarView>("ViewBar").GetVisualDescendants().OfType<Button>()
+            .Where(x => x.Classes.Contains("icon")).Select(x => x.Bounds.Width).Distinct());
+
+        Drag(grip, 600);
+        Assert.Equal(480, sidebar.Bounds.Width);
+        Drag(grip, -400);
+        Assert.Equal(188, sidebar.Bounds.Width);
+
+        Drag(grip, 112);
+        Click(Find<Button>("HideFiltersButton"));
+        Assert.False(grip.IsEffectivelyVisible);
+        Assert.InRange(sidebar.Bounds.Width, 1, 40);
+
+        Click(Find<Button>("ShowFiltersButton"));
+        Assert.True(grip.IsEffectivelyVisible);
+        Assert.Equal(300, sidebar.Bounds.Width);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheNameSearchIsInTheSidebarBetweenTheViewsAndTheSections()
     {
         Open();
@@ -942,6 +978,22 @@ public sealed class LibraryViewTests
         header.BringIntoView();
         Click(header);
         Assert.True(expander.IsExpanded);
+    }
+
+    private void Drag(Control control, double distance)
+    {
+        Point start = control.TranslatePoint(new(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(start, MouseButton.Left);
+
+        // In several moves, as a pointer does, with the control following it in between.
+        for (int step = 1; step <= 10; step++)
+        {
+            window.MouseMove(start + new Point(distance * step / 10, 0), RawInputModifiers.LeftMouseButton);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        window.MouseUp(start + new Point(distance, 0), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     // The filter controls are a view of their own, with its own names.

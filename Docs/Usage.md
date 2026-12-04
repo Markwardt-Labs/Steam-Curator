@@ -125,9 +125,10 @@ was saved.
 
 ## Filtering
 
-The filters are in a sidebar on the left, open each time the app starts. Click `«` to collapse it and the
-`Filters` strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
-there are, a name searched for counting as one.
+The filters are in a sidebar on the left, open each time the app starts. Drag its right edge to make it wider or
+narrower; the width is kept until you close the app. Click `«` to collapse it and the `Filters` strip to open it
+again. Chosen filters keep applying while it is collapsed, and the strip shows how many there are, a name searched
+for counting as one.
 
 The sidebar is divided into sections that open and close, of which `Ownership` starts open. A section shows
 what is chosen in it even while closed. Those below `Sort` filter:

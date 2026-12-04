@@ -33,7 +33,7 @@
       </Button.Flyout>
     </Button>
 
-    <!-- A spacing that divides the sidebar's width into whole columns, so that none comes out a pixel wider. -->
+    <!-- A spacing that divides the sidebar's widths into whole columns, so that none comes out a pixel wider. -->
     <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
       <Button Name="SaveAsViewButton" Classes="icon add" ToolTip.Tip="Save as new view" ToolTip.ShowOnDisabled="True"
               AutomationProperties.Name="Save as a new view" Command="{Binding SaveAsCommand}">

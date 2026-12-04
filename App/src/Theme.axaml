@@ -371,6 +371,22 @@
     <Setter Property="Background" Value="#2A3F5A" />
   </Style>
 
+  <!-- An edge that is dragged to resize what is beside it, drawn only while the pointer is on it. -->
+  <Style Selector="Thumb.splitter">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Cursor" Value="SizeWestEast" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border Name="Line" Width="2" HorizontalAlignment="Left" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Thumb.splitter:pointerover /template/ Border#Line">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
   <Style Selector="Button.tag">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Width" Value="24" />
