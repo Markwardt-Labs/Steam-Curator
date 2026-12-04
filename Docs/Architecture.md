@@ -240,7 +240,9 @@ trade-off is that window features the system draws itself, such as its title bar
 
 The colors and control looks imitate Steam without using Valve's logo, fonts or images, which are not the
 project's to redistribute. The theme overrides Fluent's brushes where it can, so controls keep their states,
-and styles control parts only for looks that Fluent has no brush for.
+and styles control parts only for looks that Fluent has no brush for. The scroll bar is the exception, its template
+replaced as a whole: Fluent's has arrow buttons and shrinks to a hairline when the pointer is elsewhere, which no
+brush changes.
 
 ## One connection per call
 

@@ -24,6 +24,97 @@
       <GradientStop Color="#3ACCFF" Offset="0" />
       <GradientStop Color="#5A91FF" Offset="1" />
     </LinearGradientBrush>
+
+    <!-- See through, so that the handle suits the page, the panels and the popups alike. -->
+    <SolidColorBrush x:Key="ScrollHandleBrush" Color="#4DC7D5E0" />
+    <SolidColorBrush x:Key="ScrollHandleHoverBrush" Color="#8CC7D5E0" />
+    <SolidColorBrush x:Key="ScrollRailBrush" Color="#4D000000" />
+
+    <!-- The handle takes the pointer over the whole width of the bar. Its padding is what of that is not drawn. -->
+    <ControlTheme x:Key="ScrollHandle" TargetType="Thumb">
+      <Setter Property="Background" Value="{StaticResource ScrollHandleBrush}" />
+      <Setter Property="Padding" Value="3" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent">
+            <Border Name="Handle" Background="{TemplateBinding Background}" Margin="{TemplateBinding Padding}" CornerRadius="4" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="Transitions">
+        <Transitions>
+          <ThicknessTransition Property="Padding" Duration="0:0:0.1" />
+        </Transitions>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#Handle">
+        <Setter Property="Background" Value="{StaticResource ScrollHandleHoverBrush}" />
+      </Style>
+      <Style Selector="^:pressed /template/ Border#Handle">
+        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+      </Style>
+    </ControlTheme>
+
+    <!-- The rail on either side of the handle, which scrolls by a screenful. -->
+    <ControlTheme x:Key="ScrollPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" />
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <!-- In place of Fluent's, which has arrow buttons and shrinks to a hairline when the pointer is elsewhere. -->
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+      <Style Selector="^:vertical">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Name="Rail" Background="Transparent" CornerRadius="6">
+              <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}"
+                     ViewportSize="{TemplateBinding ViewportSize}"
+                     DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
+                <Track.DecreaseButton>
+                  <RepeatButton Name="PART_PageUpButton" Theme="{StaticResource ScrollPage}" AutomationProperties.Name="Page up" />
+                </Track.DecreaseButton>
+                <Track.IncreaseButton>
+                  <RepeatButton Name="PART_PageDownButton" Theme="{StaticResource ScrollPage}" AutomationProperties.Name="Page down" />
+                </Track.IncreaseButton>
+                <Thumb Theme="{StaticResource ScrollHandle}" MinHeight="40" AutomationProperties.Name="Position" />
+              </Track>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+      </Style>
+      <Style Selector="^:horizontal">
+        <Setter Property="Height" Value="12" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Name="Rail" Background="Transparent" CornerRadius="6">
+              <Track Name="PART_Track" Orientation="Horizontal" Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value, Mode=TwoWay}"
+                     ViewportSize="{TemplateBinding ViewportSize}"
+                     DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}">
+                <Track.DecreaseButton>
+                  <RepeatButton Name="PART_PageUpButton" Theme="{StaticResource ScrollPage}" AutomationProperties.Name="Page left" />
+                </Track.DecreaseButton>
+                <Track.IncreaseButton>
+                  <RepeatButton Name="PART_PageDownButton" Theme="{StaticResource ScrollPage}" AutomationProperties.Name="Page right" />
+                </Track.IncreaseButton>
+                <Thumb Theme="{StaticResource ScrollHandle}" MinWidth="40" AutomationProperties.Name="Position" />
+              </Track>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+      </Style>
+      <Style Selector="^:pointerover /template/ Border#Rail">
+        <Setter Property="Background" Value="{StaticResource ScrollRailBrush}" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Thumb">
+        <Setter Property="Padding" Value="2" />
+      </Style>
+    </ControlTheme>
   </Styles.Resources>
 
   <Style Selector="Window">
