@@ -227,7 +227,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string WishlistText => IsWishlisted ? "♥ Wishlisted" : "♡ Wishlist";
 
     /// <inheritdoc />
-    public string WishlistActionText => IsWishlisted ? "Remove from wishlist" : "Add to wishlist";
+    public string WishlistActionText => IsWishlisted ? "Unwishlist" : "Wishlist";
 
     /// <inheritdoc />
     public string AppraisalText => Appraisal?.ToString() ?? "Appraise";

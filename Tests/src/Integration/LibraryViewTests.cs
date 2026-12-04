@@ -566,7 +566,7 @@ public sealed class LibraryViewTests
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(mark.Bounds.Width > 0);
         MenuFlyout menu = RightClick(Cards().Single());
-        Assert.True(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Add to wishlist")).IsVisible);
+        Assert.True(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Wishlist")).IsVisible);
         menu.Hide();
         window.Close();
     }
@@ -616,7 +616,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersAppraisalAndWishlist()
+    public void RightClickingACardOffersToAppraiseWishlistAndTag()
     {
         Open();
         Show(GameOwnership.Wishlisted);
@@ -626,25 +626,39 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(
-            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist", "Custom tags"],
-            items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Unwishlist", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
+        List<MenuItem> appraisals = OpenSubmenu(items[0]);
+        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
+        Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
+        Choose(appraisals[1]);
         Choose(items[1]);
-        Choose(items[6]);
 
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        Assert.Equal("Add to wishlist", items[6].Header);
+        Assert.Equal("Wishlist", items[1].Header);
 
         // Only the appraisal the game has is ticked.
-        Assert.Equal(["Love"], items.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Choose(items[5]);
-        Assert.DoesNotContain(items, x => x.Icon is TextBlock { IsVisible: true });
+        Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Choose(appraisals[5]);
+        Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
-        Choose(items[4]);
+        Choose(appraisals[4]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
+        menu.Hide();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheMenuCannotAppraiseWhileTheAppraisalsAreUnread()
+    {
+        test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
+        Open();
+
+        MenuFlyout menu = RightClick(Cards().First());
+
+        Assert.False(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Appraise").IsEffectivelyEnabled);
         menu.Hide();
         window.Close();
     }
@@ -657,7 +671,7 @@ public sealed class LibraryViewTests
         MenuFlyout menu = RightClick(Cards().First());
 
         Assert.True(menu.IsOpen);
-        Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Add to wishlist")).IsVisible);
+        Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Wishlist")).IsVisible);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         menu.Hide();
         window.Close();
@@ -715,7 +729,7 @@ public sealed class LibraryViewTests
         double height = card.Bounds.Height;
 
         MenuFlyout menu = RightClick(card);
-        MenuItem submenu = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Custom tags");
+        MenuItem submenu = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Tag");
         List<MenuItem> items = OpenSubmenu(submenu);
         Assert.Equal(["Later_on", "New tag..."], items.Select(x => ((ICustomTagToggle)x.DataContext!).Name));
         Assert.Equal("Later_on", Texts(items[0]).Single(x => x == "Later_on"));
@@ -728,7 +742,7 @@ public sealed class LibraryViewTests
         Assert.Equal(height, card.Bounds.Height);
 
         menu = RightClick(card);
-        items = OpenSubmenu(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Custom tags"));
+        items = OpenSubmenu(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Tag"));
         Assert.True(((ICustomTagToggle)items[0].DataContext!).IsChecked);
         Choose(items[1]);
         menu.Hide();

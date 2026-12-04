@@ -44,7 +44,8 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, wishlist or tag the game, right click its card, or focus the card and
-press the Menu key. The information screen has buttons to appraise and wishlist.
+press the Menu key: the menu has `Appraise`, `Wishlist` or `Unwishlist`, and `Tag`. The information screen has
+buttons to appraise and wishlist.
 
 A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
 the page. All are the same height, so long names, tags and descriptions are cut short.
@@ -199,7 +200,7 @@ message over the video says what to install. Screenshots work without it.
 
 ## Appraisals
 
-Use a game's card menu, or the appraisal button on its information screen, to mark it
+Use `Appraise` in a game's card menu, or the appraisal button on its information screen, to mark it
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
@@ -238,7 +239,7 @@ Make your own tags to sort games by. Any game can have any number of them, owned
 
 - To make one, press `New tag` in the `Custom tags` section of the filters.
 - To rename or delete one, press `…` beside it there. Deleting asks first, and takes the tag from every game.
-- To give a game a tag or take it away, choose it under `Custom tags` in the card's menu. A tick marks the ones the
+- To give a game a tag or take it away, choose it under `Tag` in the card's menu. A tick marks the ones the
   game has. `New tag...` there makes a tag and gives it to the game.
 
 A card lists its game's custom tags above the store's tags, cut short if they do not fit one line, and the
@@ -281,8 +282,8 @@ account right away. Choose again to undo. A game you take off the wishlist, or w
 the filter, stays on screen until you change filters or leave the list. Games you own cannot be added to the
 wishlist.
 
-Cards do not show whether a game is wishlisted. Its menu does: the choice reads as what it would undo. The menu
-also ticks the appraisal and custom tags.
+Cards do not show whether a game is wishlisted. Its menu does, offering `Unwishlist` for a wishlisted game and
+`Wishlist` otherwise. The `Appraise` and `Tag` submenus tick what the game has.
 
 The wishlist choice and button are disabled until Steam has accepted the sign in, and when your wishlist and
 ignored games have never been read.

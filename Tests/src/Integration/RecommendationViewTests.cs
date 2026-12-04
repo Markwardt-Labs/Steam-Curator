@@ -44,7 +44,10 @@ public sealed class RecommendationViewTests
         Dispatcher.UIThread.RunJobs();
         MenuFlyout menu = Assert.IsType<MenuFlyout>(owned.ContextFlyout);
         Assert.True(menu.IsOpen);
-        MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
+        MenuItem appraise = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Appraise"));
+        appraise.IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        MenuItem favorite = appraise.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
         Assert.NotNull(favorite.Command);
         Assert.Equal(Appraisal.Favorite, favorite.CommandParameter);
         favorite.Command.Execute(favorite.CommandParameter);
