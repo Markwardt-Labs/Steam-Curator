@@ -107,7 +107,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             include_trailers = true
         };
         using JsonDocument document = await Browse([appId], country, request, cancellation);
-        return Found(document).Select(ReadDetails).FirstOrDefault();
+        return Found(document).Select(item => ReadDetails(item) with { DescriptionMarkup = Markup(item, appId) }).FirstOrDefault();
     }
 
     /// <inheritdoc />
@@ -233,6 +233,11 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
 
         return searchPrices.Where(x => x >= highest).Select(x => x.ToString(CultureInfo.InvariantCulture)).FirstOrDefault();
     }
+
+    // The addresses of pictures in a description start with a placeholder for the game's folder.
+    private string Markup(JsonElement item, uint appId)
+        => (Text(item, "full_description_bbcode") ?? string.Empty)
+            .Replace("{STEAM_APP_IMAGE}", string.Create(CultureInfo.InvariantCulture, $"{assetRoot}steam/apps/{appId}"));
 
     private string ToPlainText(string markup)
     {

@@ -20,6 +20,9 @@ clients, so catalog requests can never carry the sign in.
   H.264, DASH in H.264 and AV1), under `video.akamai.steamstatic.com/store_trailers/`; the app takes HLS, else
   H.264 DASH, and leaves out a trailer with neither. Their pictures are named through each trailer's own
   `trailer_url_format`, and not every trailer has a full sized one.
+- Full descriptions come from `GetItems` as BBCode. The addresses of their pictures start with
+  `{STEAM_APP_IMAGE}`, which stands for `steam/apps/<id>` under the asset root. Pictures are mostly AVIF with no
+  other format offered, some WebP, and animations are MP4 and WebM videos with a poster picture.
 - Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
   are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
   and demos come back whatever type is asked for, so both are checked again on arrival. It returns either released

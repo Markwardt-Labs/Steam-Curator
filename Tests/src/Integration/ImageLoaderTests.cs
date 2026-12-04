@@ -10,7 +10,7 @@ public sealed class ImageLoaderTests
     {
         cache.SetupGet(x => x.Account).Returns("user");
         cache.Setup(x => x.Load(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((byte[]?)null);
-        loader = new(new HttpClient(http), cache.Object);
+        loader = new(new HttpClient(http), new PictureDecoder(), cache.Object);
     }
 
     [AvaloniaFact]
@@ -47,7 +47,7 @@ public sealed class ImageLoaderTests
     [AvaloniaFact]
     public async Task APictureThatCannotBeHadIsNeitherReturnedNorKept()
     {
-        ImageLoader failing = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.NotFound, string.Empty))), cache.Object);
+        ImageLoader failing = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.NotFound, string.Empty))), new PictureDecoder(), cache.Object);
 
         Assert.Null(await failing.Load("https://example/a", TestContext.Current.CancellationToken));
 

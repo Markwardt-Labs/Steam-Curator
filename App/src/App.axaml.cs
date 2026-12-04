@@ -21,13 +21,14 @@ internal sealed partial class App : Application
             HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
             string folder = Path.Combine(data, "SteamCurator");
             SteamStore store = new(web);
+            PictureDecoder decoder = new();
             AccountDatabases databases = new(folder);
             EarlierFiles earlier = new(folder);
             LibraryViewModel lists = new(
                 library,
                 store,
                 new SteamAccount(signedIn),
-                new ImageLoader(web),
+                new ImageLoader(web, decoder),
                 new AppraisalStore(databases, earlier),
                 new Recommender(store),
                 new LibraryCache(databases, earlier),
@@ -36,7 +37,7 @@ internal sealed partial class App : Application
                 new CustomTagStore(databases, earlier),
                 databases,
                 new CardCache(databases),
-                new ImageLoader(web, new PictureCache(databases)),
+                new ImageLoader(web, decoder, new PictureCache(databases)),
                 TimeSpan.FromMilliseconds(600));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel };

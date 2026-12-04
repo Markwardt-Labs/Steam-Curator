@@ -9,7 +9,8 @@ Three types talk to Steam. `ISteamLibrary` signs in over the Steam network proto
 login into a `SteamSession`, and another takes a session and returns the owned and shared games, a web sign in
 and the account's country, handing over the first of these before it is done. No connection outlives a call.
 `ISteamStore` reads the public catalog and `ISteamAccount` reads and changes the
-wishlist and ignored games. `IImageLoader` downloads pictures and `IVideoPlayer` streams trailers.
+wishlist and ignored games. `IImageLoader` downloads pictures, which `IPictureDecoder` decodes, and `IVideoPlayer`
+streams trailers and animations.
 
 `ISessionStore` keeps the session between runs. All else that is saved of an account is in its database, which
 `IAccountDatabases` opens. `ILibraryCache` keeps the lists there, `ICardCache` and `IPictureCache` what cards show,
@@ -27,7 +28,7 @@ them: it reaches the library through `IViewHost`, takes down or applies the choi
 questions as an `IViewPrompt`. `ICustomTags` holds the user's tags and which games have them: it makes one change
 at a time, shows it once saved and then tells the library, which hands every entry its tags before the filter rereads
 the choices. It asks as an `IViewPrompt` too. `IGameDetails` is the state of an information screen,
-with an `IMediaGallery` for its videos and screenshots. `ISteamGuardPrompt` is both the
+with an `IMediaGallery` for its videos and screenshots and an `IDescription` for its formatted description. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
 

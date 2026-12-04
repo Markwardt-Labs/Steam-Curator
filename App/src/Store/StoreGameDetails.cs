@@ -12,6 +12,9 @@ internal sealed record StoreGameDetails
     /// <summary>Gets the full description as plain text.</summary>
     public string Description { get; init; } = string.Empty;
 
+    /// <summary>Gets the full description with the store's formatting tags, which only the information screen asks for.</summary>
+    public string DescriptionMarkup { get; init; } = string.Empty;
+
     /// <summary>Gets the address of the banner graphic.</summary>
     public string? BannerUrl { get; init; }
 

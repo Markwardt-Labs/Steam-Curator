@@ -221,6 +221,13 @@ else or leaving the screen stops it.
 Videos are played with GStreamer, which the app does not include. If it, or a plugin it needs, is missing, a
 message over the video says what to install. Screenshots work without it.
 
+## Description
+
+The description under the viewer is formatted as on the game's store page, in a column of the same width: its
+headings, paragraphs, text styles, lists, tables, links and pictures. Its short animations play silently, over and
+over, while they are on screen. Without GStreamer they show as still pictures. Text can be selected and copied a
+paragraph at a time.
+
 ## Appraisals
 
 Use `Appraise` in a game's card menu, or the appraisal button on its information screen, to mark it

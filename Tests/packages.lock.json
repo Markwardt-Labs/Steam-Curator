@@ -311,6 +311,21 @@
         "resolved": "5.0.0",
         "contentHash": "dDoKi0PnDz31yAyETfRntsLArTlVAVzUzCIvvEDsDsucrl33Dl8pIJG06ePTJTI3tGpeyHS9Cq7Foc/s4EeKcg=="
       },
+      "NetVips": {
+        "type": "Transitive",
+        "resolved": "3.2.0",
+        "contentHash": "ixVatHjsFBBvtKXYwH8jz8nF6OQIhl2e/P0N8ByGaZrlPu9VvcVQxX9zBQ13L8fUpMzKv1WXUybqW8wXZdFsCg=="
+      },
+      "NetVips.Native.linux-x64": {
+        "type": "Transitive",
+        "resolved": "8.18.8",
+        "contentHash": "yC78kI+mGIocbxcPJXXbPoOTmZtpSpGxust7EX6MqBWa94q6TJccBrYG8FpEqw8nKL6FJ7xA9AcsnBL94smnsw=="
+      },
+      "NetVips.Native.win-x64": {
+        "type": "Transitive",
+        "resolved": "8.18.8",
+        "contentHash": "IVtZit2XSYwHQdhCdPWQBGMp/BxUC1qy8RFaDRr7ObLoiJdYqdW1Zl5wcghPl4smENI7bWdAJDZw6WA7ZQeBGQ=="
+      },
       "protobuf-net": {
         "type": "Transitive",
         "resolved": "3.4.30",
@@ -499,6 +514,9 @@
           "Avalonia.Themes.Fluent": "[12.2.1, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Microsoft.Data.Sqlite": "[11.0.0, )",
+          "NetVips": "[3.2.0, )",
+          "NetVips.Native.linux-x64": "[8.18.8, )",
+          "NetVips.Native.win-x64": "[8.18.8, )",
           "SteamKit2": "[3.5.0, )",
           "System.Security.Cryptography.ProtectedData": "[10.0.15, )"
         }

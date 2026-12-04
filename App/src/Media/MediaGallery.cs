@@ -87,12 +87,9 @@ internal sealed partial class MediaGallery : ObservableObject, IMediaGallery
     private readonly int thumbnailBatch = 3;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource showing = new();
+    private readonly VideoSurface surface = new();
     private IVideoPlayback? playback;
     private Bitmap? still;
-
-    // Drawn to in turn, because only giving the viewer a different picture makes it draw again.
-    private WriteableBitmap? front;
-    private WriteableBitmap? back;
     private double position;
     private bool isDisposed;
 
@@ -262,7 +259,7 @@ internal sealed partial class MediaGallery : ObservableObject, IMediaGallery
 
         if (current.TakeFrame() is VideoFrame frame)
         {
-            Draw(frame);
+            Picture = surface.Draw(frame);
         }
 
         double duration = current.Duration.TotalSeconds;
@@ -334,7 +331,7 @@ internal sealed partial class MediaGallery : ObservableObject, IMediaGallery
             still = picture;
 
             // A video that has started meanwhile keeps the viewer.
-            if (picture is not null && front is null)
+            if (picture is not null && surface.Current is null)
             {
                 Picture = picture;
             }
@@ -413,17 +410,12 @@ internal sealed partial class MediaGallery : ObservableObject, IMediaGallery
         playback = null;
         position = 0;
         Duration = 0;
-        WriteableBitmap? shown = front;
-        WriteableBitmap? spare = back;
-        front = null;
-        back = null;
-        if (shown is not null && Picture == shown)
+        if (surface.Current is not null && Picture == surface.Current)
         {
             Picture = null;
         }
 
-        shown?.Dispose();
-        spare?.Dispose();
+        surface.Clear();
         OnPropertyChanged(nameof(Position));
         OnPropertyChanged(nameof(TimeText));
         ReportState();
@@ -451,35 +443,6 @@ internal sealed partial class MediaGallery : ObservableObject, IMediaGallery
 
         OnPropertyChanged(nameof(Volume));
         OnPropertyChanged(nameof(MuteText));
-    }
-
-    private void Draw(VideoFrame frame)
-    {
-        PixelSize size = new(frame.Width, frame.Height);
-        WriteableBitmap? target = back;
-        if (target is null || target.PixelSize != size)
-        {
-            target?.Dispose();
-            target = new(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
-        }
-
-        if (!MemoryMarshal.TryGetArray(frame.Pixels, out ArraySegment<byte> pixels))
-        {
-            pixels = frame.Pixels.ToArray();
-        }
-
-        int row = frame.Width * 4;
-        using (ILockedFramebuffer buffer = target.Lock())
-        {
-            for (int y = 0; y < frame.Height; y++)
-            {
-                Marshal.Copy(pixels.Array!, pixels.Offset + (y * row), buffer.Address + (y * buffer.RowBytes), row);
-            }
-        }
-
-        back = front;
-        front = target;
-        Picture = target;
     }
 
     private string Clock(double seconds)

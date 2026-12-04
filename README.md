@@ -22,8 +22,8 @@ affiliated with Valve. Licenses of redistributed components are in
   needed - the executable is self-contained.
 - On Linux, an X11 or XWayland desktop.
 - Internet access to Steam, and a Steam account.
-- To play trailers, [GStreamer](https://gstreamer.freedesktop.org) 1.x, which is not included. Without it
-  everything else works.
+- To play trailers and the animations in descriptions, [GStreamer](https://gstreamer.freedesktop.org) 1.x, which
+  is not included. Without it everything else works.
   - Ubuntu: `sudo apt install gstreamer1.0-plugins-good gstreamer1.0-libav` (GStreamer older than 1.22 also needs
     `gstreamer1.0-plugins-bad`).
   - Windows: the 64-bit MSVC runtime installer, with the complete installation.
@@ -46,5 +46,6 @@ Download the executable for your platform from the latest
 | [Docs/Architecture.md](Docs/Architecture.md) | Design decisions |
 | [Docs/Components/SteamStore.md](Docs/Components/SteamStore.md) | Where store and account data come from |
 | [Docs/Components/Recommendations.md](Docs/Components/Recommendations.md) | How recommendations are chosen and ranked |
+| [Docs/Components/Descriptions.md](Docs/Components/Descriptions.md) | How store descriptions are read and shown |
 | [Docs/Components/Storage.md](Docs/Components/Storage.md) | What is saved of an account, and how |
 | [Docs/Project.md](Docs/Project.md) | Scripts, publishing and CI |

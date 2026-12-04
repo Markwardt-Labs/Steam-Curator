@@ -21,6 +21,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the screenshots and videos, or null while there are none to show.</summary>
     IMediaGallery? Gallery { get; }
 
+    /// <summary>Gets the formatted full description, or null while there is none to show.</summary>
+    IDescription? About { get; }
+
     /// <summary>Gets the tag names.</summary>
     IReadOnlyList<string> Tags { get; }
 
@@ -47,7 +50,7 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <returns>A task that completes when everything available is shown.</returns>
     Task Load(CancellationToken cancellation = default);
 
-    /// <summary>Stops any playing video and frees the screenshots, once the screen is left.</summary>
+    /// <summary>Stops any playing video and frees the pictures, once the screen is left.</summary>
     void Close();
 }
 
@@ -82,6 +85,10 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
     /// <inheritdoc />
     [ObservableProperty]
     public partial IMediaGallery? Gallery { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IDescription? About { get; private set; }
 
     /// <inheritdoc />
     public IReadOnlyList<string> Tags => (Details?.Game.TagIds ?? []).Select(tags.Name).OfType<string>().ToList();
@@ -126,15 +133,13 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
             IsLoading = false;
             cancellation.ThrowIfCancellationRequested();
             Gallery = Details.Media.Count > 0 ? new MediaGallery(Details.Media, images, videos) : null;
+            About = Details.DescriptionMarkup.Length > 0 ? new Description(new DescriptionParser().Parse(Details.DescriptionMarkup), images, videos) : null;
             if (Details.BannerUrl is string banner)
             {
                 Banner = await images.Load(banner, cancellation);
             }
 
-            if (Gallery is not null)
-            {
-                await Gallery.LoadThumbnails(cancellation);
-            }
+            await Task.WhenAll(Gallery?.LoadThumbnails(cancellation) ?? Task.CompletedTask, About?.Load(cancellation) ?? Task.CompletedTask);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -155,6 +160,9 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         IMediaGallery? gallery = Gallery;
         Gallery = null;
         gallery?.Dispose();
+        IDescription? about = About;
+        About = null;
+        about?.Dispose();
     }
 
     private string Join(IReadOnlyList<string>? names)

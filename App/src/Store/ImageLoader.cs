@@ -19,28 +19,29 @@ internal interface IImageLoader
 
 /// <inheritdoc />
 /// <param name="http">Sends the requests.</param>
+/// <param name="decoder">Decodes what is downloaded.</param>
 /// <param name="cache">Keeps the pictures, so that each is downloaded once, or null to keep none.</param>
-internal sealed class ImageLoader(HttpClient http, IPictureCache? cache = null) : IImageLoader
+internal sealed class ImageLoader(HttpClient http, IPictureDecoder decoder, IPictureCache? cache = null) : IImageLoader
 {
     // A grid asks for many pictures at once.
     private readonly SemaphoreSlim downloads = new(6, 6);
 
     /// <inheritdoc />
     public Task<Bitmap?> Load(string url, CancellationToken cancellation = default)
-        => Fetch(url, data => new Bitmap(data), cancellation);
+        => Fetch(url, null, cancellation);
 
     /// <inheritdoc />
     public Task<Bitmap?> LoadThumbnail(string url, int width, CancellationToken cancellation = default)
-        => Fetch(url, data => Bitmap.DecodeToWidth(data, width), cancellation);
+        => Fetch(url, width, cancellation);
 
-    private async Task<Bitmap?> Fetch(string url, Func<Stream, Bitmap> decode, CancellationToken cancellation = default)
+    private async Task<Bitmap?> Fetch(string url, int? width, CancellationToken cancellation = default)
     {
         // Taken now, so that a picture is never kept for an account that has since taken this one's place.
         string? account = cache?.Account;
         try
         {
             // Nothing is resumed on the caller's thread, so that decoding does not hold up the window.
-            if (account is not null && await cache!.Load(account, url, cancellation).ConfigureAwait(false) is byte[] kept && Decode(kept, decode) is Bitmap saved)
+            if (account is not null && await cache!.Load(account, url, cancellation).ConfigureAwait(false) is byte[] kept && Decode(kept, width) is Bitmap saved)
             {
                 return saved;
             }
@@ -49,8 +50,7 @@ internal sealed class ImageLoader(HttpClient http, IPictureCache? cache = null) 
             try
             {
                 byte[] data = await http.GetByteArrayAsync(url, cancellation).ConfigureAwait(false);
-                using MemoryStream stream = new(data);
-                Bitmap picture = decode(stream);
+                Bitmap picture = decoder.Decode(data, width);
                 if (account is not null)
                 {
                     // Not canceled with the picture's loading: having been downloaded, it is worth keeping.
@@ -72,12 +72,11 @@ internal sealed class ImageLoader(HttpClient http, IPictureCache? cache = null) 
     }
 
     // A kept picture that cannot be decoded is downloaded again.
-    private Bitmap? Decode(byte[] data, Func<Stream, Bitmap> decode)
+    private Bitmap? Decode(ReadOnlyMemory<byte> data, int? width)
     {
         try
         {
-            using MemoryStream stream = new(data);
-            return decode(stream);
+            return decoder.Decode(data, width);
         }
         catch (Exception)
         {

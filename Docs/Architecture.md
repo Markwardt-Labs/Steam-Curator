@@ -109,6 +109,16 @@ is usually nothing.
 The player starts no threads of its own and raises no events: the viewer asks it for news and the newest picture
 about 30 times a second. Pictures are scaled down to at most 1280 by 720 before they are copied to the screen.
 
+## Descriptions drawn by the app
+
+Store descriptions are formatted, and the UI toolkit has no web view. Embedding a browser was rejected for its size
+and for running whatever a page holds, so the app reads the store's markup itself and lays it out with ordinary
+controls. The trade-off is that the look follows the store's styles by hand and will not follow changes to them.
+
+The store sends most pictures of descriptions only as AVIF, which the toolkit cannot decode, so libvips is shipped
+for that. ImageMagick would have done too, at about twice the size, and the system's libraries were rejected because
+Windows has none. Animations are short videos, played with GStreamer like the trailers.
+
 ## A database for each account
 
 So that there is something to show before Steam answers, what is read of an account is saved, along with what only

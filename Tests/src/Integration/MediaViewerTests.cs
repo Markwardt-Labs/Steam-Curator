@@ -19,7 +19,7 @@ public sealed class MediaViewerTests
             {
                 Game = new() { AppId = 1, Name = "Alpha" },
                 BannerUrl = "banner",
-                Description = string.Join('\n', Enumerable.Repeat("A long description.", 80)),
+                DescriptionMarkup = string.Join('\n', Enumerable.Repeat("A long description.", 80)),
                 Media =
                 [
                     new() { ThumbnailUrl = "poster-small", ImageUrl = "poster", VideoUrl = "video", Name = "Launch" },
@@ -162,7 +162,7 @@ public sealed class MediaViewerTests
             {
                 Game = new() { AppId = 1, Name = "Alpha" },
                 BannerUrl = "banner",
-                Description = string.Join('\n', Enumerable.Repeat("A long description.", 80)),
+                DescriptionMarkup = string.Join('\n', Enumerable.Repeat("A long description.", 80)),
                 Media = Enumerable.Range(1, 30).Select(x => new StoreMedia { ThumbnailUrl = $"{x}-small", ImageUrl = $"{x}" }).ToList()
             });
 

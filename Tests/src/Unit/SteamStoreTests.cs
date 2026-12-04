@@ -11,7 +11,7 @@ public sealed class SteamStoreTests
            "release":{"steam_release_date":1303171200},
            "best_purchase_option":{"formatted_final_price":"$9.99"},
            "screenshots":{"all_ages_screenshots":[{"filename":"steam/apps/620/ss_a.jpg?t=1"}]},
-           "full_description_bbcode":"[h2]Story[/h2][p]A [b]sequel[/b] [sic].[/p][img src=\"x\"][/img][list][*]One[*]Two[/list]"},
+           "full_description_bbcode":"[h2]Story[/h2][p]A [b]sequel[/b] [sic].[/p][img src=\"x\"][/img][img src=\"{STEAM_APP_IMAGE}/extras/a.avif\"][/img][list][*]One[*]Two[/list]"},
           {"success":15,"appid":999,"name":""}
         ]}}
         """;
@@ -63,6 +63,8 @@ public sealed class SteamStoreTests
         Assert.Equal(2011, details.ReleaseDate!.Value.Year);
         Assert.Equal("$9.99", details.Price);
         Assert.Equal("Story\n\nA sequel [sic].\n\n• One\n• Two", details.Description);
+        Assert.StartsWith("[h2]Story[/h2]", details.DescriptionMarkup);
+        Assert.Contains("[img src=\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/extras/a.avif\"]", details.DescriptionMarkup);
     }
 
     [Fact]
@@ -319,6 +321,7 @@ public sealed class SteamStoreTests
         Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/h/header.jpg?t=1", card.HeaderUrl);
         Assert.Equal("Portals & cake", card.ShortDescription);
         Assert.StartsWith("Story", card.Description);
+        Assert.Empty(card.DescriptionMarkup);
     }
 
     [Theory]

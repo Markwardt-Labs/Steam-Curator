@@ -36,10 +36,9 @@
             <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
           </Panel>
 
-          <StackPanel Spacing="8" IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="8" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
-            <SelectableTextBlock Name="DetailsDescription" Text="{Binding Details.Description}" TextWrapping="Wrap" FontSize="14"
-                                 LineHeight="22" />
+            <app:DescriptionView x:Name="DetailsDescription" DataContext="{Binding About}" />
           </StackPanel>
         </StackPanel>
 
