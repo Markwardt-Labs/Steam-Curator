@@ -95,7 +95,7 @@ descriptions and pictures of the page you are on are downloaded. Changing a filt
 
 The filters are in a sidebar on the left, open each time the app starts. Click `«` to collapse it and the
 `Filters` strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
-there are.
+there are, a name searched for counting as one.
 
 The filters are divided into sections that open and close, of which `Ownership` starts open. A section shows
 what is chosen in it even while closed.
@@ -122,8 +122,8 @@ what is chosen in it even while closed.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-Press `Clear` to unchoose everything. `Search by name` narrows the games further. The filters stay in place on the
-ignored and recommended screens.
+`Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose everything and empty
+it. The filters stay in place on the ignored and recommended screens.
 
 Unless `Ownership` has a `+` or `Appraisal` is set, the games are searched on the store, which is read further as
 you move through its pages. The number of pages is approximate, since your ignored games are left out as they are

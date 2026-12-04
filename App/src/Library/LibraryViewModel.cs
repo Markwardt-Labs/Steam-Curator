@@ -24,10 +24,13 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets or sets the text that game names must contain.</summary>
     string NameFilter { get; set; }
 
-    /// <summary>Gets how many tags, traits and kinds of ownership are chosen, counting each other filter in use as one more.</summary>
+    /// <summary>
+    /// Gets how many tags, traits and kinds of ownership are chosen, counting each other filter in use, the name among
+    /// them, as one more.
+    /// </summary>
     int ChosenFilterCount { get; }
 
-    /// <summary>Gets whether anything but the name is filtered by.</summary>
+    /// <summary>Gets whether anything is filtered by.</summary>
     bool HasChosenFilters { get; }
 
     /// <summary>Gets whether the filter sidebar is open rather than collapsed.</summary>
@@ -74,7 +77,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the command that opens or collapses the filter sidebar.</summary>
     IRelayCommand ToggleFiltersCommand { get; }
 
-    /// <summary>Gets the command that stops filtering by anything but the name.</summary>
+    /// <summary>Gets the command that stops filtering by anything.</summary>
     IRelayCommand ClearFiltersCommand { get; }
 
     /// <summary>Gets the command that shows a list.</summary>
@@ -257,11 +260,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRangeFilter Price { get; }
 
     /// <inheritdoc />
-    public int ChosenFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Traits.ChosenCount
-        + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
+    public int ChosenFilterCount => ViewFilterCount + (string.IsNullOrWhiteSpace(NameFilter) ? 0 : 1);
 
     /// <inheritdoc />
     public bool HasChosenFilters => ChosenFilterCount > 0;
+
+    /// <inheritdoc />
+    bool IViewHost.HasViewFilters => ViewFilterCount > 0;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -345,6 +350,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
     // machine has. Everything else is searched for in the store.
     private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive;
+
+    // What a view keeps, which is everything but the name.
+    private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Traits.ChosenCount
+        + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so wishlisted games would all end up last.
     private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && !Ownership.Included.HasFlag(GameOwnership.Wishlisted);
@@ -1048,7 +1057,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private void ClearFilters()
     {
         new FilterSet().ApplyTo(this);
-        Apply();
+
+        // Clearing the name applies the filters by itself, and applying them twice would start two searches.
+        if (NameFilter.Length > 0)
+        {
+            NameFilter = string.Empty;
+        }
+        else
+        {
+            Apply();
+        }
     }
 
     /// <inheritdoc />

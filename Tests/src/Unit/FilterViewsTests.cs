@@ -115,6 +115,19 @@ public sealed class FilterViewsTests
     }
 
     [Fact]
+    public async Task ASearchedNameIsNoPartOfAView()
+    {
+        test.Defaults = Own();
+        await Open();
+
+        library.NameFilter = "Alp";
+        Assert.False(Views.IsChanged);
+
+        Choose("Default");
+        Assert.Equal("Alp", library.NameFilter);
+    }
+
+    [Fact]
     public async Task SavingTheFiltersAsANewViewAsksForItsNameAndSelectsIt()
     {
         await Open();

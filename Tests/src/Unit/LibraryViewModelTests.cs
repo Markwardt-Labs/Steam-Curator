@@ -71,6 +71,27 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task TheNameCountsAsAChosenFilterAndIsClearedWithTheRest()
+    {
+        await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
+        library.ClearFiltersCommand.Execute(null);
+        library.Show(TestOwnership.InLibrary);
+        int chosen = library.ChosenFilterCount;
+
+        library.NameFilter = "  ";
+        Assert.Equal(chosen, library.ChosenFilterCount);
+
+        library.NameFilter = "MM";
+        Assert.Equal(chosen + 1, library.ChosenFilterCount);
+        Assert.Equal(["Gamma"], Names());
+
+        library.ClearFiltersCommand.Execute(null);
+        Assert.Empty(library.NameFilter);
+        Assert.Equal(0, library.ChosenFilterCount);
+        Assert.False(library.HasChosenFilters);
+    }
+
+    [Fact]
     public async Task ListsAreFilteredByIncludedAndExcludedTraitsAlongsideTags()
     {
         test.Trait(1, GameTraits.SinglePlayer);
@@ -176,6 +197,23 @@ public sealed class LibraryViewModelTests
         Assert.Null(library.Status);
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "a" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
             && q.RequiredTraits == GameTraits.None && q.Order == StoreSearchOrder.Rating && q.Start == 0 && q.Count == 50 && q.Country == "CA"), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task ClearingTheNameWithOtherFiltersSearchesOnceForBoth()
+    {
+        test.Found(2, 3, 4);
+        await Open();
+        Choice("Action").IncludeCommand.Execute(null);
+        library.NameFilter = "a";
+        await library.Searching;
+        test.Store.Invocations.Clear();
+
+        library.ClearFiltersCommand.Execute(null);
+        await library.Searching;
+
+        test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == string.Empty && q.IncludedTags.Count == 0), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
     }
 
     [Fact]

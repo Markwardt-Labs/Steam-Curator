@@ -469,6 +469,34 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheNameSearchIsInTheSidebarBetweenTheViewsAndTheSections()
+    {
+        Open();
+        Border sidebar = Find<Border>("FilterSidebar");
+        TextBox search = Find<TextBox>("FilterBox");
+        double Top(Control control)
+            => control.TranslatePoint(default, window)!.Value.Y;
+        Assert.Contains(search, sidebar.GetVisualDescendants());
+        Assert.True(Top(search) >= Top(Find<ViewBarView>("ViewBar")) + Find<ViewBarView>("ViewBar").Bounds.Height);
+        Assert.True(Top(Find<FilterPanelView>("Filters")) >= Top(search) + search.Bounds.Height);
+
+        Click(search);
+        window.KeyTextInput("Alpha");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Alpha", library.NameFilter);
+
+        // Collapsed, the strip still says that something is filtered by.
+        Click(Find<Button>("HideFiltersButton"));
+        Assert.False(search.IsEffectivelyVisible);
+        Assert.True(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
+
+        Click(Find<Button>("ShowFiltersButton"));
+        Click(Find<Button>("ClearFiltersButton"));
+        Assert.Empty(search.Text ?? string.Empty);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ListsAreGridsShownAPageAtATime()
     {
         Open();

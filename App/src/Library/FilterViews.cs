@@ -131,7 +131,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         Offer();
 
         // Filters chosen while the views could not be read are the user's, and stay.
-        if (host.HasChosenFilters)
+        if (host.HasViewFilters)
         {
             Reconsider();
         }
