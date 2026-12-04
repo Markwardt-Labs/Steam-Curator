@@ -15,9 +15,6 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the recommendation screen, which uses the same filters as the lists.</summary>
     IRecommendations Recommendations { get; }
 
-    /// <summary>Gets the heading of the shown list.</summary>
-    string Title { get; }
-
     /// <summary>Gets or sets the text that game names must contain.</summary>
     string NameFilter { get; set; }
 
@@ -232,19 +229,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     string IRecommendationHost.Country => country;
-
-    /// <inheritdoc />
-    public string Title => List switch
-    {
-        GameList.Recommended => "Recommended for you",
-        _ => Ownership.Included switch
-        {
-            GameOwnership.None => "All games",
-            GameOwnership.Wishlisted => "Your wishlist",
-            _ when Ownership.Included.HasFlag(GameOwnership.Wishlisted) => "Your games and wishlist",
-            _ => "Your games"
-        }
-    };
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -681,7 +665,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     partial void OnListChanged(GameList value)
     {
         OnPropertyChanged(nameof(IsRecommendedList));
-        OnPropertyChanged(nameof(Title));
     }
 
     partial void OnNameFilterChanged(string value)
@@ -1217,7 +1200,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         OnPropertyChanged(nameof(ChosenFilterCount));
         OnPropertyChanged(nameof(HasChosenFilters));
-        OnPropertyChanged(nameof(Title));
         Views.Reconsider();
     }
 

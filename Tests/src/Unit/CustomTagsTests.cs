@@ -282,7 +282,6 @@ public sealed class CustomTagsTests
         Choice("Cozy").IncludeCommand.Execute(null);
 
         Assert.Equal(["Gamma", "Alpha"], Names());
-        Assert.Equal("All games", library.Title);
         Assert.Equal(1, library.ChosenFilterCount);
 
         Choice("Later").IncludeCommand.Execute(null);

@@ -23,7 +23,6 @@ public sealed class LibraryViewModelTests
         await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 9), new OwnedGame { AppId = 9, Name = "Never" });
 
         Assert.Equal(["Beta", "Alpha", "Never"], Names());
-        Assert.Equal("Your games", library.Title);
         Assert.Null(library.Status);
         Assert.Null(library.ErrorMessage);
     }
@@ -37,7 +36,6 @@ public sealed class LibraryViewModelTests
         library.Show(GameOwnership.Wishlisted);
 
         Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
-        Assert.Equal("Your wishlist", library.Title);
     }
 
     [Fact]

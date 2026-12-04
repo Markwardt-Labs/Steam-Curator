@@ -31,7 +31,6 @@ public sealed class LibraryViewTests
         test.Defaults = new();
         test.Found(1, 2);
         Open();
-        Assert.Equal("All games", Find<TextBlock>("TitleText").Text);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
         Assert.False(Find<Button>("ListBackButton").IsEffectivelyVisible);
 
@@ -40,15 +39,15 @@ public sealed class LibraryViewTests
         Assert.Equal(["Owned", "Shared", "Wishlisted"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Click(Ownership("include", "Wishlisted"));
-        Assert.Equal("Your wishlist", Find<TextBlock>("TitleText").Text);
+        Assert.Equal(GameOwnership.Wishlisted, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Beta");
 
         Click(Ownership("include", "Owned"));
-        Assert.Equal("Your games and wishlist", Find<TextBlock>("TitleText").Text);
+        Assert.Equal(GameOwnership.Owned | GameOwnership.Wishlisted, library.Ownership.Included);
         Assert.Equal(82, library.Games.Count);
 
         Click(Ownership("include", "Wishlisted"));
-        Assert.Equal("Your games", Find<TextBlock>("TitleText").Text);
+        Assert.Equal(GameOwnership.Owned, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
         window.Close();
@@ -109,6 +108,25 @@ public sealed class LibraryViewTests
         Assert.Equal(GameList.All, library.List);
         Assert.DoesNotContain("active", recommend.Classes);
         Assert.False(Find<Button>("FindButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheGamesStartLevelWithTheSidebarWithNothingAboveThem()
+    {
+        Open();
+        Grid bar = Find<Grid>("RecommendationBar");
+        double Top(Control control)
+            => control.TranslatePoint(default, window)!.Value.Y;
+
+        Assert.False(bar.IsEffectivelyVisible);
+        Assert.Equal(Top(Find<ViewBarView>("ViewBar")), Top(Games()));
+
+        // The recommendations keep their way back and their button, above what they show.
+        Click(Find<Button>("RecommendButton"));
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.True(Top(Find<RecommendationsView>("RecommendationsPage")) >= Top(bar) + bar.Bounds.Height);
+        Assert.DoesNotContain(Texts(Find<Grid>("Browser")), x => x is "All games" or "Your games" or "Recommended for you");
         window.Close();
     }
 

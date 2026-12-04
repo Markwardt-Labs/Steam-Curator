@@ -95,7 +95,6 @@ public sealed class RangeFilteringTests
         library.Show(GameOwnership.None);
 
         Assert.Equal(["Gamma", "Beta", "Alpha"], Names());
-        Assert.Equal("All games", library.Title);
         Press(library.Price, "Under $10");
         Press(library.Rating, "80%+");
         Assert.Equal(["Beta"], Names());

@@ -82,7 +82,6 @@ public sealed class SortingTests
 
         // Gamma is among the store's matches too, but is listed once.
         Assert.Equal(["Gamma", "Alpha", "Beta", "Delta"], Names());
-        Assert.Equal("All games", library.Title);
 
         Sort("Last played");
         await library.Searching;
@@ -100,7 +99,6 @@ public sealed class SortingTests
         Sort("Last played");
 
         Assert.Equal(["Gamma", "Alpha", "Beta", "Delta", "Epsilon"], Names());
-        Assert.Equal("Your wishlist", library.Title);
     }
 
     [Fact]
@@ -113,7 +111,6 @@ public sealed class SortingTests
         await library.Searching;
 
         Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
-        Assert.Equal("All games", library.Title);
         Assert.Equal(StoreSearchOrder.Rating, queries[^1].Order);
     }
 

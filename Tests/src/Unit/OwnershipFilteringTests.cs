@@ -28,7 +28,6 @@ public sealed class OwnershipFilteringTests
 
         Assert.Equal(GameList.All, library.List);
         Assert.False(library.IsRecommendedList);
-        Assert.Equal("All games", library.Title);
         Assert.Equal(["Mine", "Borrowed", "Wanted", "Borrowed and wanted", "Stranger", "Dismissed"], Names());
         Assert.Equal("CA", Assert.Single(queries).Country);
     }
@@ -108,21 +107,18 @@ public sealed class OwnershipFilteringTests
 
         library.Show(GameOwnership.Owned);
         Assert.Equal(["Mine"], Names());
-        Assert.Equal("Your games", library.Title);
 
         library.Show(GameOwnership.Shared);
         Assert.Equal(["Borrowed and wanted", "Borrowed"], Names());
 
         library.Show(GameOwnership.Wishlisted);
         Assert.Equal(["Wanted", "Borrowed and wanted"], Names());
-        Assert.Equal("Your wishlist", library.Title);
 
         library.Show(GameOwnership.Owned | GameOwnership.Shared);
         Assert.Equal(["Borrowed and wanted", "Borrowed", "Mine"], Names());
 
         library.Show(GameOwnership.Owned | GameOwnership.Wishlisted);
         Assert.Equal(["Wanted", "Borrowed and wanted", "Mine"], Names());
-        Assert.Equal("Your games and wishlist", library.Title);
         Assert.Equal(2, library.ChosenFilterCount);
     }
 
