@@ -16,8 +16,6 @@
           <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
           <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
                   Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
-          <Button Name="DetailsIgnoreButton" Classes="action ignore" Classes.active="{Binding Entry.IsIgnored}"
-                  Content="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
           <HyperlinkButton Content="Open store page" NavigateUri="{Binding StoreUrl}" VerticalAlignment="Center" />
         </StackPanel>
       </Grid>

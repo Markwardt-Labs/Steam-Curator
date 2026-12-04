@@ -18,7 +18,7 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the game is ignored.</summary>
     bool IsIgnored { get; set; }
 
-    /// <summary>Gets or sets whether the wishlist and ignored games can be changed.</summary>
+    /// <summary>Gets or sets whether the wishlist can be changed.</summary>
     bool CanEdit { get; set; }
 
     /// <summary>Gets or sets the user's appraisal, or null if there is none.</summary>
@@ -75,9 +75,6 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets what choosing to change the wishlist from a menu does.</summary>
     string WishlistActionText { get; }
 
-    /// <summary>Gets the label of the ignore button.</summary>
-    string IgnoreText { get; }
-
     /// <summary>Gets the label of the appraisal button.</summary>
     string AppraisalText { get; }
 
@@ -92,9 +89,6 @@ internal interface IGameEntry : INotifyPropertyChanged
 
     /// <summary>Gets the command that changes whether the game is wishlisted.</summary>
     IAsyncRelayCommand ToggleWishlistCommand { get; }
-
-    /// <summary>Gets the command that changes whether the game is ignored.</summary>
-    IAsyncRelayCommand ToggleIgnoreCommand { get; }
 
     /// <summary>Gets the command that shows the game's information screen.</summary>
     IRelayCommand OpenCommand { get; }
@@ -116,7 +110,6 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         AppId = appId;
         this.actions = actions;
         ToggleWishlistCommand = new AsyncRelayCommand(() => actions.ToggleWishlist(this), () => CanEdit);
-        ToggleIgnoreCommand = new AsyncRelayCommand(() => actions.ToggleIgnore(this), () => CanEdit);
         OpenCommand = new RelayCommand(() => actions.Open(this));
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
     }
@@ -207,9 +200,6 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string WishlistActionText => IsWishlisted ? "Remove from wishlist" : "Add to wishlist";
 
     /// <inheritdoc />
-    public string IgnoreText => IsIgnored ? "Unignore" : "Ignore";
-
-    /// <inheritdoc />
     public string AppraisalText => Appraisal?.ToString() ?? "Appraise";
 
     /// <inheritdoc />
@@ -223,9 +213,6 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public IAsyncRelayCommand ToggleWishlistCommand { get; }
-
-    /// <inheritdoc />
-    public IAsyncRelayCommand ToggleIgnoreCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand OpenCommand { get; }
@@ -250,9 +237,6 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         OnPropertyChanged(nameof(CanWishlist));
     }
 
-    partial void OnIsIgnoredChanged(bool value)
-        => OnPropertyChanged(nameof(IgnoreText));
-
     partial void OnAppraisalChanged(Appraisal? value)
     {
         OnPropertyChanged(nameof(AppraisalText));
@@ -264,8 +248,5 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         => AppraiseCommand.NotifyCanExecuteChanged();
 
     partial void OnCanEditChanged(bool value)
-    {
-        ToggleWishlistCommand.NotifyCanExecuteChanged();
-        ToggleIgnoreCommand.NotifyCanExecuteChanged();
-    }
+        => ToggleWishlistCommand.NotifyCanExecuteChanged();
 }

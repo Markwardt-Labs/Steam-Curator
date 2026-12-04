@@ -30,7 +30,7 @@ public sealed class LibraryRefreshTests
         Assert.True(library.Games[0].AppraiseCommand.CanExecute(null));
 
         // Changing Steam needs the sign in, which has not happened yet.
-        Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.False(library.Games[0].ToggleWishlistCommand.CanExecute(null));
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         IGameCard beta = cards[1];
 
@@ -55,7 +55,7 @@ public sealed class LibraryRefreshTests
 
         // Nothing is removed yet: a shared game is only known once everything has been looked up.
         Assert.Equal(["Alpha", "Beta"], Names());
-        Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.True(library.Games[0].ToggleWishlistCommand.CanExecute(null));
         Assert.NotNull(library.Status);
         Assert.False(opening.IsCompleted);
 
@@ -152,7 +152,7 @@ public sealed class LibraryRefreshTests
     }
 
     [Fact]
-    public async Task AllGamesResultsStayThroughARefreshLessWhatTurnsOutToBeIgnored()
+    public async Task AllGamesResultsStayThroughARefreshThatFindsOneIgnored()
     {
         test.Defaults = new();
         test.Found(2, 3, 4);
@@ -165,7 +165,7 @@ public sealed class LibraryRefreshTests
         await library.RefreshCommand.ExecuteAsync(null);
 
         Assert.Same(cards, library.Page.Cards);
-        Assert.Equal(["Delta"], Names());
+        Assert.Equal(["Gamma", "Delta"], Names());
         Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
     }
 
@@ -188,7 +188,7 @@ public sealed class LibraryRefreshTests
         Assert.Equal([1u, 3u], saved.Info.Select(x => x.AppId).Order());
         Assert.Equal(3, saved.Tags.Count);
 
-        await library.Games[0].ToggleIgnoreCommand.ExecuteAsync(null);
+        await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Hate);
 
         Assert.Equal([1u], saved.Lists!.Ignored);
     }

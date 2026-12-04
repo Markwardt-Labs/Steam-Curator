@@ -25,8 +25,6 @@ public sealed class DislikeAndIgnoreTests
         Assert.True(game.IsIgnored);
         Assert.Equal(appraisal, game.AppraisalText);
         Assert.Null(library.ErrorMessage);
-        library.ShowCommand.Execute(GameList.Ignored);
-        Assert.Equal([game], library.Games);
     }
 
     [Theory]
@@ -34,75 +32,78 @@ public sealed class DislikeAndIgnoreTests
     [InlineData("Love")]
     [InlineData("Like")]
     [InlineData(null)]
-    public async Task OtherAppraisalsLeaveSteamAlone(string? appraisal)
+    public async Task OtherAppraisalsLeaveAGameThatIsNotIgnoredAlone(string? appraisal)
     {
         IGameEntry game = await Open();
 
         await Appraise(game, appraisal);
 
-        VerifyNothingIgnored();
+        VerifyNothingChanged();
         Assert.False(game.IsIgnored);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("Favorite")]
+    [InlineData("Love")]
+    [InlineData("Like")]
+    [InlineData(null)]
+    public async Task AppraisingAnIgnoredGameLikeOrHigherOrNotAtAllUnignoresIt(string? appraisal)
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await Appraise(game, appraisal);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsIgnored);
+        Assert.Equal(appraisal, game.Appraisal?.ToString());
+        Assert.Null(library.ErrorMessage);
     }
 
     [Fact]
-    public async Task ChangingTheAppraisalLaterDoesNotUnignore()
+    public async Task MovingBetweenDislikeAndHateAsksSteamOnce()
     {
         IGameEntry game = await Open();
-        await Appraise(game, "Hate");
 
+        await Appraise(game, "Hate");
         await Appraise(game, "Dislike");
-        await Appraise(game, "Love");
-        await Appraise(game, null);
 
         Assert.True(game.IsIgnored);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task IgnoringAnUnappraisedGameAppraisesItDislike()
-    {
-        IGameEntry game = await Open();
-
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
-
-        test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Dislike, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal(Appraisal.Dislike, game.Appraisal);
-        test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
-
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
-
-        Assert.False(game.IsIgnored);
-        Assert.Equal(Appraisal.Dislike, game.Appraisal);
-        test.AppraisalStore.Verify(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Appraisal?>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
     [Theory]
-    [InlineData("Hate")]
-    [InlineData("Favorite")]
-    public async Task IgnoringKeepsAnAppraisalAlreadyGiven(string name)
+    [InlineData("Love")]
+    [InlineData(null)]
+    public async Task AnAppraisalChangedWhileSteamIsBeingAskedIsFollowedAfterwards(string? appraisal)
     {
-        Appraisal appraisal = Enum.Parse<Appraisal>(name);
-        test.Appraisals[1] = appraisal;
+        TaskCompletionSource ignoring = new();
+        test.Account.Setup(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>())).Returns(ignoring.Task);
         IGameEntry game = await Open();
+        Task first = Appraise(game, "Hate");
 
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
+        await Appraise(game, appraisal);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Never);
+        ignoring.SetResult();
+        await first;
 
-        Assert.True(game.IsIgnored);
-        Assert.Equal(appraisal, game.Appraisal);
-        VerifyNothingAppraised();
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsIgnored);
     }
 
     [Fact]
-    public async Task ARefusedIgnoreAppraisesNothing()
+    public async Task ARefusedUnignoreKeepsTheAppraisalAndSaysSo()
     {
         Refuse();
+        test.Ignored.Add(1);
         IGameEntry game = await Open();
 
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
+        await Appraise(game, "Love");
 
-        Assert.Null(game.Appraisal);
-        Assert.Equal("Alpha: Busy.", library.ErrorMessage);
-        VerifyNothingAppraised();
+        Assert.Equal(Appraisal.Love, game.Appraisal);
+        Assert.True(game.IsIgnored);
+        Assert.Equal("Alpha: Saved, but still ignored. Busy.", library.ErrorMessage);
     }
 
     [Fact]
@@ -118,18 +119,21 @@ public sealed class DislikeAndIgnoreTests
         Assert.Equal("Alpha: Appraised, but not ignored. Busy.", library.ErrorMessage);
     }
 
-    [Fact]
-    public async Task WithoutAWebSignInTheAppraisalIsKeptAndTheUserToldItIsNotIgnored()
+    [Theory]
+    [InlineData("Dislike", "Alpha: Appraised, but not ignored, as Steam cannot be changed yet.")]
+    [InlineData("Love", "Alpha: Saved, but it may still be ignored, as Steam cannot be changed yet.")]
+    public async Task WithoutAWebSignInTheAppraisalIsKeptAndTheUserToldWhatWasNotDone(string appraisal, string message)
     {
         test.Resumes(new() { Games = [new() { AppId = 1, Name = "Alpha" }] });
         await library.Open(test.Session);
+        library.Show(TestOwnership.InLibrary);
         IGameEntry game = library.Games[0];
 
-        await Appraise(game, "Dislike");
+        await Appraise(game, appraisal);
 
-        Assert.Equal(Appraisal.Dislike, game.Appraisal);
-        Assert.StartsWith("Alpha: Appraised, but not ignored", library.ErrorMessage);
-        VerifyNothingIgnored();
+        Assert.Equal(appraisal, game.AppraisalText);
+        Assert.StartsWith(message, library.ErrorMessage);
+        VerifyNothingChanged();
     }
 
     [Fact]
@@ -141,33 +145,23 @@ public sealed class DislikeAndIgnoreTests
 
         await Appraise(game, "Hate");
 
-        VerifyNothingIgnored();
-    }
-
-    [Fact]
-    public async Task UnreadableAppraisalsAreNotWrittenToByIgnoring()
-    {
-        test.AppraisalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
-        IGameEntry game = await Open();
-
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
-
-        Assert.True(game.IsIgnored);
-        VerifyNothingAppraised();
+        VerifyNothingChanged();
     }
 
     [Fact]
     public async Task WhatIsOnlyReadChangesNeitherSteamNorTheAppraisals()
     {
         test.Add(2, "Beta");
+        test.Add(3, "Gamma");
         test.Appraisals[1] = Appraisal.Hate;
-        test.Ignored.Add(2);
+        test.Appraisals[3] = Appraisal.Love;
+        test.Ignored.AddRange([2, 3]);
 
         await Open();
         await library.RefreshCommand.ExecuteAsync(null);
 
-        VerifyNothingIgnored();
-        VerifyNothingAppraised();
+        VerifyNothingChanged();
+        test.AppraisalStore.Verify(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Appraisal?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -183,7 +177,7 @@ public sealed class DislikeAndIgnoreTests
         saving.SetResult();
         await appraising;
 
-        VerifyNothingIgnored();
+        VerifyNothingChanged();
     }
 
     private async Task<IGameEntry> Open()
@@ -200,9 +194,6 @@ public sealed class DislikeAndIgnoreTests
         => test.Account.Setup(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Busy."));
 
-    private void VerifyNothingIgnored()
+    private void VerifyNothingChanged()
         => test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
-
-    private void VerifyNothingAppraised()
-        => test.AppraisalStore.Verify(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Appraisal?>(), It.IsAny<CancellationToken>()), Times.Never);
 }

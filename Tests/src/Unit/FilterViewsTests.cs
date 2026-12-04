@@ -392,11 +392,11 @@ public sealed class FilterViewsTests
     {
         await Open();
         Views.SaveAsCommand.Execute(null);
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.ToggleRecommendationsCommand.Execute(null);
         Assert.Null(Views.Prompt);
 
         Views.SaveAsCommand.Execute(null);
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.All);
         Assert.Null(Views.Prompt);
     }
 

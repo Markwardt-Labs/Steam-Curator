@@ -20,16 +20,16 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
-    public async Task OpensOnTheStoreWithoutTheIgnoredGames()
+    public async Task OpensOnTheStoreWithTheIgnoredGames()
     {
         Find(6, 1, 2, 3, 4, 5, 6);
 
         await Open();
 
         Assert.Equal(GameList.All, library.List);
-        Assert.False(library.IsSecondaryList);
+        Assert.False(library.IsRecommendedList);
         Assert.Equal("All games", library.Title);
-        Assert.Equal(["Mine", "Borrowed", "Wanted", "Borrowed and wanted", "Stranger"], Names());
+        Assert.Equal(["Mine", "Borrowed", "Wanted", "Borrowed and wanted", "Stranger", "Dismissed"], Names());
         Assert.Equal("CA", Assert.Single(queries).Country);
     }
 
@@ -161,7 +161,7 @@ public sealed class OwnershipFilteringTests
         library.Hide(GameOwnership.Wishlisted);
         await library.Searching;
 
-        Assert.Equal(["Borrowed", "Stranger"], Names());
+        Assert.Equal(["Borrowed", "Stranger", "Dismissed"], Names());
         Assert.Equal("Up to 6 games", library.Summary);
     }
 
@@ -196,16 +196,49 @@ public sealed class OwnershipFilteringTests
         Assert.Equal(24, library.Page.Cards.Count);
     }
 
-    [Fact]
-    public async Task TheIgnoredGamesAreListedWhateverOwnershipIsChosen()
+    // Each game's appraisal and the filter's limits, with 0 for none. Game 1 is ignored and owned.
+    [Theory]
+    [InlineData(0, 0, 0, true)]
+    [InlineData(0, 1, 0, true)]
+    [InlineData(0, 0, 1, true)]
+    [InlineData(0, 0, 2, true)]
+    [InlineData(0, 2, 2, true)]
+    [InlineData(0, 0, 5, true)]
+    [InlineData(0, 3, 0, false)]
+    [InlineData(0, 4, 4, false)]
+    [InlineData(2, 0, 2, true)]
+    [InlineData(2, 1, 1, false)]
+    [InlineData(1, 1, 1, true)]
+    [InlineData(4, 0, 0, true)]
+    [InlineData(4, 3, 0, false)]
+    [InlineData(4, 2, 4, true)]
+    public async Task IgnoredGamesAreListedOnlyWhileTheAppraisalFilterLetsDislikeOrHateThrough(int appraisal, int minimum, int maximum, bool isListed)
     {
+        test.Ignored.Add(1);
+        if (appraisal > 0)
+        {
+            test.Appraisals[1] = (Appraisal)appraisal;
+        }
+
         await Open();
         library.Show(GameOwnership.Owned);
 
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.Appraisals.MinimumIndex = minimum;
+        library.Appraisals.MaximumIndex = maximum;
 
-        Assert.True(library.IsSecondaryList);
-        Assert.Equal(["Dismissed"], Names());
+        Assert.Equal(isListed ? ["Mine"] : [], Names());
+    }
+
+    [Fact]
+    public async Task IgnoredGamesWithoutAnAppraisalAreAmongThoseAskedForByDislikeAlone()
+    {
+        test.Appraisals[2] = Appraisal.Dislike;
+        test.Appraisals[3] = Appraisal.Love;
+        await Open();
+
+        library.Appraisals.MaximumIndex = (int)Appraisal.Dislike;
+
+        Assert.Equal(["Dismissed", "Borrowed"], Names());
     }
 
     [Fact]
@@ -240,7 +273,6 @@ public sealed class OwnershipFilteringTests
 
         library.ToggleRecommendationsCommand.Execute(null);
         Assert.True(library.IsRecommendedList);
-        Assert.True(library.IsSecondaryList);
 
         library.ToggleRecommendationsCommand.Execute(null);
         Assert.Equal(GameList.All, library.List);

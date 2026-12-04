@@ -26,10 +26,8 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void OwnershipButtonsChooseTheGamesAndTheAccountMenuListsTheIgnoredOnes()
+    public void OwnershipButtonsChooseTheGames()
     {
-        test.Add(3, "Gamma");
-        test.Ignored.Add(3);
         test.Defaults = new();
         test.Found(1, 2);
         Open();
@@ -53,20 +51,6 @@ public sealed class LibraryViewTests
         Assert.Equal("Your games", Find<TextBlock>("TitleText").Text);
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
-        Click(Find<Button>("ClearFiltersButton"));
-        Button account = Find<Button>("AccountButton");
-        Click(account);
-        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
-        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Header is "Ignored"));
-        menu.Hide();
-
-        Assert.Equal(GameList.Ignored, library.List);
-        Assert.Equal("Ignored games", Find<TextBlock>("TitleText").Text);
-        Assert.Equal(["Gamma"], library.Games.Select(x => x.Name));
-
-        Click(Find<Button>("ListBackButton"));
-        Assert.Equal(GameList.All, library.List);
-        Assert.False(Find<Button>("ListBackButton").IsEffectivelyVisible);
         window.Close();
     }
 
@@ -139,14 +123,14 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Ignored", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Sign out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[2]);
+        Choose(items[1]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
@@ -616,7 +600,7 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
-        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleIgnoreCommand.CanExecute(null)));
+        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleWishlistCommand.CanExecute(null)));
 
         // The last game of the shown page is gone, so the first of the next one moves up into it.
         steam.SetResult(test.SignIn([.. before.Where(x => x.Name != "Filler 47")]));
@@ -632,7 +616,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersAppraisalWishlistAndIgnore()
+    public void RightClickingACardOffersAppraisalAndWishlist()
     {
         Open();
         Show(GameOwnership.Wishlisted);
@@ -643,24 +627,24 @@ public sealed class LibraryViewTests
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
         Assert.Equal(
-            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist", "Ignore"],
+            ["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal", "Remove from wishlist"],
             items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
         Choose(items[1]);
         Choose(items[6]);
-        Choose(items[7]);
 
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         Assert.Equal("Add to wishlist", items[6].Header);
-        Assert.Equal("Unignore", items[7].Header);
 
         // Only the appraisal the game has is ticked.
         Assert.Equal(["Love"], items.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         Choose(items[5]);
         Assert.DoesNotContain(items, x => x.Icon is TextBlock { IsVisible: true });
+        test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        Choose(items[4]);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();
         window.Close();
     }

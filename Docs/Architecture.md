@@ -36,15 +36,14 @@ anything else searches the store. Excluding a kind of ownership does not ask for
 filters the store's matches.
 
 Included kinds of ownership are alternatives, unlike included types and tags: a game is seldom more than one of
-them, so requiring all would show next to nothing. The ignored games are listed regardless of ownership, since few
-of them belong to the account and the list would mostly be empty while browsing one's own games.
+them, so requiring all would show next to nothing.
 
 The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
 until that is known from the saved copy or from Steam.
 
 ## One entry per game
 
-Lists are views over a single set of entries rather than copies, so wishlisting or ignoring a game in one place
+Lists are views over a single set of entries rather than copies, so wishlisting or appraising a game in one place
 needs no synchronizing. The names, ratings, tags, prices and release dates of owned, wishlisted and ignored games
 are read whole, since sorting and filtering them needs all of it. The store's games number in the tens of
 thousands, so the store filters and sorts them as far as it can.
@@ -58,8 +57,7 @@ they arrive with data that is read anyway.
 ## Nothing hidden for its content
 
 Left to itself, the store hides games with sexual content from visitors who are not signed in and keeps mature
-screenshots apart. The app asks for both, so that the only thing hiding a game is a filter or ignore the user
-chose.
+screenshots apart. The app asks for both, so that the only thing hiding a game is a filter the user chose.
 
 ## Pages of cards
 
@@ -78,7 +76,7 @@ of 2.3, and the first six in 1.3 instead of 2.5, with the whole page taking as l
 card at a time was no quicker for the first and made the whole page over half as long again, and asking the store
 about each game separately would have added a request and its wait to every card.
 
-Ignored games, excluded types and ownership and the rating, release date and price limits are applied to search
+Excluded types and ownership and the rating, release date and price limits are applied to search
 results on this machine, since the store search cannot do them. The store is therefore asked for more until a page
 is full, which is why the number of its pages is only an estimate. With limits applied here its count means so little
 that only one unread page is offered. Such filters can leave very few games, so one reading stops after 10
@@ -111,12 +109,16 @@ The trade-off is that appraisals do not follow the user to another machine.
 
 The file is written aside and moved into place, and a file that cannot be read is never written over.
 
-## Disliking and ignoring act on what the user does
+## Ignoring follows the appraisal
 
-Appraising a game badly ignores it, and ignoring an unappraised one appraises it Dislike. Both happen as part of
-the user's own action, never to what is merely read: applying the rule to saved appraisals or to Steam's list
-would change the account or the appraisals in bulk without being asked, and a game can be ignored on Steam for
-having been played elsewhere, which is no dislike. For the same reason nothing is undone automatically.
+Ignoring is not something the user does by itself: Dislike and Hate ignore a game and every other choice, removing
+the appraisal included, stops ignoring it. So there is no list or button for it, and lists leave ignored games out
+only when the appraisal filter leaves out both Dislike and Hate. They are otherwise shown, so that an appraisal can
+be changed.
+
+This happens as part of the user's own choice, never to what is merely read: applying it to saved appraisals or to
+Steam's list would change the account or the appraisals in bulk without being asked, and a game can be ignored on
+Steam for having been played elsewhere, which is no dislike.
 
 ## Recommendations run on request
 
@@ -127,7 +129,7 @@ dozen games, so it runs when the user asks and earlier results are marked as out
 
 Cards carry no buttons, only what describes the game and the icon of its appraisal, and their actions are in a
 context menu. The trade-off is that the menu has to be discovered, and that a card does not show the game's wishlist
-or ignored state.
+state.
 
 ## Views
 

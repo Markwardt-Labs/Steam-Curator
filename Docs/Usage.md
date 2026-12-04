@@ -43,8 +43,8 @@ Steam account's security settings.
 
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
-the game's full information. To appraise, wishlist or ignore the game, right click its card, or focus the card and
-press the Menu key. The information screen has buttons for the same.
+the game's full information. To appraise or wishlist the game, right click its card, or focus the card and press
+the Menu key. The information screen has buttons for the same.
 
 A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
 the page. All are the same height, so long names, tags and descriptions are cut short.
@@ -53,16 +53,16 @@ The filters decide which games it holds and how they are ordered:
 
 | `Ownership` and `Appraisal` | Shows | Order |
 | --- | --- | --- |
-| Neither asks for anything | Every game on the store except ignored ones | Highest rated first, unless a release date filter says otherwise |
+| Neither asks for anything | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
 | `+` on `Wishlisted`, alone or with others | Your wishlist, and those of your library | Highest rated first |
-| Only `Appraisal` set | Your appraised games except ignored ones | Highest rated first |
+| Only `Appraisal` set | Your appraised and ignored games | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
 
-`Ignored`, in the menu under your account name, lists the games you have ignored, by name. The other filters apply
-to them, but `Ownership` does not. `Back` returns from there.
+Games you have ignored on Steam are listed with the rest, unless `Appraisal` leaves out both `Dislike` and `Hate`.
+One without an appraisal counts as either of the two.
 
 Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. The store uses its own review
@@ -124,11 +124,10 @@ what is chosen in it even while closed.
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
 `Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose everything and empty
-it. The filters stay in place on the ignored and recommended screens.
+it. The filters stay in place on the recommendation screen.
 
 Unless `Ownership` has a `+` or `Appraisal` is set, the games are searched on the store, which is read further as
-you move through its pages. The number of pages is approximate, since your ignored games are left out as they are
-met. Also:
+you move through its pages. Also:
 
 - A release date range starting within the last three months, `This week` and `This month` among them, lists the
   newest first, and `Upcoming` the soonest first.
@@ -213,15 +212,14 @@ icon to see its name.
 | `Dislike` | Orange thumb down |
 | `Hate` | Red cross |
 
-Disliking and ignoring go together:
+Your appraisal decides whether a game is ignored on your Steam account:
 
-- Appraising a game `Dislike` or `Hate` also ignores it on your Steam account. If Steam cannot be changed at that
-  moment, the appraisal is kept and a message says the game was not ignored.
-- Ignoring a game that has no appraisal also appraises it `Dislike`. A game that has one keeps it.
-- Neither is undone for you: changing or removing an appraisal does not unignore the game, and unignoring it
-  keeps the appraisal.
-- Only what you do in the app counts. Games already appraised `Dislike` or `Hate`, or ignored elsewhere, are left
-  as they are.
+- Appraising it `Dislike` or `Hate` ignores it.
+- Appraising it `Like` or higher, or choosing `No appraisal`, stops ignoring it. Choose `No appraisal` for an
+  unappraised game too, to stop ignoring one that was ignored elsewhere.
+- If Steam cannot be changed at that moment, the appraisal is kept and a message says so. Choose it again later.
+- Only what you do in the app counts. Appraisals already saved, and games ignored elsewhere, are left as they are
+  until you choose an appraisal for them.
 
 Steam never sees your appraisals, only the ignoring. They are kept separately for each account in a file that
 signing out leaves in place. Back it up if you want to keep it.
@@ -250,18 +248,18 @@ the games it is similar to, in pages like the games. Press `Recommend` again or 
 - Only released games are suggested, unless `Upcoming` is chosen.
 - After changing filters or appraisals, press `Find recommendations` again.
 
-## Wishlist and ignored games
+## Wishlist
 
-The wishlist and ignore choices in a card's menu, and the `Wishlist` and `Ignore` buttons on the information
-screen, change your Steam account right away. Choose again to undo. A game you take off the wishlist or ignore,
-or whose appraisal no longer passes the filter, stays on screen until you change filters or leave the list. Games
-you own cannot be added to the wishlist.
+The wishlist choice in a card's menu, and the `Wishlist` button on the information screen, change your Steam
+account right away. Choose again to undo. A game you take off the wishlist, or whose appraisal no longer passes
+the filter, stays on screen until you change filters or leave the list. Games you own cannot be added to the
+wishlist.
 
-Cards do not show whether a game is wishlisted or ignored. Its menu does: those choices read as what they would
-undo. The menu also ticks the appraisal.
+Cards do not show whether a game is wishlisted. Its menu does: the choice reads as what it would undo. The menu
+also ticks the appraisal.
 
-These choices and buttons are disabled until Steam has accepted the sign in, and when your wishlist and ignored
-games have never been read.
+The wishlist choice and button are disabled until Steam has accepted the sign in, and when your wishlist and
+ignored games have never been read.
 
 ## Refreshing
 

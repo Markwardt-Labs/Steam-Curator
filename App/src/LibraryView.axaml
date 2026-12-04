@@ -63,7 +63,7 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,10" MinHeight="36">
             <DockPanel>
               <Button Name="ListBackButton" DockPanel.Dock="Left" Classes="link" Content="← Back" Margin="0,0,12,0"
-                      Command="{Binding ShowCommand}" CommandParameter="{x:Static app:GameList.All}" IsVisible="{Binding IsSecondaryList}" />
+                      Command="{Binding ShowCommand}" CommandParameter="{x:Static app:GameList.All}" IsVisible="{Binding IsRecommendedList}" />
               <TextBlock Name="TitleText" Text="{Binding Title}" FontSize="16" Foreground="White" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" />
             </DockPanel>

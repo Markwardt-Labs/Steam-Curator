@@ -248,10 +248,6 @@
     <Setter Property="Background" Value="#3D6C8D" />
     <Setter Property="Foreground" Value="White" />
   </Style>
-  <Style Selector="Button.action.ignore.active /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#7A3B3B" />
-    <Setter Property="Foreground" Value="White" />
-  </Style>
 
   <Style Selector="Button.action.appraisal.liked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#4C7A2B" />

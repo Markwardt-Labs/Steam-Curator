@@ -80,7 +80,7 @@ public sealed class RangeFilteringTests
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(["Beta"], Names());
 
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.ToggleRecommendationsCommand.Execute(null);
         library.ShowCommand.Execute(GameList.All);
         Assert.Empty(library.Games);
     }
@@ -95,8 +95,8 @@ public sealed class RangeFilteringTests
         test.Store.Invocations.Clear();
         library.Show(GameOwnership.None);
 
-        Assert.Equal(["Beta", "Alpha"], Names());
-        Assert.Equal("2 games", library.Summary);
+        Assert.Equal(["Gamma", "Beta", "Alpha"], Names());
+        Assert.Equal("3 games", library.Summary);
         Assert.Equal("All games", library.Title);
         Press(library.Price, "Under $10");
         Press(library.Rating, "80%+");

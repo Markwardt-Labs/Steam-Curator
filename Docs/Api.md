@@ -49,8 +49,8 @@ onto the UI thread.
 Refreshing repeats steps 5 to 7, without reading views, appraisals or the cache again. All of it runs asynchronously on
 the UI thread's context, so entries change between the user's actions and need no locking.
 
-`GameList` names what is shown: the games, the ignored games or the recommendations. With an included kind of
-ownership or an appraisal filter the games are arranged from the entries, as the ignored games always are.
+`GameList` names what is shown: the games or the recommendations. With an included kind of ownership or an
+appraisal filter the games are arranged from the entries.
 Otherwise the filters go into a `StoreSearchQuery`, read further as later pages are turned to, and a newer search
 cancels the one before it. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.
@@ -69,8 +69,9 @@ Every Steam network failure surfaces as `SteamLibraryException`, and every store
 `SteamStoreException`; both messages are shown as is. A video that cannot be started throws `VideoException`, and one
 that fails later says so through `IVideoPlayback.Error`; both are shown over the viewer. While loading, a failed part is reported without
 stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
-store has accepted it, and an appraisal only once it is saved. Where one action brings on the other, as with
-Dislike and ignoring, the second is only tried once the first has succeeded, and its failure leaves the first.
+store has accepted it, and an appraisal only once it is saved. Whether a game is ignored follows its appraisal:
+Steam is only asked once that is saved, its refusal leaves the appraisal, and one game is changed one request at a
+time, looking at the appraisal again after each.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt
 is waiting for an answer.
 

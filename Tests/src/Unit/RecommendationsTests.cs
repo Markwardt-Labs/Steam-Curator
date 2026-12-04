@@ -109,7 +109,7 @@ public sealed class RecommendationsTests
         library.Show(GameOwnership.Owned);
         library.Show(GameOwnership.None);
         await library.Searching;
-        await library.Games.Single().ToggleIgnoreCommand.ExecuteAsync(null);
+        await library.Games.Single().AppraiseCommand.ExecuteAsync(Appraisal.Hate);
 
         recommendations.Pager.NextCommand.Execute(null);
 

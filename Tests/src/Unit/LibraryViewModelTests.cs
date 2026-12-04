@@ -42,17 +42,6 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task TheIgnoredListShowsIgnoredGames()
-    {
-        await Open();
-
-        library.ShowCommand.Execute(GameList.Ignored);
-
-        Assert.Equal(["Epsilon"], Names());
-        Assert.Equal("Unignore", library.Games[0].IgnoreText);
-    }
-
-    [Fact]
     public async Task ListsAreFilteredByIncludedAndExcludedTagsAndByName()
     {
         await OpenLibrary(Owned(1, "Alpha", 3), Owned(2, "Beta", 2), Owned(3, "Gamma", 1));
@@ -182,7 +171,7 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task AllGamesAreSearchedWithTheFiltersAndWithoutIgnoredOnes()
+    public async Task AllGamesAreSearchedWithTheFiltersAndIncludeIgnoredOnes()
     {
         test.Found(120, 3, 5, 4);
         await Open();
@@ -192,7 +181,7 @@ public sealed class LibraryViewModelTests
 
         await library.Searching;
 
-        Assert.Equal(["Gamma", "Delta"], Names());
+        Assert.Equal(["Gamma", "Epsilon", "Delta"], Names());
         Assert.Equal("120 games", library.Summary);
         Assert.Null(library.Status);
         test.Store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.Term == "a" && q.IncludedTags.SequenceEqual(new[] { 1 }) && q.ExcludedTags.SequenceEqual(new[] { 3 })
@@ -217,18 +206,17 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task ReturningToAllGamesKeepsResultsLessNewlyIgnoredOnes()
+    public async Task ReturningToAllGamesKeepsResultsAndThoseIgnoredSince()
     {
         test.Found(2, 3, 4);
         await Open();
         await library.Searching;
-        await library.Games[0].ToggleIgnoreCommand.ExecuteAsync(null);
-        Assert.Equal(2, library.Games.Count);
+        await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Hate);
 
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.ToggleRecommendationsCommand.Execute(null);
         library.ShowCommand.Execute(GameList.All);
 
-        Assert.Equal(["Delta"], Names());
+        Assert.Equal(["Gamma", "Delta"], Names());
         Assert.Single(test.Store.Invocations, x => x.Method.Name == nameof(ISteamStore.Search));
     }
 
@@ -272,23 +260,17 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task ButtonsChangeTheWishlistAndIgnoredGamesOnSteam()
+    public async Task TheWishlistIsChangedOnSteam()
     {
         await Open();
         library.Show(GameOwnership.Wishlisted);
         IGameEntry game = library.Games[0];
 
         await game.ToggleWishlistCommand.ExecuteAsync(null);
-        await game.ToggleIgnoreCommand.ExecuteAsync(null);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 3, false, It.IsAny<CancellationToken>()));
-        test.Account.Verify(x => x.SetIgnored(test.Web, 3, true, It.IsAny<CancellationToken>()));
         Assert.False(game.IsWishlisted);
-        Assert.True(game.IsIgnored);
         Assert.Contains(game, library.Games);
-
-        library.ShowCommand.Execute(GameList.Ignored);
-        Assert.Equal(["Epsilon", "Gamma"], Names());
     }
 
     [Fact]
@@ -311,7 +293,7 @@ public sealed class LibraryViewModelTests
         await OpenLibrary(Owned(1, "Alpha", 1));
 
         Assert.False(library.Games[0].CanWishlist);
-        Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.True(library.Games[0].ToggleWishlistCommand.CanExecute(null));
     }
 
     [Fact]
@@ -336,7 +318,7 @@ public sealed class LibraryViewModelTests
         library.Show(TestOwnership.InLibrary);
 
         Assert.Equal(["Alpha"], Names());
-        Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.False(library.Games[0].ToggleWishlistCommand.CanExecute(null));
         Assert.Contains("unavailable", library.ErrorMessage);
         test.Account.VerifyNoOtherCalls();
     }
@@ -355,7 +337,8 @@ public sealed class LibraryViewModelTests
         Assert.Equal(["Beta"], Names());
         library.Show(GameOwnership.Wishlisted);
         Assert.Equal(["Alpha"], Names());
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.Show(GameOwnership.None);
+        library.Appraisals.MaximumIndex = (int)Appraisal.Favorite;
         Assert.Empty(library.Games);
     }
 
@@ -370,7 +353,7 @@ public sealed class LibraryViewModelTests
 
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("Offline.", library.ErrorMessage);
-        Assert.True(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.True(library.Games[0].ToggleWishlistCommand.CanExecute(null));
     }
 
     [Fact]
@@ -382,7 +365,7 @@ public sealed class LibraryViewModelTests
 
         Assert.Equal("No lists.", library.ErrorMessage);
         Assert.Equal("Action", library.Games[0].TagsText);
-        Assert.False(library.Games[0].ToggleIgnoreCommand.CanExecute(null));
+        Assert.False(library.Games[0].ToggleWishlistCommand.CanExecute(null));
     }
 
     [Fact]
@@ -407,7 +390,7 @@ public sealed class LibraryViewModelTests
         Assert.True(library.AreFiltersOpen);
 
         library.ToggleFiltersCommand.Execute(null);
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.ToggleRecommendationsCommand.Execute(null);
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.False(library.AreFiltersOpen);
 

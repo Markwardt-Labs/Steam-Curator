@@ -120,15 +120,14 @@ public sealed class PagingTests
     [Fact]
     public async Task AllGamesAreReadFromTheStoreAsTheirPagesAreReached()
     {
-        // Enough ignored games that one request cannot fill the second page.
-        test.Ignored.AddRange(Ids(1, 10));
+        // Enough games left out that one request cannot fill the second page.
+        test.Wishlist.AddRange(Ids(1, 10));
+        test.Defaults = new() { ExcludedOwnership = GameOwnership.Wishlisted };
         await Open(0);
-
-        library.ClearFiltersCommand.Execute(null);
         await library.Searching;
 
         Assert.Equal(Ids(11, 24), Shown());
-        Assert.Equal("200 games", library.Summary);
+        Assert.Equal("Up to 200 games", library.Summary);
         Assert.Equal("Page 1 of 8", library.Pager.Text);
         Assert.Equal(1, Searches());
 
@@ -139,7 +138,7 @@ public sealed class PagingTests
         Assert.Equal(2, Searches());
         library.Pager.PreviousCommand.Execute(null);
         Assert.Equal(Ids(11, 24), Shown());
-        library.ShowCommand.Execute(GameList.Ignored);
+        library.ToggleRecommendationsCommand.Execute(null);
         library.ShowCommand.Execute(GameList.All);
         Assert.Equal(Ids(11, 24), Shown());
         Assert.Equal(2, Searches());

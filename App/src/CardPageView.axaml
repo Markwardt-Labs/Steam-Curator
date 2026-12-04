@@ -55,7 +55,6 @@
                   <Separator />
                   <MenuItem Header="{Binding Entry.WishlistActionText}" Command="{Binding Entry.ToggleWishlistCommand}"
                             IsVisible="{Binding Entry.CanWishlist}" />
-                  <MenuItem Header="{Binding Entry.IgnoreText}" Command="{Binding Entry.ToggleIgnoreCommand}" />
                 </MenuFlyout>
               </Border.ContextFlyout>
 

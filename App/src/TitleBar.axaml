@@ -20,7 +20,6 @@
         <Button.Flyout>
           <MenuFlyout Placement="BottomEdgeAlignedRight">
             <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}" />
-            <MenuItem Header="Ignored" Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Ignored}" />
             <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
           </MenuFlyout>
         </Button.Flyout>
