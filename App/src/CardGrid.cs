@@ -1,8 +1,9 @@
 namespace Markwardt.SteamCurator;
 
 /// <summary>
-/// Lays out cards in as many equal columns as fit, so that they always fill the width. Cards in a row share the height
-/// of the tallest.
+/// Lays out cards in equal columns. Detailed cards take as many as fit and always fill the width. Posters are half as
+/// big again as columns of their own narrower minimum would be if they filled it, and so are centered in what they
+/// leave. Cards in a row share the height of the tallest.
 /// </summary>
 internal sealed class CardGrid : Panel
 {
@@ -11,6 +12,7 @@ internal sealed class CardGrid : Panel
 
     private readonly double detailedWidth = 300;
     private readonly double posterWidth = 160;
+    private readonly double posterScale = 1.5;
     private readonly double spacing = 12;
 
     static CardGrid()
@@ -18,7 +20,7 @@ internal sealed class CardGrid : Panel
         AffectsMeasure<CardGrid>(IsDetailedProperty);
     }
 
-    /// <summary>Gets or sets whether the cards give details, which need wider columns than posters alone.</summary>
+    /// <summary>Gets or sets whether the cards give details, rather than being posters alone.</summary>
     public bool IsDetailed
     {
         get => GetValue(IsDetailedProperty);
@@ -31,13 +33,11 @@ internal sealed class CardGrid : Panel
     /// <summary>Gets how far down the second to last row starts, as last laid out, or zero with fewer than two rows.</summary>
     public double SecondToLastRowTop { get; private set; }
 
-    private double MinimumColumnWidth => IsDetailed ? detailedWidth : posterWidth;
-
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
-        double width = double.IsInfinity(availableSize.Width) ? MinimumColumnWidth : availableSize.Width;
-        (int columns, double columnWidth) = Columns(width);
+        double width = double.IsInfinity(availableSize.Width) ? detailedWidth : availableSize.Width;
+        (int columns, double columnWidth, double _) = Columns(width);
         double height = 0;
         foreach (Control[] row in Children.Chunk(columns))
         {
@@ -55,7 +55,7 @@ internal sealed class CardGrid : Panel
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        (int columns, double columnWidth) = Columns(finalSize.Width);
+        (int columns, double columnWidth, double left) = Columns(finalSize.Width);
         double top = 0;
         double previous = 0;
         double last = 0;
@@ -66,7 +66,7 @@ internal sealed class CardGrid : Panel
             double height = row.Max(x => x.DesiredSize.Height);
             for (int i = 0; i < row.Length; i++)
             {
-                row[i].Arrange(new(i * (columnWidth + spacing), top, columnWidth, height));
+                row[i].Arrange(new(left + (i * (columnWidth + spacing)), top, columnWidth, height));
             }
 
             top += height + spacing;
@@ -77,9 +77,20 @@ internal sealed class CardGrid : Panel
         return finalSize;
     }
 
-    private (int Count, double Width) Columns(double width)
+    private (int Count, double Width, double Left) Columns(double width)
     {
-        int count = Math.Max(1, (int)((width + spacing) / (MinimumColumnWidth + spacing)));
-        return (count, Math.Max(0, (width - (spacing * (count - 1))) / count));
+        int count = Fitting(width, IsDetailed ? detailedWidth : posterWidth);
+        double columnWidth = Math.Max(0, (width - (spacing * (count - 1))) / count);
+        if (IsDetailed)
+        {
+            return (count, columnWidth, 0);
+        }
+
+        double scaled = Math.Min(width, columnWidth * posterScale);
+        int fitting = Fitting(width, scaled);
+        return (fitting, scaled, Math.Max(0, (width - (fitting * scaled) - (spacing * (fitting - 1))) / 2));
     }
+
+    private int Fitting(double width, double columnWidth)
+        => Math.Max(1, (int)((width + spacing) / (columnWidth + spacing)));
 }

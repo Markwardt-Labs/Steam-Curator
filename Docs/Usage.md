@@ -127,8 +127,8 @@ taken from what was saved.
 ## Details
 
 The `Details` switch at the foot of the filter sidebar, on when the app starts, chooses how both the games and the
-recommendations show. On, cards are as described above. Off, each game is only its upright cover art, more to a row,
-with its appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover
+recommendations show. On, cards are as described above. Off, each game is only its upright cover art, in rows centered in
+the window, with its appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover
 tells the game's name, and among recommendations what it is similar to. A game without cover art shows its banner,
 or else its name.
 

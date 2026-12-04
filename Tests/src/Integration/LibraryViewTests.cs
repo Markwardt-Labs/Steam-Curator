@@ -662,13 +662,10 @@ public sealed class LibraryViewTests
         Click(toggle);
 
         Assert.False(library.IsDetailed);
-        Assert.True(Grid().ColumnCount > detailed);
         Assert.Equal(0, Scroller().Offset.Y);
         Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
 
-        // Posters are shorter than the window is tall for four rows, so more than those may be loaded.
-        Assert.Equal(0, library.Page.Cards.Count % Grid().ColumnCount);
-        Assert.True(library.Page.Cards.Count >= Grid().ColumnCount * 4);
+        Assert.Equal(Grid().ColumnCount * 4, library.Page.Cards.Count);
         Assert.DoesNotContain(Cards(), x => x.IsEffectivelyVisible);
 
         Click(CardButtons().First(x => x.IsEffectivelyVisible));
