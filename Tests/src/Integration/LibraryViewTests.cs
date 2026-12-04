@@ -219,16 +219,39 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["OwnershipSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([true, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "OwnershipSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
         Dispatcher.UIThread.RunJobs();
 
-        TextBlock summary = sections[4].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
+        TextBlock summary = sections[5].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
         Assert.True(summary.IsEffectivelyVisible);
         Assert.True(summary.Bounds.Width > 0);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheSortSectionOrdersTheListAndIsLeftOutOfTheRecommendationScreen()
+    {
+        Open();
+        Show(GameOwnership.Wishlisted);
+        Click(Ownership("include", "Owned"));
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "SortSection");
+        ItemsControl list = filters.FindControl<ItemsControl>("SortList")!;
+        List<Button> choices = list.GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal(["Appraisal", "Rating", "Last played", "Release date", "Alphabetical"], choices.Select(x => (string?)x.Content));
+        Assert.NotEqual("Beta", library.Games[1].Name);
+
+        Click(choices[4]);
+
+        Assert.Equal(["Alpha", "Beta", "Filler 01"], library.Games.Take(3).Select(x => x.Name));
+        Assert.Contains("active", choices[4].Classes);
+
+        Click(Find<Button>("RecommendButton"));
+        Assert.False(filters.FindControl<Expander>("SortSection")!.IsEffectivelyVisible);
         window.Close();
     }
 

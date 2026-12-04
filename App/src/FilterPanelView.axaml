@@ -36,6 +36,18 @@
 
   <ScrollViewer Name="FilterScroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="4" Margin="0,0,10,10">
+      <Expander Name="SortSection" Classes="filter" IsVisible="{Binding Sort.IsOffered}">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="SORT" />
+            <TextBlock Classes="summary" Text="{Binding Sort.Summary}" ToolTip.Tip="{Binding Sort.Summary}"
+                       IsVisible="{Binding Sort.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <ItemsControl Name="SortList" ItemsSource="{Binding Sort.Choices}" ItemTemplate="{StaticResource Shortcut}"
+                      ItemsPanel="{StaticResource Shortcuts}" />
+      </Expander>
+
       <!-- Open to begin with, being the way to the library and the wishlist. -->
       <Expander Name="OwnershipSection" Classes="filter" IsExpanded="True">
         <Expander.Header>

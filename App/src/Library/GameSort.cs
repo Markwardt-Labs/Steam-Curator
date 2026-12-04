@@ -1,0 +1,23 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>What listed games are ordered by.</summary>
+internal enum GameSort
+{
+    /// <summary>Nothing chosen: the filters decide the order.</summary>
+    Default,
+
+    /// <summary>Highest appraisal first, unappraised games last.</summary>
+    Appraisal,
+
+    /// <summary>Highest rating first, unreviewed games last.</summary>
+    Rating,
+
+    /// <summary>Most recently played first, never played games last.</summary>
+    LastPlayed,
+
+    /// <summary>Newest first, or soonest first for unreleased games. Games without a date are last.</summary>
+    ReleaseDate,
+
+    /// <summary>By name.</summary>
+    Alphabetical
+}

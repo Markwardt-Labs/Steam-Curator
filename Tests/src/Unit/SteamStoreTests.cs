@@ -198,6 +198,7 @@ public sealed class SteamStoreTests
     [InlineData("Rating", "&sort_by=Reviews_DESC", "filter=")]
     [InlineData("Newest", "&sort_by=Released_DESC", "filter=")]
     [InlineData("Upcoming", "&filter=comingsoon&sort_by=Released_ASC", "Reviews")]
+    [InlineData("Name", "&sort_by=Name_ASC", "filter=")]
     public async Task SearchListsInTheOrderAskedFor(string order, string expected, string absent)
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
@@ -207,6 +208,16 @@ public sealed class SteamStoreTests
         string url = Assert.Single(http.Requests).Url;
         Assert.Contains(expected, url);
         Assert.DoesNotContain(absent, url);
+    }
+
+    [Fact]
+    public async Task SearchCanBeForUpcomingGamesInAnotherOrder()
+    {
+        SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);
+
+        await store.Search(new() { Order = StoreSearchOrder.Name, IsUpcomingOnly = true, Count = 50, Country = "US" }, TestContext.Current.CancellationToken);
+
+        Assert.Contains("&filter=comingsoon&sort_by=Name_ASC&", Assert.Single(http.Requests).Url);
     }
 
     [Theory]

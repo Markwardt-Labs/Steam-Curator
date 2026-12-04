@@ -24,6 +24,11 @@ internal sealed record StoreSearchQuery
     /// <summary>Gets which games come first.</summary>
     public StoreSearchOrder Order { get; init; }
 
+    /// <summary>
+    /// Gets whether only unreleased games are wanted, which <see cref="StoreSearchOrder.Upcoming"/> implies.
+    /// </summary>
+    public bool IsUpcomingOnly { get; init; }
+
     /// <summary>Gets the number of matches to skip, a multiple of <see cref="Count"/>.</summary>
     public int Start { get; init; }
 

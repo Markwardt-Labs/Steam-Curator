@@ -5,6 +5,30 @@ public sealed class ChoiceFilterTests
     private int changes;
 
     [Fact]
+    public void OneOrderAtATimeIsChosenAndPressingItAgainUnchoosesIt()
+    {
+        SortChoice sort = new();
+        sort.Changed += () => changes++;
+        Assert.Equal(["Appraisal", "Rating", "Last played", "Release date", "Alphabetical"], sort.Choices.Select(x => x.Label));
+
+        sort.Choices[1].ToggleCommand.Execute(null);
+        sort.Choices[2].ToggleCommand.Execute(null);
+
+        Assert.Equal(GameSort.LastPlayed, sort.Value);
+        Assert.Equal("Last played", sort.Summary);
+        Assert.Equal(["Last played"], sort.Choices.Where(x => x.IsChosen).Select(x => x.Label));
+
+        sort.Choices[2].ToggleCommand.Execute(null);
+        Assert.Equal(GameSort.Default, sort.Value);
+        Assert.Empty(sort.Summary);
+        Assert.DoesNotContain(sort.Choices, x => x.IsChosen);
+        Assert.Equal(3, changes);
+
+        sort.Choose(GameSort.Rating);
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
     public void RatingShortcutsSetTheLowestPercentageAndUnsetItWhenPressedAgain()
     {
         RatingFilter rating = Watched(new RatingFilter());

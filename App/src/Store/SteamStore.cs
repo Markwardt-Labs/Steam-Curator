@@ -167,9 +167,14 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         string order = query.Order switch
         {
             StoreSearchOrder.Newest => "sort_by=Released_DESC",
-            StoreSearchOrder.Upcoming => "filter=comingsoon&sort_by=Released_ASC",
+            StoreSearchOrder.Upcoming => "sort_by=Released_ASC",
+            StoreSearchOrder.Name => "sort_by=Name_ASC",
             _ => "sort_by=Reviews_DESC"
         };
+        if (query.IsUpcomingOnly || query.Order == StoreSearchOrder.Upcoming)
+        {
+            order = $"filter=comingsoon&{order}";
+        }
 
         // category1=998 limits the results to games. Without ignore_preferences, an anonymous search hides sexual content.
         StringBuilder url = new($"https://store.steampowered.com/search/results/?infinite=1&category1=998&{order}&l=english&ignore_preferences=1");

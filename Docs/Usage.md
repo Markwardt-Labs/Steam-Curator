@@ -50,7 +50,7 @@ buttons to appraise and wishlist.
 A card is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
 the page. All are the same height, so long names, tags and descriptions are cut short.
 
-The filters decide which games it holds and how they are ordered:
+The filters decide which games it holds and, unless you choose a sort, how they are ordered:
 
 | `Ownership`, `Appraisal` and custom tags | Shows | Order |
 | --- | --- | --- |
@@ -76,6 +76,32 @@ leaving out those you also hold a license for. Shared games are marked `SHARED W
 and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools are not
 listed.
 
+## Sorting
+
+The `Sort` section at the top of the sidebar orders the games. Choose one, and press it again to go back to the
+order above. Games that are equal are listed by name.
+
+| Sort | First | Last |
+| --- | --- | --- |
+| `Appraisal` | `Favorite`, then down to `Hate` | Unappraised |
+| `Rating` | Highest rated | Unreviewed |
+| `Last played` | Most recently played | Never played |
+| `Release date` | Newest, or soonest under `Upcoming` | Without a date |
+| `Alphabetical` | A to Z | |
+
+Steam's store knows nothing of your appraisals or playtime, so those two sorts list games kept on this machine. With
+no `+` ownership or custom tag and no `Appraisal`, `Appraisal` shows your appraised and ignored games and
+`Last played` your library.
+
+Where the games come from the store, it does the ordering:
+
+- `Rating` uses the store's own review ranking.
+- `Release date` lists released games only, unless `Upcoming` is chosen.
+- `Rating` leaves `Upcoming` games soonest first, since they have no reviews.
+- `Alphabetical` leaves out the games the store gives no name.
+- Combined with a release date range, `Rating` and `Alphabetical` may need many presses of `Search further`, as may
+  `Release date` with a range that ended long ago.
+
 ## Type badges
 
 Badges under a card's title show what the store says about the game:
@@ -100,8 +126,8 @@ The filters are in a sidebar on the left, open each time the app starts. Click `
 `Filters` strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many
 there are, a name searched for counting as one.
 
-The filters are divided into sections that open and close, of which `Ownership` starts open. A section shows
-what is chosen in it even while closed.
+The sidebar is divided into sections that open and close, of which `Ownership` starts open. A section shows
+what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
@@ -126,14 +152,14 @@ what is chosen in it even while closed.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-`Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose everything and empty
-it. The filters stay in place on the recommendation screen.
+`Search by name`, above the sections, narrows the games further. Press `Clear` to unchoose every filter and empty
+it, leaving the sort. The filters stay in place on the recommendation screen.
 
-Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is read further as
-you move through its pages. Also:
+Unless `Ownership` or `Custom tags` has a `+`, `Appraisal` is set, or the sort is `Appraisal` or `Last played`, the
+games are searched on the store, which is read further as you move through its pages. Also:
 
-- A release date range starting within the last three months, `This week` and `This month` among them, lists the
-  newest first, and `Upcoming` the soonest first.
+- Without a sort, a release date range starting within the last three months, `This week` and `This month` among
+  them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, ownership or custom tag is applied
   by the app: the game count then reads `Up to`, and there may be far fewer pages than shown.
 - The app also applies `Rating`, `Release date` and `Price` itself. How many games pass is then unknown: the count
@@ -144,7 +170,7 @@ you move through its pages. Also:
 
 ## Views
 
-A view is a set of filters under a name. The dropdown at the top of the filter sidebar selects one and filters by
+A view is a set of filters, and a sort, under a name. The dropdown at the top of the filter sidebar selects one and filters by
 it. `Default` is listed first and the others by name. The app starts with `Default` selected, as it does after
 signing in.
 
@@ -164,7 +190,7 @@ The colored buttons under the dropdown:
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.
 
-A view keeps every section of the sidebar but not `Search by name`. Its `This year`, `This month` or `This week`
+A view keeps every section of the sidebar, `Sort` included, but not `Search by name`. Its `This year`, `This month` or `This week`
 always means the present one.
 
 Views are kept on this machine, separately for each account, in a file that signing out leaves in place.
@@ -270,6 +296,7 @@ the games it is similar to, in pages like the games. Press `Recommend` again or 
 - `Ownership`, `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam
   considers similar, so a `+` ownership or a narrow release date range may leave very few.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
+- `Sort` is not offered there, since suggestions are listed best match first.
 - Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be: press
   `−` beside them under `Ownership` to be suggested only games that are new to you.
 - Only released games are suggested, unless `Upcoming` is chosen.

@@ -1,0 +1,265 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class SortingTests
+{
+    private readonly TestLibrary test = new();
+    private readonly LibraryViewModel library;
+    private readonly List<StoreSearchQuery> queries = [];
+    private readonly DateTimeOffset now = DateTimeOffset.UtcNow;
+
+    public SortingTests()
+    {
+        test.Add(1, "Alpha", 70);
+        test.Add(2, "Beta", 90);
+        test.Add(3, "Gamma", 99, 5000);
+        test.Add(4, "Delta", 95, 5000);
+        test.Add(5, "Epsilon", 50);
+        test.Sell(1, 0, 400);
+        test.Sell(2, 9.99m, 0);
+        test.Sell(3, 59.99m, 2000);
+        test.Sell(4, null, -60, true);
+        test.Sell(5, null, -30, true);
+        test.Appraisals[1] = Appraisal.Like;
+        test.Appraisals[2] = Appraisal.Favorite;
+        test.Appraisals[3] = Appraisal.Hate;
+        test.Wishlist.AddRange([1, 2, 3, 4, 5]);
+        library = test.Create();
+    }
+
+    [Theory]
+    [InlineData("Appraisal", "Beta,Alpha,Gamma,Delta,Epsilon")]
+    [InlineData("Rating", "Gamma,Delta,Beta,Alpha,Epsilon")]
+    [InlineData("Release date", "Delta,Epsilon,Beta,Alpha,Gamma")]
+    [InlineData("Alphabetical", "Alpha,Beta,Delta,Epsilon,Gamma")]
+    public async Task ListsAreOrderedAsChosen(string sort, string expected)
+    {
+        await OpenWishlist();
+
+        Sort(sort);
+
+        Assert.Equal(expected.Split(','), Names());
+        Assert.Equal(sort, library.Sort.Summary);
+        Assert.Equal("5 games", library.Summary);
+    }
+
+    [Fact]
+    public async Task PressingTheChosenSortAgainGoesBackToTheOrderTheFiltersDecide()
+    {
+        await OpenWishlist();
+        string[] before = Names().ToArray();
+        Sort("Alphabetical");
+
+        Sort("Alphabetical");
+
+        Assert.Equal(GameSort.Default, library.Sort.Value);
+        Assert.Equal(before, Names());
+        Assert.Empty(library.Sort.Summary);
+    }
+
+    [Fact]
+    public async Task UpcomingGamesSortedByReleaseDateListTheSoonestFirst()
+    {
+        await OpenWishlist();
+        Sort("Release date");
+
+        library.Release.Shortcuts.Single(x => x.Label == "Upcoming").ToggleCommand.Execute(null);
+
+        Assert.Equal(["Epsilon", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task SortingByLastPlayedListsTheLibraryWithoutSearchingTheStore()
+    {
+        Find(0);
+        test.Resumes(test.SignIn(
+            new OwnedGame { AppId = 1, Name = "Alpha", LastPlayed = now.AddDays(-9) },
+            new OwnedGame { AppId = 2, Name = "Beta" },
+            new OwnedGame { AppId = 3, Name = "Gamma", LastPlayed = now.AddDays(-1) }));
+        await library.Open(test.Session);
+        await library.Searching;
+        queries.Clear();
+
+        Sort("Last played");
+
+        Assert.Equal(["Gamma", "Alpha", "Beta"], Names());
+        Assert.Equal("Your games", library.Title);
+        Assert.Empty(queries);
+
+        Sort("Last played");
+        await library.Searching;
+
+        Assert.Equal("All games", library.Title);
+        Assert.Single(queries);
+    }
+
+    [Fact]
+    public async Task SortingByLastPlayedPutsNeverPlayedWishlistedGamesLast()
+    {
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 3, Name = "Gamma", LastPlayed = now }));
+        await library.Open(test.Session);
+        library.Show(GameOwnership.Wishlisted);
+
+        Sort("Last played");
+
+        Assert.Equal(["Gamma", "Alpha", "Beta", "Delta", "Epsilon"], Names());
+        Assert.Equal("Your wishlist", library.Title);
+    }
+
+    [Fact]
+    public async Task SortingByAppraisalAloneListsTheAppraisedAndIgnoredGames()
+    {
+        test.Ignored.Add(4);
+        await Open();
+
+        Sort("Appraisal");
+
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta"], Names());
+        Assert.Equal("All games", library.Title);
+    }
+
+    [Theory]
+    [InlineData("Rating", "Rating")]
+    [InlineData("Release date", "Newest")]
+    [InlineData("Alphabetical", "Name")]
+    public async Task AllGamesAreSearchedInTheChosenOrder(string sort, string order)
+    {
+        Find(2, 1, 2);
+        await Open();
+        await library.Searching;
+
+        Sort(sort);
+        await library.Searching;
+
+        Assert.Equal(Enum.Parse<StoreSearchOrder>(order), queries[^1].Order);
+        Assert.False(queries[^1].IsUpcomingOnly);
+        Assert.Equal(["Alpha", "Beta"], Names());
+    }
+
+    [Theory]
+    [InlineData("Rating", "Upcoming")]
+    [InlineData("Release date", "Upcoming")]
+    [InlineData("Alphabetical", "Name")]
+    public async Task OnlyUpcomingGamesAreSearchedForWhateverTheOrder(string sort, string order)
+    {
+        Find(2, 4, 5);
+        await Open();
+        Sort(sort);
+
+        library.Release.Shortcuts.Single(x => x.Label == "Upcoming").ToggleCommand.Execute(null);
+        await library.Searching;
+
+        Assert.Equal(Enum.Parse<StoreSearchOrder>(order), queries[^1].Order);
+        Assert.True(queries[^1].IsUpcomingOnly);
+    }
+
+    [Fact]
+    public async Task AChosenOrderOutweighsWhatARecentReleaseWindowAsksFor()
+    {
+        Find(1, 2);
+        await Open();
+        Sort("Rating");
+
+        library.Release.Shortcuts.Single(x => x.Label == "This week").ToggleCommand.Execute(null);
+        await library.Searching;
+
+        Assert.Equal(StoreSearchOrder.Rating, queries[^1].Order);
+    }
+
+    [Fact]
+    public async Task GamesTheStoreGivesNoNameAreLeftOutOfAnAlphabeticalSearch()
+    {
+        Find(3, 77, 1, 2);
+        await Open();
+        await library.Searching;
+        Assert.Equal(["App 77", "Alpha", "Beta"], Names());
+
+        Sort("Alphabetical");
+        await library.Searching;
+
+        Assert.Equal(["Alpha", "Beta"], Names());
+    }
+
+    [Fact]
+    public async Task ClearingTheFiltersKeepsTheOrderWhichIsNotCountedAsAFilter()
+    {
+        await OpenWishlist();
+        Sort("Alphabetical");
+        Assert.Equal(1, library.ChosenFilterCount);
+
+        library.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(GameSort.Alphabetical, library.Sort.Value);
+        Assert.Equal(0, library.ChosenFilterCount);
+        Assert.False(library.HasChosenFilters);
+    }
+
+    [Fact]
+    public async Task ViewsKeepTheOrder()
+    {
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Wishlisted, Sort = GameSort.Alphabetical };
+        test.Views = test.Views with { Named = [new() { Name = "Rated", Filters = new() { IncludedOwnership = GameOwnership.Wishlisted, Sort = GameSort.Rating } }] };
+        List<SavedViews> saves = [];
+        test.ViewStore.Setup(x => x.Save("user", It.IsAny<SavedViews>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, SavedViews views, CancellationToken _) => saves.Add(views))
+            .Returns(Task.CompletedTask);
+
+        await Open();
+        Assert.Equal(["Alpha", "Beta", "Delta", "Epsilon", "Gamma"], Names());
+        Assert.False(library.Views.IsChanged);
+
+        library.Views.Choices.Single(x => x.Name == "Rated").ChooseCommand.Execute(null);
+        Assert.Equal(["Gamma", "Delta", "Beta", "Alpha", "Epsilon"], Names());
+
+        Sort("Appraisal");
+        Assert.True(library.Views.IsChanged);
+
+        library.Views.SaveCommand.Execute(null);
+        await library.Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(GameSort.Appraisal, Assert.Single(saves).Named.Single().Filters.Sort);
+        Assert.False(library.Views.IsChanged);
+    }
+
+    [Fact]
+    public async Task TheOrderIsNotOfferedForRecommendationsAndIsForgottenOnClosing()
+    {
+        await Open();
+        Sort("Alphabetical");
+
+        library.ShowCommand.Execute(GameList.Recommended);
+        Assert.False(library.Sort.IsOffered);
+
+        library.ShowCommand.Execute(GameList.All);
+        Assert.True(library.Sort.IsOffered);
+
+        library.ShowCommand.Execute(GameList.Recommended);
+        library.Close();
+
+        Assert.True(library.Sort.IsOffered);
+        Assert.Equal(GameSort.Default, library.Sort.Value);
+    }
+
+    private Task Open()
+    {
+        test.Resumes(test.SignIn());
+        return library.Open(test.Session);
+    }
+
+    private async Task OpenWishlist()
+    {
+        await Open();
+        library.Show(GameOwnership.Wishlisted);
+    }
+
+    private void Sort(string label)
+        => library.Sort.Choices.Single(x => x.Label == label).ToggleCommand.Execute(null);
+
+    private void Find(int total, params uint[] appIds)
+        => test.Store
+            .Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .Callback((StoreSearchQuery query, CancellationToken _) => queries.Add(query))
+            .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
+
+    private IEnumerable<string> Names()
+        => library.Games.Select(x => x.Name);
+}

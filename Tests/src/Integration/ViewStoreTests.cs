@@ -48,6 +48,7 @@ public sealed class ViewStoreTests : IDisposable
     {
         FilterSet filters = new()
         {
+            Sort = GameSort.ReleaseDate,
             Appraisals = new() { Minimum = Appraisal.Like },
             Rating = new() { Minimum = 70, Maximum = 90 },
             Release = new() { From = new(2020, 1, 2), To = new(2021, 3, 4) },
@@ -58,6 +59,7 @@ public sealed class ViewStoreTests : IDisposable
 
         FilterSet saved = (await new ViewStore(directory).Load("user", TestContext.Current.CancellationToken)).Default;
 
+        Assert.Equal(filters.Sort, saved.Sort);
         Assert.Equal(filters.Appraisals, saved.Appraisals);
         Assert.Equal(filters.Rating, saved.Rating);
         Assert.Equal(filters.Release, saved.Release);

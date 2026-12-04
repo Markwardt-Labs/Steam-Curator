@@ -178,6 +178,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.cache = cache;
         this.videos = videos;
         this.searchDelay = searchDelay;
+        Sort = new SortChoice();
+        Sort.Changed += Relist;
         Ownership = new OwnershipFilter();
         Ownership.Changed += Apply;
         Tags = new TagFilter();
@@ -236,7 +238,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         GameList.Recommended => "Recommended for you",
         _ => Ownership.Included switch
         {
-            GameOwnership.None => "All games",
+            GameOwnership.None => IsLibraryForSort ? "Your games" : "All games",
             GameOwnership.Wishlisted => "Your wishlist",
             _ when Ownership.Included.HasFlag(GameOwnership.Wishlisted) => "Your games and wishlist",
             _ => "Your games"
@@ -246,6 +248,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     [ObservableProperty]
     public partial string NameFilter { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public ISortChoice Sort { get; }
 
     /// <inheritdoc />
     public IOwnershipFilter Ownership { get; }
@@ -284,7 +289,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public bool HasChosenFilters => ChosenFilterCount > 0;
 
     /// <inheritdoc />
-    bool IViewHost.HasViewFilters => ViewFilterCount > 0;
+    bool IViewHost.HasViewFilters => ViewFilterCount > 0 || Sort.Value != GameSort.Default;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -365,11 +370,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private bool IsEditable => web is not null && areListsLoaded;
 
-    // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
-    // machine has. Everything else is searched for in the store.
-    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0;
+    // What belongs to the account, appraisals and playtime are only known here, so games asked for or ordered by them are
+    // listed from what this machine has. Everything else is searched for in the store.
+    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0
+        && Sort.Value is not (GameSort.Appraisal or GameSort.LastPlayed);
 
-    // What a view keeps, which is everything but the name.
+    // Only games of the library have been played, so ordering by that lists them when nothing else says which games to.
+    private bool IsLibraryForSort => Sort.Value == GameSort.LastPlayed && Ownership.Included == GameOwnership.None && !Appraisals.IsActive
+        && CustomTags.Included.Count == 0;
+
+    // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
@@ -420,6 +430,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Games = [];
         List = GameList.All;
         NameFilter = string.Empty;
+        Sort.Choose(GameSort.Default);
+        Sort.IsOffered = true;
         Ownership.Reset();
         Tags.Reset();
         Traits.Reset();
@@ -1143,6 +1155,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         StopSearch();
         ErrorMessage = null;
         List = list;
+        Sort.IsOffered = list != GameList.Recommended;
         if (list == GameList.Recommended)
         {
             Summary = string.Empty;
@@ -1171,7 +1184,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private void ClearFilters()
     {
-        new FilterSet().ApplyTo(this);
+        new FilterSet { Sort = Sort.Value }.ApplyTo(this);
 
         // Clearing the name applies the filters by itself, and applying them twice would start two searches.
         if (NameFilter.Length > 0)
@@ -1209,15 +1222,25 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private void Apply()
     {
+        // Recommendations follow from the filters, though not from the order.
+        if (session is not null)
+        {
+            Recommendations.MarkStale();
+        }
+
+        Relist();
+    }
+
+    private void Relist()
+    {
         CountFilters();
         if (session is null)
         {
             return;
         }
 
-        // Results found with other filters are stale.
+        // Results found with other filters or in another order are stale.
         results = null;
-        Recommendations.MarkStale();
         if (IsSearched)
         {
             StartSearch(false, 0, searchDelay);
@@ -1285,16 +1308,33 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         IEnumerable<IGameEntry> matches = members.Where(x => staying.Contains(x)
             || (x.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Ownership.Matches(x.Ownership) && Tags.Matches(x.Info?.TagIds ?? []) && CustomTags.Matches(x.CustomTags)
                 && Traits.Matches(x.Info?.Traits ?? GameTraits.None) && PassesAppraisal(x) && PassesRanges(x.Info)));
-        IOrderedEnumerable<IGameEntry> ordered = IsByLastPlayed
-            ? matches.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue)
-            : matches.OrderByDescending(x => x.Info?.RatingScore ?? -1);
-        return (ordered.ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), members.Count);
+        return (Order(matches).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), members.Count);
     }
+
+    private IOrderedEnumerable<IGameEntry> Order(IEnumerable<IGameEntry> games)
+        => Sort.Value switch
+        {
+            GameSort.Appraisal => games.OrderByDescending(x => x.Appraisal is Appraisal appraisal ? (int)appraisal : 0),
+            GameSort.Rating => ByRating(games),
+            GameSort.LastPlayed => ByLastPlayed(games),
+            GameSort.ReleaseDate => Release.Value.Period == ReleasePeriod.Upcoming
+                ? games.OrderBy(x => x.Info?.ReleaseDate ?? DateTimeOffset.MaxValue)
+                : games.OrderByDescending(x => x.Info?.ReleaseDate ?? DateTimeOffset.MinValue),
+            GameSort.Alphabetical => games.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase),
+            _ => IsByLastPlayed ? ByLastPlayed(games) : ByRating(games)
+        };
+
+    private IOrderedEnumerable<IGameEntry> ByRating(IEnumerable<IGameEntry> games)
+        => games.OrderByDescending(x => x.Info?.RatingScore ?? -1);
+
+    private IOrderedEnumerable<IGameEntry> ByLastPlayed(IEnumerable<IGameEntry> games)
+        => games.OrderByDescending(x => x.Owned?.LastPlayed ?? DateTimeOffset.MinValue);
 
     // What a list kept here is drawn from, before the rest of the filters.
     private bool IsMember(IGameEntry entry)
         => Ownership.Included != GameOwnership.None ? Ownership.Matches(entry.Ownership)
             : CustomTags.Included.Count > 0 ? entry.CustomTags.Count > 0
+            : IsLibraryForSort ? entry.IsOwned
             : entry.Appraisal is not null || entry.IsIgnored;
 
     // Dislike and Hate are what ignore a game, so an ignored one is listed only while the filter lets one of them through.
@@ -1472,8 +1512,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     IGameEntry entry = Entry(appId);
                     entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
 
+                    // The store lists first, alphabetically, games that it gives no name, which have no place in such a list.
+                    bool isNameless = query.Order == StoreSearchOrder.Name && !info.ContainsKey(appId);
+
                     // The store can repeat a game on a later request when ratings move in between.
-                    if (!results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry.Info))
+                    if (!isNameless && !results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry.Info))
                     {
                         results.Add(entry);
                     }
@@ -1512,6 +1555,17 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
+    // The unreleased are never asked for by rating, as the store then leaves out all those without reviews.
+    private StoreSearchOrder SearchOrder()
+        => Sort.Value switch
+        {
+            GameSort.Alphabetical => StoreSearchOrder.Name,
+            _ when Release.Value.Period == ReleasePeriod.Upcoming => StoreSearchOrder.Upcoming,
+            GameSort.Rating => StoreSearchOrder.Rating,
+            GameSort.ReleaseDate => StoreSearchOrder.Newest,
+            _ => Release.Value.SearchOrder(Today)
+        };
+
     private StoreSearchQuery Query()
         => new()
         {
@@ -1520,7 +1574,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             ExcludedTags = Tags.Excluded,
             RequiredTraits = Traits.Included,
             MaximumPrice = Price.Value.Maximum,
-            Order = Release.Value.SearchOrder(Today),
+            Order = SearchOrder(),
+            IsUpcomingOnly = Release.Value.Period == ReleasePeriod.Upcoming,
             Start = nextStart,
             Count = IsSiftedHere ? searchSizeSifted : searchSize,
             Country = country

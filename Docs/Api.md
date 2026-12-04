@@ -18,7 +18,8 @@ and `ILibraryCache` a copy of the lists. Appraisals, views and custom tags never
 `IGameCard`s, one for each game of the shown page, turned by an `IPager`; the games and the recommendations each
 have their own. The filters are shared by them:
 `IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
-for, and an `IChoiceFilter` each for appraisal, rating, release date and price. Together they are `IFilterChoices`. `IFilterViews` is the named sets of
+for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
+the games they are `IFilterChoices`. `IFilterViews` is the named sets of
 them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
 questions as an `IViewPrompt`. `ICustomTags` holds the user's tags and which games have them: it makes one change
 at a time, shows it once saved and then tells the library, which hands every entry its tags before the filter rereads
@@ -52,7 +53,7 @@ Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals 
 asynchronously on the UI thread's context, so entries change between the user's actions and need no locking.
 
 `GameList` names what is shown: the games or the recommendations. With an included kind of ownership or custom
-tag, or an appraisal filter, the games are arranged from the entries.
+tag, an appraisal filter, or a sort by appraisal or last played, the games are arranged from the entries.
 Otherwise the filters go into a `StoreSearchQuery`, read further as later pages are turned to, and a newer search
 cancels the one before it. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.

@@ -35,6 +35,11 @@ machine knows what belongs to the account and what is appraised, so asking for e
 anything else searches the store. Excluding a kind of ownership does not ask for games of this machine, so it
 filters the store's matches.
 
+Sorting follows the same line: only this machine knows appraisals and playtime, so ordering by either lists its games
+too, and the store does every other order of its own matches. Without a chosen sort the filters pick the order most
+useful for what they ask for, which is why no sort is itself a choice. A sort is kept in views like a filter but is
+not one: it hides nothing, so it is neither counted nor cleared with them.
+
 Included kinds of ownership are alternatives, unlike included types and tags: a game is seldom more than one of
 them, so requiring all would show next to nothing.
 

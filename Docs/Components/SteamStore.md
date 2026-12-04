@@ -31,9 +31,11 @@ clients, so catalog requests can never carry the sign in.
   descriptors likewise (`descids`). An anonymous search leaves out games with sexual content unless
   `ignore_preferences=1` is sent, so it always is.
   Matches with no readable id are treated as an error, so a changed page does not look like an empty search.
-- The search is sorted by reviews (`Reviews_DESC`), newest released first (`Released_DESC`), or for games still to
-  come soonest first (`filter=comingsoon`, `Released_ASC`). The review order is not an order of the percentage of
-  positive reviews, so a rating limit cannot end a search early.
+- The search is sorted by reviews (`Reviews_DESC`), newest released first (`Released_DESC`), by name (`Name_ASC`),
+  or soonest first (`Released_ASC`) for games still to come, which `filter=comingsoon` limits it to. The review order
+  is not an order of the percentage of positive reviews, so a rating limit cannot end a search early.
+- `Reviews_DESC` with `filter=comingsoon` leaves out games without reviews, which is nearly all of them. `Name_ASC`
+  starts with games that have an empty name, which are left out.
 - It has no parameter for rating, release date or lowest price. `maxprice` is only honored for `free` and certain
   steps (5 to 35 by fives, then 40, 45, 50 and 60), which are US dollar amounts, so it is only sent for the US and
   the price is checked again on arrival. The Web API's `IStoreQueryService/Query` ignores these limits too.
