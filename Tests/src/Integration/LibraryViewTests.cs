@@ -32,7 +32,7 @@ public sealed class LibraryViewTests
         test.Found(1, 2);
         Open();
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
-        Assert.False(Find<Button>("ListBackButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>("RunButton").IsEffectivelyVisible);
 
         ItemsControl ownership = Sidebar<ItemsControl>("OwnershipList");
         Assert.True(ownership.IsEffectivelyVisible);
@@ -101,32 +101,83 @@ public sealed class LibraryViewTests
         Click(recommend);
         Assert.Equal(GameList.Recommended, library.List);
         Assert.Contains("active", recommend.Classes);
-        Assert.True(Find<Button>("FindButton").IsEffectivelyVisible);
-        Assert.True(Find<Button>("ListBackButton").IsEffectivelyVisible);
+        Assert.True(Find<Button>("RunButton").IsEffectivelyVisible);
 
         Click(recommend);
         Assert.Equal(GameList.All, library.List);
         Assert.DoesNotContain("active", recommend.Classes);
-        Assert.False(Find<Button>("FindButton").IsEffectivelyVisible);
+        Assert.False(Find<Button>("RunButton").IsEffectivelyVisible);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void TheGamesStartLevelWithTheSidebarWithNothingAboveThem()
+    public void TheGamesAndTheRecommendationsStartLevelWithTheSidebar()
     {
         Open();
-        Grid bar = Find<Grid>("RecommendationBar");
         double Top(Control control)
             => control.TranslatePoint(default, window)!.Value.Y;
+        double top = Top(Find<ViewBarView>("ViewBar"));
 
-        Assert.False(bar.IsEffectivelyVisible);
-        Assert.Equal(Top(Find<ViewBarView>("ViewBar")), Top(Games()));
+        Assert.Equal(top, Top(Games()));
 
-        // The recommendations keep their way back and their button, above what they show.
         Click(Find<Button>("RecommendButton"));
-        Assert.True(bar.IsEffectivelyVisible);
-        Assert.True(Top(Find<RecommendationsView>("RecommendationsPage")) >= Top(bar) + bar.Bounds.Height);
-        Assert.DoesNotContain(Texts(Find<Grid>("Browser")), x => x is "All games" or "Your games" or "Recommended for you");
+        Assert.Equal(top, Top(Find<Button>("RunButton")));
+        Assert.Equal(top, Top(Find<RecommendationsView>("RecommendationsPage")));
+        Assert.DoesNotContain(Texts(Find<Grid>("Browser")), x => x is "All games" or "Your games" or "Recommended for you" or "← Back");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheRecommendationsSidebarHasRunAndAlwaysOpenTypeAndTagSections()
+    {
+        Open();
+        library.NameFilter = "a";
+        library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
+        Control[] gamesOnly = [Find<ViewBarView>("ViewBar"), Find<TextBox>("FilterBox"), Find<FilterPanelView>("Filters")];
+
+        Click(Find<Button>("RecommendButton"));
+
+        Button run = Find<Button>("RunButton");
+        RecommendationFiltersView filters = Find<RecommendationFiltersView>("RecommendationFilters");
+        Assert.Equal("Run", run.Content);
+        Assert.True(run.IsEffectivelyEnabled);
+        Assert.All(gamesOnly, x => Assert.False(x.IsEffectivelyVisible));
+        Assert.True(filters.IsEffectivelyVisible);
+        Assert.Empty(filters.GetVisualDescendants().OfType<Expander>());
+        Assert.Equal(["TYPE", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
+        ListBox tags = filters.FindControl<ListBox>("TagList")!;
+        Assert.Equal(["Singleplayer", "Multiplayer", "Cooperative", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Action", "Horror", "Puzzle"], Texts(tags).Where(x => x is not ("+" or "−" or null)));
+        Assert.DoesNotContain(filters.GetVisualDescendants().OfType<Button>(), x => x.Classes.Contains("active"));
+
+        // Run leads, and the tags take what is left down to the switch.
+        double Top(Control control)
+            => control.TranslatePoint(default, window)!.Value.Y;
+        ToggleSwitch details = Find<ToggleSwitch>("DetailToggle");
+        Assert.True(Top(run) + run.Bounds.Height <= Top(filters));
+        Assert.True(details.IsEffectivelyVisible);
+        Assert.InRange(Top(details) - (Top(filters) + filters.Bounds.Height), 0, 10);
+        Border section = filters.FindControl<Border>("TagSection")!;
+        Assert.Equal(Top(filters) + filters.Bounds.Height, Top(section) + section.Bounds.Height, 1.0);
+
+        Click(tags.GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("exclude") && x.DataContext is ITagChoice { Name: "Puzzle" }));
+        Click(traits.GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Singleplayer" }));
+        Click(Find<Button>("HideFiltersButton"));
+        Assert.True(Find<Border>("ChosenFiltersBadge").IsEffectivelyVisible);
+        Assert.Equal(2, library.ChosenFilterCount);
+        Click(Find<Button>("ShowFiltersButton"));
+
+        Click(Find<Button>("RecommendButton"));
+
+        Assert.All(gamesOnly, x => Assert.True(x.IsEffectivelyVisible));
+        Assert.False(run.IsEffectivelyVisible);
+        Assert.False(filters.IsEffectivelyVisible);
+        Assert.Equal(["Action"], library.Tags.Choices.Where(x => x.IsIncluded).Select(x => x.Name));
+        Assert.Empty(library.Tags.Excluded);
+        Assert.Equal("a", library.NameFilter);
         window.Close();
     }
 

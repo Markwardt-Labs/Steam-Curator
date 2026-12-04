@@ -20,7 +20,7 @@ earlier versions saved, to be brought in.
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is and `IsDetailed` whether
-its cards are detailed or posters; the games and the recommendations each have their own. The filters are shared by them:
+its cards are detailed or posters; the games and the recommendations each have their own. The filters of the games are
 `IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
 for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
@@ -52,8 +52,9 @@ onto the UI thread.
    batches. It saves the lists once the wishlist and ignored games are read, after each batch and when all is read, as
    well as after a change to the wishlist, ignored games, an appraisal or a game's custom tags.
 
-`IRecommendations` is the state of the recommendation screen, which reaches the library through
-`IRecommendationHost` and leaves the choosing and ranking to `IRecommender`.
+`IRecommendations` is the state of the recommendation screen, which has its own tag and type filters as
+`IRecommendationFilters`, reaches the library through `IRecommendationHost` and leaves the choosing and ranking to
+`IRecommender`.
 
 Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals or the saved lists again, and asks
 the store again about the cards shown. All of it runs asynchronously on the UI thread's context, so entries change

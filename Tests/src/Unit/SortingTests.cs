@@ -290,21 +290,17 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task TheOrderIsNotOfferedForRecommendationsAndIsForgottenOnClosing()
+    public async Task TheOrderOutlivesAVisitToTheRecommendationsAndIsForgottenOnClosing()
     {
         await Open();
         Sort("Alphabetical");
 
         library.ShowCommand.Execute(GameList.Recommended);
-        Assert.False(library.Sort.IsOffered);
-
         library.ShowCommand.Execute(GameList.All);
-        Assert.True(library.Sort.IsOffered);
+        Assert.Equal(GameSort.Alphabetical, library.Sort.Value);
 
-        library.ShowCommand.Execute(GameList.Recommended);
         library.Close();
 
-        Assert.True(library.Sort.IsOffered);
         Assert.Equal(GameSort.Default, library.Sort.Value);
     }
 

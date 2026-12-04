@@ -26,18 +26,6 @@ public sealed class OwnershipFilterTests
     }
 
     [Fact]
-    public void ASnapshotIsLeftAloneByLaterChoices()
-    {
-        filter.Choose(GameOwnership.Owned, GameOwnership.None);
-        Func<GameOwnership, bool> passes = filter.Snapshot();
-
-        filter.Reset();
-
-        Assert.False(passes(GameOwnership.Shared));
-        Assert.True(filter.Matches(GameOwnership.Shared));
-    }
-
-    [Fact]
     public void OnlyTheUsersChoicesAreAnnounced()
     {
         int changes = 0;

@@ -14,8 +14,8 @@ internal sealed class TestLibrary
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).Select(id => catalog[id]).ToList());
         Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AccountLists { Wishlist = Wishlist, Ignored = Ignored });
-        Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, bool _, int _, string _, CancellationToken _) =>
+        Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, string _, CancellationToken _) =>
                 (Similar.GetValueOrDefault(appId) ?? []).Select(id => catalog[id]).ToList());
         Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey)

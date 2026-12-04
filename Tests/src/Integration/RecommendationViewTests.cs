@@ -58,8 +58,7 @@ public sealed class RecommendationViewTests
 
         Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
         Assert.False(Lists().FindControl<CardPageView>("ListPage")!.IsEffectivelyVisible);
-        library.Show(GameOwnership.None);
-        Click(Lists().FindControl<Button>("FindButton")!);
+        Click(Lists().FindControl<Button>("RunButton")!);
 
         RecommendationsView page = Lists().FindControl<RecommendationsView>("RecommendationsPage")!;
         Assert.True(page.IsEffectivelyVisible);
@@ -91,8 +90,7 @@ public sealed class RecommendationViewTests
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
-        library.Show(GameOwnership.None);
-        Click(Lists().FindControl<Button>("FindButton")!);
+        Click(Lists().FindControl<Button>("RunButton")!);
 
         Button card = Lists().FindControl<RecommendationsView>("RecommendationsPage")!
             .GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("card"));

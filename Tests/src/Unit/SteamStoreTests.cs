@@ -248,18 +248,6 @@ public sealed class SteamStoreTests
     }
 
     [Fact]
-    public async Task AsksForSimilarGamesStillToCome()
-    {
-        SteamStore store = Create("{\"response\":{}}", out FakeHttp http);
-
-        await store.GetSimilar(620, [], [], true, 200, "US", TestContext.Current.CancellationToken);
-
-        string url = Uri.UnescapeDataString(Assert.Single(http.Requests).Url);
-        Assert.Contains("\"released_only\":false,\"coming_soon_only\":true", url);
-        Assert.Contains("\"include_release\":true", url);
-    }
-
-    [Fact]
     public async Task SearchWithNoMatchesIsEmpty()
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":"none"}""", out _);
@@ -286,13 +274,14 @@ public sealed class SteamStoreTests
             """;
         SteamStore store = Create(similar, out FakeHttp http);
 
-        IReadOnlyList<StoreGame> games = await store.GetSimilar(620, [1, 2], [3], false, 200, "CA", TestContext.Current.CancellationToken);
+        IReadOnlyList<StoreGame> games = await store.GetSimilar(620, [1, 2], [3], 200, "CA", TestContext.Current.CancellationToken);
 
         Assert.Equal(["Close"], games.Select(x => x.Name));
         string url = Uri.UnescapeDataString(Assert.Single(http.Requests).Url);
         Assert.Contains("IStoreQueryService/MoreLikeThis", url);
         Assert.Contains("\"item_id\":{\"appid\":620},\"count\":200", url);
-        Assert.Contains("\"released_only\":true,\"coming_soon_only\":false,\"tagids_must_match\":[{\"tagids\":[1]},{\"tagids\":[2]}],\"tagids_exclude\":[3]", url);
+        Assert.Contains("\"released_only\":true,\"tagids_must_match\":[{\"tagids\":[1]},{\"tagids\":[2]}],\"tagids_exclude\":[3]", url);
+        Assert.Contains("\"include_release\":true", url);
     }
 
     [Fact]
@@ -300,7 +289,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "42" }));
 
-        Assert.Empty(await store.GetSimilar(1, [], [], false, 10, "US", TestContext.Current.CancellationToken));
+        Assert.Empty(await store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -308,7 +297,7 @@ public sealed class SteamStoreTests
     {
         SteamStore store = new(new HttpClient(new FakeHttp(_ => (HttpStatusCode.OK, "{\"response\":{}}")) { Result = "15" }));
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => store.GetSimilar(1, [], [], false, 10, "US", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => store.GetSimilar(1, [], [], 10, "US", TestContext.Current.CancellationToken));
     }
 
     [Fact]

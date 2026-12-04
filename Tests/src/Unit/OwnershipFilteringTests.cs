@@ -286,37 +286,20 @@ public sealed class OwnershipFilteringTests
         Assert.True(library.IsBrowsing);
     }
 
-    [Theory]
-    [InlineData(GameOwnershipChoice.None, new[] { "Borrowed", "Stranger", "Wanted" })]
-    [InlineData(GameOwnershipChoice.IncludeShared, new[] { "Borrowed" })]
-    [InlineData(GameOwnershipChoice.IncludeWishlisted, new[] { "Wanted" })]
-    [InlineData(GameOwnershipChoice.ExcludeSharedAndWishlisted, new[] { "Stranger" })]
-    public async Task SuggestionsPassTheOwnershipFilterWhichSaysNothingOfWhatIsLiked(GameOwnershipChoice choice, string[] expected)
+    [Fact]
+    public async Task SuggestionsAreNotNarrowedByWhatFiltersTheLists()
     {
         test.Appraisals[1] = Appraisal.Favorite;
         test.Similar[1] = [2, 3, 5];
         await Open();
-        switch (choice)
-        {
-            // The game the suggestions are drawn from is owned, and none of these asks for owned games.
-            case GameOwnershipChoice.IncludeShared:
-                library.Show(GameOwnership.Shared);
-                break;
-            case GameOwnershipChoice.IncludeWishlisted:
-                library.Show(GameOwnership.Wishlisted);
-                break;
-            case GameOwnershipChoice.ExcludeSharedAndWishlisted:
-                library.Hide(GameOwnership.Owned);
-                library.Hide(GameOwnership.Shared);
-                library.Hide(GameOwnership.Wishlisted);
-                break;
-        }
+        library.Hide(GameOwnership.Owned);
+        library.Hide(GameOwnership.Shared);
+        library.Hide(GameOwnership.Wishlisted);
 
         await library.Recommendations.FindCommand.ExecuteAsync(null);
 
-        Assert.Equal(expected, library.Recommendations.Page.Cards.Select(x => x.Entry.Name).Order());
-        test.Store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), false,
-            choice == GameOwnershipChoice.None ? 200 : 500, "CA", It.IsAny<CancellationToken>()));
+        Assert.Equal(["Borrowed", "Stranger", "Wanted"], library.Recommendations.Page.Cards.Select(x => x.Entry.Name).Order());
+        test.Store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 200, "CA", It.IsAny<CancellationToken>()));
     }
 
     private Task Open()

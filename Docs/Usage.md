@@ -167,8 +167,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-`Search by name`, above the sections, narrows the games further. The filters stay in place on the recommendation
-screen.
+`Search by name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
+own instead.
 
 Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
@@ -316,24 +316,19 @@ them in place. If they cannot be read, the app says why and disables changing ta
 
 ## Recommendations
 
-Press `Recommend` in the title bar, choose any filters and name text as for the games, and press
-`Find recommendations`. Games like your highest appraised ones are shown as cards, best matches first, each naming
-the games it is similar to, more of them loading as you scroll, as with the games. Press `Recommend` again or `Back`
-to return.
+Press `Recommend` in the title bar, choose any types and tags, and press `Run` at the top of the sidebar. Games like
+your highest appraised ones are shown as cards, best matches first, each naming the games it is similar to, more of
+them loading as you scroll, as with the games. Press `Recommend` again to return to the games.
 
-- Types, tags and name apply to both sides: only your appraised games that pass them are compared against, and
-  only games that pass them are suggested.
-- `Appraisal` and `+` custom tags choose which of your games are compared against, and `−` custom tags apply to
-  both sides. If none of your `Like`, `Love` or `Favorite` games
-  passes it and the filters above, nothing is searched.
-- `Ownership`, `Rating`, `Release date` and `Price` apply to the suggestions only. Suggestions come from what Steam
-  considers similar, so a `+` ownership or a narrow release date range may leave very few.
+- The sidebar holds only `Type` and `Tags`, both always open, with no views, sort or search by name. Their `+` and
+  `−` work as for the games, but are chosen separately: nothing is chosen to begin with, and what filters the games
+  has no effect here. They are kept until you sign out or close the app.
+- Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
+  them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
 - `Favorite` counts for more than `Love`, and `Love` for more than `Like`. Up to 12 games are compared against.
-- `Sort` is not offered there, since suggestions are listed best match first.
-- Games you have appraised or ignored are never suggested. Games in your library or on your wishlist can be: press
-  `−` beside them under `Ownership` to be suggested only games that are new to you.
-- Only released games are suggested, unless `Upcoming` is chosen.
-- After changing filters, appraisals or custom tags, press `Find recommendations` again.
+- Only released games are suggested, and never ones you have appraised or ignored. Others in your library or on your
+  wishlist can be.
+- After changing filters or appraisals, press `Run` again.
 
 ## Wishlist
 

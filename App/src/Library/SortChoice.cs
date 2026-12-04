@@ -9,9 +9,6 @@ internal interface ISortChoice : INotifyPropertyChanged
     /// <summary>Gets what is chosen.</summary>
     GameSort Value { get; }
 
-    /// <summary>Gets or sets whether the shown games can be ordered, which recommendations cannot.</summary>
-    bool IsOffered { get; set; }
-
     /// <summary>Gets the name of what is chosen, or empty.</summary>
     string Summary { get; }
 
@@ -24,7 +21,7 @@ internal interface ISortChoice : INotifyPropertyChanged
 }
 
 /// <inheritdoc cref="ISortChoice" />
-internal sealed partial class SortChoice : ObservableObject, ISortChoice
+internal sealed class SortChoice : ObservableObject, ISortChoice
 {
     /// <summary>Initializes a new instance of the <see cref="SortChoice"/> class.</summary>
     public SortChoice()
@@ -44,10 +41,6 @@ internal sealed partial class SortChoice : ObservableObject, ISortChoice
 
     /// <inheritdoc />
     public GameSort Value { get; private set; }
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial bool IsOffered { get; set; } = true;
 
     /// <inheritdoc />
     public string Summary => Choices.FirstOrDefault(x => x.IsChosen)?.Label ?? string.Empty;

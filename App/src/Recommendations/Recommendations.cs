@@ -3,6 +3,9 @@ namespace Markwardt.SteamCurator;
 /// <summary>The state of the recommendation screen.</summary>
 internal interface IRecommendations : INotifyPropertyChanged
 {
+    /// <summary>Gets what the suggestions are filtered by.</summary>
+    IRecommendationFilters Filters { get; }
+
     /// <summary>Gets the cards of the loaded suggestions.</summary>
     ICardPage Page { get; }
 
@@ -15,9 +18,6 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets what to tell the user in place of suggestions.</summary>
     string Message { get; }
 
-    /// <summary>Gets a count of the shown suggestions.</summary>
-    string Summary { get; }
-
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
@@ -27,13 +27,10 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets the command that searches with the present filters.</summary>
     IAsyncRelayCommand FindCommand { get; }
 
-    /// <summary>Notes that the filters have changed.</summary>
-    void MarkStale();
-
     /// <summary>Rereads whether a search can be started.</summary>
     void Reconsider();
 
-    /// <summary>Abandons any search and forgets the suggestions.</summary>
+    /// <summary>Abandons any search, forgets the suggestions and clears the filters.</summary>
     void Reset();
 }
 
@@ -57,11 +54,15 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     {
         this.host = host;
         this.recommender = recommender;
+        Filters.Changed += () => IsStale = hasSearched;
         Page = new CardPage(store, images, cache);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
     }
+
+    /// <inheritdoc />
+    public IRecommendationFilters Filters { get; } = new RecommendationFilters();
 
     /// <inheritdoc />
     public ICardPage Page { get; }
@@ -80,10 +81,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial string Summary { get; private set; } = string.Empty;
-
-    /// <inheritdoc />
-    [ObservableProperty]
     public partial string? ErrorMessage { get; private set; }
 
     /// <inheritdoc />
@@ -94,10 +91,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     public IAsyncRelayCommand FindCommand { get; }
 
     /// <inheritdoc />
-    public void MarkStale()
-        => IsStale = hasSearched;
-
-    /// <inheritdoc />
     public void Reconsider()
         => FindCommand.NotifyCanExecuteChanged();
 
@@ -105,6 +98,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     public void Reset()
     {
         Clear();
+        Filters.Reset();
         hasSearched = false;
         IsSearching = false;
         Reconsider();
@@ -119,7 +113,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Page.Reset();
         Status = string.Empty;
         Message = string.Empty;
-        Summary = string.Empty;
         ErrorMessage = null;
         IsStale = false;
     }
@@ -141,13 +134,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            // Taken now, as the other filters are, and for the suggestions only: it says nothing about what the user likes.
-            Func<GameOwnership, bool> passes = host.Ownership.Snapshot();
-            HashSet<int> forbidden = [.. host.CustomTags.Excluded];
-            bool IsLeftOut(uint appId)
-                => host.IsExcluded(appId) || !passes(host.OwnershipOf(appId)) || host.CustomTagsOf(appId).Any(x => forbidden.Contains(x.Id));
-
-            RecommendationResult result = await recommender.Recommend(appraised, host, host.NameFilter.Trim(), IsLeftOut, host.Country, progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, Filters, host.IsExcluded, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;
@@ -211,7 +198,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         }
 
         Page.Show(games, host.Country, isReplaced);
-        Summary = string.Create(CultureInfo.InvariantCulture, $"{ranked.Count:N0} {(ranked.Count == 1 ? "suggestion" : "suggestions")}");
     }
 
     private string Note(IReadOnlyList<string> similarTo)

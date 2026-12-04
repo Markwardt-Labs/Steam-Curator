@@ -45,7 +45,6 @@ public sealed class RecommendationsTests
         Assert.Equal("Action", first.Entry.TagsText);
         Assert.Equal("Similar to Seed", first.Note);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId is 1 or 2 or 3);
-        Assert.Equal("31 suggestions", recommendations.Summary);
         Assert.False(recommendations.IsSearching);
         Assert.Empty(recommendations.Message);
         test.Images.Verify(x => x.Load("header", It.IsAny<CancellationToken>()), Times.Exactly(24));
@@ -84,44 +83,59 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task IncludedCustomTagsChooseWhatIsComparedAndExcludedOnesHideSuggestionsToo()
+    public async Task HasFiltersOfItsOwnThatStartClearedAndNotesWhenTheyChange()
     {
-        test.Tag(1, "Cozy", 1);
-        test.Tag(2, "Seen", 100);
-        await Open();
-        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.IncludeCommand.Execute(null);
-        library.CustomTags.Choices.Single(x => x.Choice.Name == "Seen").Choice.ExcludeCommand.Execute(null);
-
-        await recommendations.FindCommand.ExecuteAsync(null);
-
-        Assert.Equal("30 suggestions", recommendations.Summary);
-        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
-
-        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.ExcludeCommand.Execute(null);
-        await recommendations.FindCommand.ExecuteAsync(null);
-
-        Assert.Equal("No game appraised Like or higher passes these filters.", recommendations.Message);
-    }
-
-    [Fact]
-    public async Task UsesTheSameFiltersAsTheListsAndNotesWhenTheyChange()
-    {
+        test.Tag(1, "Cozy", 100);
         await Open();
         library.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
-        library.NameFilter = "suggestion";
+        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.IncludeCommand.Execute(null);
+        library.NameFilter = "nothing is called this";
+        library.ShowCommand.Execute(GameList.Recommended);
+
+        Assert.Equal(["Action", "Horror", "Puzzle"], recommendations.Filters.Tags.Choices.Select(x => x.Name));
+        Assert.Equal(0, library.ChosenFilterCount);
+
+        // None of what filters the lists applies here.
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+        Assert.Equal(31, recommendations.Page.Cards.Count);
         Assert.False(recommendations.IsStale);
 
-        // The appraised seed has to pass the filters as well.
-        await recommendations.FindCommand.ExecuteAsync(null);
-        Assert.Contains("No game appraised", recommendations.Message);
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
 
-        library.NameFilter = string.Empty;
         Assert.True(recommendations.IsStale);
+        Assert.Equal(1, library.ChosenFilterCount);
+        Assert.True(library.HasChosenFilters);
+
         await recommendations.FindCommand.ExecuteAsync(null);
 
         Assert.False(recommendations.IsStale);
         Assert.Equal(16, recommendations.Page.Cards.Count);
         Assert.All(recommendations.Page.Cards, x => Assert.Equal("Action", x.Entry.TagsText));
+
+        // The lists keep their own, and these are as they were left on coming back.
+        library.ShowCommand.Execute(GameList.All);
+        Assert.Equal(3, library.ChosenFilterCount);
+        library.ShowCommand.Execute(GameList.Recommended);
+        Assert.Equal(1, library.ChosenFilterCount);
+        Assert.False(recommendations.IsStale);
+
+        library.Close();
+
+        Assert.Equal(0, recommendations.Filters.ChosenCount);
+        Assert.False(recommendations.IsStale);
+    }
+
+    [Fact]
+    public async Task SaysWhenNoAppraisedGamePassesTheFilters()
+    {
+        await Open();
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Action").ExcludeCommand.Execute(null);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Equal("No game appraised Like or higher passes these filters.", recommendations.Message);
+        Assert.Empty(recommendations.Page.Cards);
     }
 
     [Fact]
@@ -166,7 +180,7 @@ public sealed class RecommendationsTests
         test.Appraisals.Remove(3);
         test.Ignored.Clear();
         await Open();
-        library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
@@ -205,7 +219,6 @@ public sealed class RecommendationsTests
         library.Close();
 
         Assert.Empty(recommendations.Page.Cards);
-        Assert.Empty(recommendations.Summary);
         Assert.Empty(recommendations.Message);
         Assert.False(recommendations.FindCommand.CanExecute(null));
     }

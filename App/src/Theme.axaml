@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:Markwardt.SteamCurator">
   <!-- A dark blue-grey look in the manner of the Steam client. -->
   <Styles.Resources>
     <SolidColorBrush x:Key="ChromeBrush" Color="#171A21" />
@@ -111,6 +112,19 @@
         <Setter Property="Padding" Value="2" />
       </Style>
     </ControlTheme>
+
+    <!-- A tag or trait that can be required or forbidden. -->
+    <DataTemplate x:Key="FilterChoice" x:DataType="app:ITagChoice">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
+                ToolTip.Tip="Include" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
+                Command="{Binding IncludeCommand}" />
+        <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
+                ToolTip.Tip="Exclude" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
+                Command="{Binding ExcludeCommand}" />
+      </Grid>
+    </DataTemplate>
   </Styles.Resources>
 
   <Style Selector="Window">
@@ -557,6 +571,14 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="MinWidth" Value="0" />
+  </Style>
+  <!-- A section that is always open, drawn like the content of those that open and close. -->
+  <Style Selector="Border.filterSection">
+    <Setter Property="Background" Value="{DynamicResource ExpanderContentBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ExpanderContentBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="6,8" />
   </Style>
   <Style Selector="TextBlock.summary">
     <Setter Property="FontSize" Value="11" />

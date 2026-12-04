@@ -33,17 +33,16 @@ internal interface ISteamStore
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
     Task<IReadOnlyList<StoreGameDetails>> GetCards(IReadOnlyCollection<uint> appIds, string country, CancellationToken cancellation = default);
 
-    /// <summary>Reads the games Steam considers similar to one, closest first.</summary>
+    /// <summary>Reads the released games Steam considers similar to one, closest first.</summary>
     /// <param name="appId">The game to resemble.</param>
     /// <param name="includedTags">Tags the games must all have.</param>
     /// <param name="excludedTags">Tags the games should not have. The store only applies this to a game's foremost tags.</param>
-    /// <param name="isUpcoming">Whether to read games yet to be released, rather than released ones.</param>
     /// <param name="count">The most games to return.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The games, which is empty if the store knows none.</returns>
     /// <exception cref="SteamStoreException">The store could not be read.</exception>
-    Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, bool isUpcoming, int count, string country, CancellationToken cancellation = default);
+    Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default);
 
     /// <summary>Searches all games, whatever their content.</summary>
     /// <param name="query">What to search for.</param>
@@ -141,7 +140,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, bool isUpcoming, int count, string country, CancellationToken cancellation = default)
+    public async Task<IReadOnlyList<StoreGame>> GetSimilar(uint appId, IReadOnlyCollection<int> includedTags, IReadOnlyCollection<int> excludedTags, int count, string country, CancellationToken cancellation = default)
     {
         // The store silently ignores filters under any other names.
         string input = JsonSerializer.Serialize(new
@@ -152,8 +151,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             count,
             filters = new
             {
-                released_only = !isUpcoming,
-                coming_soon_only = isUpcoming,
+                released_only = true,
                 tagids_must_match = includedTags.Select(tag => new { tagids = new[] { tag } }),
                 tagids_exclude = excludedTags
             },

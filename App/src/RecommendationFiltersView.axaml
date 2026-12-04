@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.RecommendationFiltersView"
+             x:ClassModifier="internal"
+             x:DataType="app:IRecommendationFilters">
+  <!-- With only two sections, they stay open and the tags take whatever height is left. -->
+  <Grid RowDefinitions="Auto,*" RowSpacing="4" Margin="0,0,10,0">
+    <Border Name="TypeSection" Classes="filterSection">
+      <StackPanel Spacing="6">
+        <StackPanel>
+          <TextBlock Classes="label" Text="TYPE" />
+          <TextBlock Classes="summary" Text="{Binding Traits.Summary}" ToolTip.Tip="{Binding Traits.Summary}"
+                     IsVisible="{Binding Traits.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <ItemsControl Name="TraitList" ItemsSource="{Binding Traits.Choices}" ItemTemplate="{StaticResource FilterChoice}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Name="TagSection" Grid.Row="1" Classes="filterSection">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+          <TextBlock Classes="label" Text="TAGS" />
+          <TextBlock Classes="summary" Text="{Binding Tags.Summary}" ToolTip.Tip="{Binding Tags.Summary}"
+                     IsVisible="{Binding Tags.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <TextBox Name="TagSearchBox" DockPanel.Dock="Top" Classes="filter" Margin="0,0,0,6" AutomationProperties.Name="Find a tag"
+                 PlaceholderText="Find a tag" Text="{Binding Tags.Search}" />
+        <ListBox Name="TagList" Classes="tags" ItemsSource="{Binding Tags.Choices}" ItemTemplate="{StaticResource FilterChoice}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

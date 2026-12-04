@@ -32,10 +32,16 @@
             </Button>
 
             <DockPanel Name="SidebarContent" Width="212" MinWidth="182" MaxWidth="472" Margin="8,10,0,0" IsVisible="{Binding AreFiltersOpen}">
-              <app:ViewBarView x:Name="ViewBar" DockPanel.Dock="Top" Margin="0,0,10,8" DataContext="{Binding Views}" />
-              <!-- Outside the scrolling sections, so that it is always at hand. -->
-              <TextBox Name="FilterBox" DockPanel.Dock="Top" Margin="0,0,10,8" AutomationProperties.Name="Search by name"
-                       PlaceholderText="Search by name" Text="{Binding NameFilter}" />
+              <!-- The recommendations have a few filters of their own, and neither views nor a search by name. -->
+              <StackPanel DockPanel.Dock="Top" IsVisible="{Binding !IsRecommendedList}">
+                <app:ViewBarView x:Name="ViewBar" Margin="0,0,10,8" DataContext="{Binding Views}" />
+                <!-- Outside the scrolling sections, so that it is always at hand. -->
+                <TextBox Name="FilterBox" Margin="0,0,10,8" AutomationProperties.Name="Search by name" PlaceholderText="Search by name"
+                         Text="{Binding NameFilter}" />
+              </StackPanel>
+              <Button Name="RunButton" DockPanel.Dock="Top" Classes="primary" Content="Run" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" MinHeight="36" FontSize="13" Margin="0,0,10,8"
+                      Command="{Binding Recommendations.FindCommand}" IsVisible="{Binding IsRecommendedList}" />
               <!-- Before the sections, which take what room is left between it and the search. -->
               <Button Name="HideFiltersButton" DockPanel.Dock="Bottom" Content="Collapse" HorizontalAlignment="Stretch" Margin="0,8,10,8"
                       FontSize="12" AutomationProperties.Name="Collapse the filters" Command="{Binding ToggleFiltersCommand}" />
@@ -45,34 +51,29 @@
                 <ToggleSwitch Name="DetailToggle" Grid.Column="1" IsChecked="{Binding IsDetailed}" OnContent="" OffContent="" MinWidth="0"
                               AutomationProperties.Name="Details" />
               </Grid>
-              <app:FilterPanelView x:Name="Filters" />
+              <Panel>
+                <app:FilterPanelView x:Name="Filters" IsVisible="{Binding !IsRecommendedList}" />
+                <Panel IsVisible="{Binding IsRecommendedList}">
+                  <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
+                </Panel>
+              </Panel>
             </DockPanel>
           </Panel>
         </Border>
 
-        <DockPanel Grid.Column="1" Margin="12,0">
-          <Grid Name="RecommendationBar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,10"
-                IsVisible="{Binding IsRecommendedList}">
-            <Button Name="ListBackButton" Classes="link" Content="← Back" HorizontalAlignment="Left" VerticalAlignment="Center"
-                    Command="{Binding ShowCommand}" CommandParameter="{x:Static app:GameList.All}" />
-            <Button Name="FindButton" Grid.Column="1" Classes="primary" Content="Find recommendations" MinHeight="36" FontSize="13"
-                    Command="{Binding Recommendations.FindCommand}" />
-          </Grid>
-
-          <Panel>
-            <Panel IsVisible="{Binding IsRecommendedList}">
-              <app:RecommendationsView x:Name="RecommendationsPage" DataContext="{Binding Recommendations}" />
-            </Panel>
-            <!-- As far from the top as the sidebar's own contents. -->
-            <DockPanel IsVisible="{Binding !IsRecommendedList}" Margin="0,10,0,0">
-              <Button Name="RetryButton" DockPanel.Dock="Bottom" Content="{Binding RetryText}" HorizontalAlignment="Center" Margin="0,8"
-                      Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
-              <Panel>
-                <app:CardPageView x:Name="ListPage" DataContext="{Binding Page}" />
-              </Panel>
-            </DockPanel>
+        <!-- As far from the top as the sidebar's own contents. -->
+        <Panel Grid.Column="1" Margin="12,10,12,0">
+          <Panel IsVisible="{Binding IsRecommendedList}">
+            <app:RecommendationsView x:Name="RecommendationsPage" DataContext="{Binding Recommendations}" />
           </Panel>
-        </DockPanel>
+          <DockPanel IsVisible="{Binding !IsRecommendedList}">
+            <Button Name="RetryButton" DockPanel.Dock="Bottom" Content="{Binding RetryText}" HorizontalAlignment="Center" Margin="0,8"
+                    Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+            <Panel>
+              <app:CardPageView x:Name="ListPage" DataContext="{Binding Page}" />
+            </Panel>
+          </DockPanel>
+        </Panel>
 
         <!-- In the margin beside the sidebar, so that it covers neither the filters' scroll bar nor the list. -->
         <Thumb Name="SidebarGrip" Grid.Column="1" Classes="splitter" HorizontalAlignment="Left" AutomationProperties.Name="Resize the filters"

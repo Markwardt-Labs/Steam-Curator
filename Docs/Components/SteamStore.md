@@ -26,8 +26,8 @@ clients, so catalog requests can never carry the sign in.
   other format offered, some WebP, and animations are MP4 and WebM videos with a poster picture.
 - Similar games come from `IStoreQueryService/MoreLikeThis`. Its filter names must be exact, since unknown ones
   are silently ignored. Required tags apply to all of a game's tags, but excluded tags only to its foremost ones,
-  and demos come back whatever type is asked for, so both are checked again on arrival. It returns either released
-  games (`released_only`) or ones still to come (`coming_soon_only`). It reports failure in the
+  and demos come back whatever type is asked for, so both are checked again on arrival. Only released games are
+  asked for (`released_only`). It reports failure in the
   `X-eresult` header of an otherwise empty success, where 42 means nothing matched.
 - Searching the whole store uses the store's search page results (`store.steampowered.com/search/results`), which takes
   tags to require and to exclude. The game ids are read out of the returned HTML.

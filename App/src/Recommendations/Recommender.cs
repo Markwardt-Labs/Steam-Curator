@@ -4,15 +4,11 @@ namespace Markwardt.SteamCurator;
 internal interface IRecommender
 {
     /// <summary>
-    /// Suggests games from those Steam considers similar to the highest appraised games that pass the filters. The tags,
-    /// traits and name apply to those games and to the suggestions alike. The appraisal filter can only apply to those
-    /// games, as the custom tag filter does, and the rating, release date and price filters apply to the suggestions. The
-    /// ownership filter, and the excluded custom tags, are the caller's to apply to the suggestions, through
-    /// <paramref name="isExcluded"/>.
+    /// Suggests released games from those Steam considers similar to the highest appraised games that pass the filters,
+    /// which apply to those games and to the suggestions alike.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="filters">What games are filtered by.</param>
-    /// <param name="name">Text that game names must contain.</param>
     /// <param name="isExcluded">Tells which games must not be suggested.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="progress">Receives what is being done.</param>
@@ -21,8 +17,7 @@ internal interface IRecommender
     /// <exception cref="SteamStoreException">Nothing at all could be read from the store.</exception>
     Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
-        IFilterChoices filters,
-        string name,
+        IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
         IProgress<string>? progress = null,
@@ -36,7 +31,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     private readonly int seedLimit = 12;
     private readonly int similarCount = 200;
 
-    // The store can only narrow similar games by tag and release, so other filters need more of them to pick from.
+    // The store can only narrow similar games by tag, so a type filter needs more of them to pick from.
     private readonly int similarCountNarrowed = 500;
 
     // How far down a list of similar games a match is worth half as much as the first.
@@ -46,8 +41,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     /// <inheritdoc />
     public async Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
-        IFilterChoices filters,
-        string name,
+        IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
         IProgress<string>? progress = null,
@@ -55,13 +49,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
     {
         ITagFilter tags = filters.Tags;
         ITraitFilter traits = filters.Traits;
-        bool Matches(string gameName, StoreGame? game)
-            => gameName.Contains(name, StringComparison.CurrentCultureIgnoreCase) && tags.Matches(game?.TagIds ?? [])
-                && traits.Matches(game?.Traits ?? GameTraits.None);
-
         List<IGameEntry> seeds = appraised
-            .Where(x => x.Appraisal >= Appraisal.Like && filters.Appraisals.Value.Contains(x.Appraisal) && filters.CustomTags.Matches(x.CustomTags)
-                && Matches(x.Name, x.Info))
+            .Where(x => x.Appraisal >= Appraisal.Like && tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None))
             .OrderByDescending(x => x.Appraisal)
             .ThenByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero)
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -73,12 +62,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
         IReadOnlyList<int> excluded = tags.Excluded;
         GameTraits requiredTraits = traits.Included;
         GameTraits forbiddenTraits = traits.Excluded;
-        NumberRange rating = filters.Rating.Value;
-        ReleaseWindow release = filters.Release.Value;
-        NumberRange price = filters.Price.Value;
-        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
-        bool isNarrowed = name.Length > 0 || filters.Ownership.ChosenCount > 0 || filters.CustomTags.Excluded.Count > 0 || requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None
-            || !rating.IsEmpty || !release.IsEmpty || !price.IsEmpty;
+        bool isNarrowed = requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None;
         HashSet<uint> skipped = appraised.Select(x => x.AppId).ToHashSet();
         Dictionary<uint, (StoreGame Game, List<(string Seed, double Score)> Sources)> found = [];
         SteamStoreException? failure = null;
@@ -92,7 +76,7 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
             IReadOnlyList<StoreGame> similar;
             try
             {
-                similar = await store.GetSimilar(seed.AppId, included, excluded, release.Period == ReleasePeriod.Upcoming, isNarrowed ? similarCountNarrowed : similarCount, country, cancellation);
+                similar = await store.GetSimilar(seed.AppId, included, excluded, isNarrowed ? similarCountNarrowed : similarCount, country, cancellation);
             }
             catch (SteamStoreException exception)
             {
@@ -110,10 +94,8 @@ internal sealed class Recommender(ISteamStore store) : IRecommender
                 StoreGame game = similar[position];
 
                 // Checked here as well, because the store only excludes a tag when it is among a game's foremost ones.
-                if (skipped.Contains(game.AppId) || isExcluded(game.AppId) || !(game.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase)
-                    && included.All(game.TagIds.Contains) && !excluded.Any(game.TagIds.Contains)
-                    && (game.Traits & requiredTraits) == requiredTraits && (game.Traits & forbiddenTraits) == GameTraits.None
-                    && rating.Contains(game.ReviewPercent) && release.Contains(game, today) && price.Contains(game.Price)))
+                if (skipped.Contains(game.AppId) || isExcluded(game.AppId) || !(included.All(game.TagIds.Contains) && !excluded.Any(game.TagIds.Contains)
+                    && (game.Traits & requiredTraits) == requiredTraits && (game.Traits & forbiddenTraits) == GameTraits.None))
                 {
                     continue;
                 }

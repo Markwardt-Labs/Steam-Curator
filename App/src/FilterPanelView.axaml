@@ -12,19 +12,6 @@
     <Thickness x:Key="ExpanderChevronMargin">4,0,2,0</Thickness>
     <x:Double x:Key="ExpanderChevronButtonSize">24</x:Double>
 
-    <!-- A tag or trait that can be required or forbidden. -->
-    <DataTemplate x:Key="FilterChoice" x:DataType="app:ITagChoice">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
-        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="tag include" Classes.active="{Binding IsIncluded}" Content="+"
-                ToolTip.Tip="Include" AutomationProperties.Name="{Binding Name, StringFormat='Include {0}'}"
-                Command="{Binding IncludeCommand}" />
-        <Button Grid.Column="2" Classes="tag exclude" Classes.active="{Binding IsExcluded}" Content="−"
-                ToolTip.Tip="Exclude" AutomationProperties.Name="{Binding Name, StringFormat='Exclude {0}'}"
-                Command="{Binding ExcludeCommand}" />
-      </Grid>
-    </DataTemplate>
-
     <DataTemplate x:Key="Shortcut" x:DataType="app:IFilterShortcut">
       <Button Classes="chip" Classes.active="{Binding IsChosen}" Content="{Binding Label}" Command="{Binding ToggleCommand}" />
     </DataTemplate>
@@ -36,7 +23,7 @@
 
   <ScrollViewer Name="FilterScroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="4" Margin="0,0,10,10">
-      <Expander Name="SortSection" Classes="filter" IsVisible="{Binding Sort.IsOffered}">
+      <Expander Name="SortSection" Classes="filter">
         <Expander.Header>
           <StackPanel Margin="0,4">
             <TextBlock Classes="label" Text="SORT" />

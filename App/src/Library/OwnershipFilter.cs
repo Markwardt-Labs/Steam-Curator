@@ -31,10 +31,6 @@ internal interface IOwnershipFilter : INotifyPropertyChanged
     /// <returns>Whether to show it.</returns>
     bool Matches(GameOwnership ownership);
 
-    /// <summary>Takes down what is chosen now, for work that later choices must leave alone.</summary>
-    /// <returns>Tells whether a game passes it.</returns>
-    Func<GameOwnership, bool> Snapshot();
-
     /// <summary>Unchooses everything, without raising <see cref="Changed"/>.</summary>
     void Reset();
 }
@@ -80,16 +76,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
 
     /// <inheritdoc />
     public bool Matches(GameOwnership ownership)
-        => Snapshot()(ownership);
-
-    /// <inheritdoc />
-    public Func<GameOwnership, bool> Snapshot()
-    {
-        GameOwnership included = Included;
-        GameOwnership excluded = Excluded;
-        return ownership => (included == GameOwnership.None || (ownership & included) != GameOwnership.None)
-            && (ownership & excluded) == GameOwnership.None;
-    }
+        => (Included == GameOwnership.None || (ownership & Included) != GameOwnership.None) && (ownership & Excluded) == GameOwnership.None;
 
     /// <inheritdoc />
     public void Reset()

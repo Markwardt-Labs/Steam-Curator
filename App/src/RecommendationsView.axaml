@@ -9,8 +9,6 @@
                Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding IsStale}" />
     <TextBlock Name="RecommendationErrorText" DockPanel.Dock="Top" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
                TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <TextBlock Name="RecommendationSummaryText" DockPanel.Dock="Bottom" Text="{Binding Summary}" FontSize="12"
-               Foreground="{DynamicResource MutedBrush}" Margin="0,4" IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <TextBlock Name="MessageText" DockPanel.Dock="Top" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 

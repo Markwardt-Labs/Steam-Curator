@@ -103,7 +103,7 @@ its games at once and shows where to stop.
 ## Filters are values
 
 Besides ownership, tags and types, each filter's choice is one immutable value that says what passes it. The
-sidebar, the grid, the recommendations and the saved views all use that value, so they cannot disagree. A
+sidebar, the grid and the saved views all use that value, so they cannot disagree. A
 release period is kept as the period, not as dates, so that a saved "this week" stays this week.
 
 ## Videos through the system's GStreamer

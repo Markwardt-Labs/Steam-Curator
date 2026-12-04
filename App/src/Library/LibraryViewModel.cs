@@ -12,7 +12,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets whether the recommendations are shown.</summary>
     bool IsRecommendedList { get; }
 
-    /// <summary>Gets the recommendation screen, which uses the same filters as the lists.</summary>
+    /// <summary>Gets the recommendation screen, which has filters of its own.</summary>
     IRecommendations Recommendations { get; }
 
     /// <summary>Gets or sets the text that game names must contain.</summary>
@@ -26,7 +26,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 
     /// <summary>
     /// Gets how many tags, custom tags, traits and kinds of ownership are chosen, counting each other filter in use, the name among
-    /// them, as one more.
+    /// them, as one more. While the recommendations are shown, how many of their tags and traits are chosen.
     /// </summary>
     int ChosenFilterCount { get; }
 
@@ -179,7 +179,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.videos = videos;
         this.searchDelay = searchDelay;
         Sort = new SortChoice();
-        Sort.Changed += Relist;
+        Sort.Changed += Apply;
         Ownership = new OwnershipFilter();
         Ownership.Changed += Apply;
         Tags = new TagFilter();
@@ -215,6 +215,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache);
         Recommendations.PropertyChanged += OnRecommending;
+        Recommendations.Filters.Changed += CountFilters;
         Views = new FilterViews(this, viewStore);
         Views.PropertyChanged += OnAsking;
         TagEditor.PropertyChanged += OnAsking;
@@ -277,7 +278,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRangeFilter Price { get; }
 
     /// <inheritdoc />
-    public int ChosenFilterCount => ViewFilterCount + (string.IsNullOrWhiteSpace(NameFilter) ? 0 : 1);
+    public int ChosenFilterCount => IsRecommendedList
+        ? Recommendations.Filters.ChosenCount
+        : ViewFilterCount + (string.IsNullOrWhiteSpace(NameFilter) ? 0 : 1);
 
     /// <inheritdoc />
     public bool HasChosenFilters => ChosenFilterCount > 0;
@@ -427,7 +430,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         List = GameList.All;
         NameFilter = string.Empty;
         Sort.Choose(GameSort.Default);
-        Sort.IsOffered = true;
         Ownership.Reset();
         Tags.Reset();
         Traits.Reset();
@@ -658,14 +660,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && entry.IsIgnored);
 
     /// <inheritdoc />
-    GameOwnership IRecommendationHost.OwnershipOf(uint appId)
-        => entries.TryGetValue(appId, out IGameEntry? entry) ? entry.Ownership : GameOwnership.None;
-
-    /// <inheritdoc />
-    IReadOnlyList<CustomTag> IRecommendationHost.CustomTagsOf(uint appId)
-        => TagEditor.Of(appId);
-
-    /// <inheritdoc />
     IGameEntry IRecommendationHost.Entry(uint appId)
         => Entry(appId);
 
@@ -683,6 +677,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     partial void OnListChanged(GameList value)
     {
         OnPropertyChanged(nameof(IsRecommendedList));
+        OnPropertyChanged(nameof(ChosenFilterCount));
+        OnPropertyChanged(nameof(HasChosenFilters));
     }
 
     partial void OnNameFilterChanged(string value)
@@ -1020,6 +1016,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         storeTags = tags;
         Tags.SetTags(tags);
+        Recommendations.Filters.Tags.SetTags(tags);
         foreach (IGameEntry entry in entries.Values)
         {
             entry.RefreshTags();
@@ -1172,7 +1169,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         StopSearch();
         ErrorMessage = null;
         List = list;
-        Sort.IsOffered = list != GameList.Recommended;
         if (list == GameList.Recommended)
         {
             return;
@@ -1225,17 +1221,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     private void Apply()
-    {
-        // Recommendations follow from the filters, though not from the order.
-        if (session is not null)
-        {
-            Recommendations.MarkStale();
-        }
-
-        Relist();
-    }
-
-    private void Relist()
     {
         CountFilters();
         if (session is null)
