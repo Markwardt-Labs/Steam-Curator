@@ -137,8 +137,8 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         IsLoaded = true;
         Offer();
 
-        // Filters chosen while the views could not be read are the user's, and stay.
-        if (host.HasViewFilters)
+        // What was chosen while the views could not be read is the user's, and stays.
+        if (host.HasViewChoices)
         {
             Reconsider();
         }
@@ -151,7 +151,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     /// <inheritdoc />
     public void Reconsider()
     {
-        IsChanged = IsLoaded && !Current.IsChosenIn(host);
+        IsChanged = IsLoaded && !Current.IsKeptBy(host);
         SaveAsCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
         RevertCommand.NotifyCanExecuteChanged();

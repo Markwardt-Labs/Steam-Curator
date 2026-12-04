@@ -1,8 +1,11 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A choice of every filter but the name, and of the order, as a view keeps it.</summary>
+/// <summary>A choice of every filter but the name, of the order and of how games are shown, as a view keeps it.</summary>
 internal sealed record FilterSet
 {
+    /// <summary>Gets whether cards give details, rather than being posters. Views saved without it give them.</summary>
+    public bool IsDetailed { get; init; } = true;
+
     /// <summary>Gets what games are ordered by.</summary>
     public GameSort Sort { get; init; }
 
@@ -51,16 +54,17 @@ internal sealed record FilterSet
     public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
         && IncludedTags.Concat(ExcludedTags).All(x => x is { Name: not null });
 
-    /// <summary>Takes down what filters have chosen.</summary>
-    /// <param name="choices">The filters.</param>
-    /// <returns>Their choices.</returns>
-    public static FilterSet From(IFilterChoices choices)
+    /// <summary>Takes down what has been chosen of everything a view keeps.</summary>
+    /// <param name="choices">What the choices were made in.</param>
+    /// <returns>The choices.</returns>
+    public static FilterSet From(IViewHost choices)
     {
         List<StoreTag> Named(IReadOnlyList<int> ids)
             => ids.Select(x => new StoreTag { Id = x, Name = choices.Tags.Name(x)! }).ToList();
 
         return new()
         {
+            IsDetailed = choices.IsDetailed,
             Sort = choices.Sort.Value,
             IncludedOwnership = choices.Ownership.Included,
             ExcludedOwnership = choices.Ownership.Excluded,
@@ -77,7 +81,10 @@ internal sealed record FilterSet
         };
     }
 
-    /// <summary>Chooses these in filters in place of what they had, clearing the tag search.</summary>
+    /// <summary>
+    /// Chooses these in filters in place of what they had, clearing the tag search. How games are shown is no filter, and
+    /// is left to the caller.
+    /// </summary>
     /// <param name="choices">The filters.</param>
     public void ApplyTo(IFilterChoices choices)
     {
@@ -92,6 +99,12 @@ internal sealed record FilterSet
         choices.Release.Choose(Release);
         choices.Price.Choose(Price);
     }
+
+    /// <summary>Tells whether everything a view keeps is as it is here.</summary>
+    /// <param name="choices">What the choices are made in.</param>
+    /// <returns>Whether keeping what is chosen now would keep this.</returns>
+    public bool IsKeptBy(IViewHost choices)
+        => choices.IsDetailed == IsDetailed && IsChosenIn(choices);
 
     /// <summary>Tells whether filters have exactly these chosen.</summary>
     /// <param name="choices">The filters.</param>

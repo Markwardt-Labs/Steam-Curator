@@ -20,7 +20,8 @@ public sealed class ViewStoreTests : IDisposable
             IncludedCustomTags = [2, 5],
             ExcludedCustomTags = [4],
             IncludedTraits = GameTraits.SinglePlayer | GameTraits.CoOp,
-            ExcludedTraits = GameTraits.Adult
+            ExcludedTraits = GameTraits.Adult,
+            IsDetailed = false
         };
         await store.Save("User", new() { Default = filters, Named = [new() { Name = "Backlog", Filters = filters }] }, TestContext.Current.CancellationToken);
         await store.Save("other", new() { Default = new() { IncludedTraits = GameTraits.Multiplayer } }, TestContext.Current.CancellationToken);
@@ -39,6 +40,7 @@ public sealed class ViewStoreTests : IDisposable
             Assert.Equal(filters.ExcludedCustomTags, x.ExcludedCustomTags);
             Assert.Equal(filters.IncludedTraits, x.IncludedTraits);
             Assert.Equal(filters.ExcludedTraits, x.ExcludedTraits);
+            Assert.False(x.IsDetailed);
         });
         Assert.Equal(GameTraits.Multiplayer, (await store.Load("other", TestContext.Current.CancellationToken)).Default.IncludedTraits);
     }
@@ -77,6 +79,7 @@ public sealed class ViewStoreTests : IDisposable
 
         Assert.Equal("Action", saved.Default.IncludedTags.Single().Name);
         Assert.Equal(GameTraits.CoOp, saved.Default.IncludedTraits);
+        Assert.True(saved.Default.IsDetailed);
         Assert.Empty(saved.Named);
         Assert.True((await store.Load("other", TestContext.Current.CancellationToken)).Default.IsEmpty);
 

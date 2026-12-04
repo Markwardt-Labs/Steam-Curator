@@ -9,7 +9,7 @@ internal static class TestClearing
         public void ClearFilters()
         {
             library.NameFilter = string.Empty;
-            ((IViewHost)library).FilterBy(new FilterSet { Sort = library.Sort.Value });
+            ((IViewHost)library).FilterBy(new FilterSet { Sort = library.Sort.Value, IsDetailed = library.IsDetailed });
         }
     }
 }

@@ -126,14 +126,13 @@ taken from what was saved.
 
 ## Details
 
-The `Details` switch at the foot of the filter sidebar, on when the app starts, chooses how both the games and the
-recommendations show. On, cards are as described above. Off, each game is only its upright cover art, in rows centered in
-the window, with its appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover
-tells the game's name, and among recommendations what it is similar to. A game without cover art shows its banner,
-or else its name.
+The `Details` switch at the foot of the filter sidebar chooses how both the games and the recommendations show. On,
+cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
+appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover tells the
+game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
+name.
 
-Switching starts the grid again at the top. The switch is no filter, so views, resetting and clearing leave it alone,
-and it is not kept after you close the app.
+Switching starts the grid again at the top. Views keep the switch, so the app starts as the `Default` view has it.
 
 ## Filtering
 
@@ -184,20 +183,20 @@ read further as you scroll down. Also:
 
 ## Views
 
-A view is a set of filters, and a sort, under a name. The dropdown at the top of the filter sidebar selects one and filters by
-it. `Default` is listed first and the others by name. The app starts with `Default` selected, as it does after
-signing in.
+A view is a set of filters, a sort and how games are shown, under a name. The dropdown at the top of the filter sidebar
+selects one and applies it. `Default` is listed first and the others by name. The app starts with `Default` selected,
+as it does after signing in.
 
-Changing a filter changes only what is shown: an amber dot then marks the view until you save. Resetting, or
-choosing a view, the selected one included, discards the change.
+Changing a filter or the `Details` switch leaves the view as it was saved: an amber dot then marks it until you save.
+Resetting, or choosing a view, the selected one included, discards the change.
 
 The colored buttons under the dropdown:
 
 | Button | Does | Asks first |
 | --- | --- | --- |
-| Green plus | Saves the filters as a new view and selects it | For its name |
-| Blue disk | Replaces what the selected view filters by | To confirm |
-| Grey circling arrow | Puts the filters and sort back to what the selected view has saved | No |
+| Green plus | Saves what is chosen as a new view and selects it | For its name |
+| Blue disk | Replaces what the selected view has saved | To confirm |
+| Grey circling arrow | Puts the filters, sort and `Details` switch back to what the selected view has saved | No |
 | Amber pencil | Renames the selected view | For the new name |
 | Red bin | Deletes the selected view, then selects `Default` | To confirm |
 
@@ -206,8 +205,8 @@ what is saved. Names
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.
 
-A view keeps every section of the sidebar, `Sort` included, but not `Search by name`, which resetting leaves as
-it is. Its `This year`, `This month` or `This week`
+A view keeps every section of the sidebar, `Sort` included, and the `Details` switch, but not `Search by name`,
+which resetting leaves as it is. A view saved before views kept the switch has it on. Its `This year`, `This month` or `This week`
 always means the present one.
 
 Views are kept on this machine, separately for each account, and signing out leaves them in place. If they cannot be

@@ -78,8 +78,8 @@ left out: it needs a grid that virtualizes and pictures read again on the way ba
 
 A card is made either detailed or as its poster alone, and downloads only what that shows: a poster card has one
 picture. Changing between the two therefore makes the grid's cards anew rather than hiding parts of them, with what
-the store said of the games still at hand. Which is shown is not part of `FilterSet`, as it changes no game's place
-in a list.
+the store said of the games still at hand. Views keep which is shown in their `FilterSet`, but it is applied apart
+from the filters, as it changes no game's place in a list and so is no reason to search again.
 
 A card with nothing saved is a loading block until its text and all its pictures have arrived, so that it is never
 read while it is still changing. One with something saved is shown with it at once and asked about meanwhile, and

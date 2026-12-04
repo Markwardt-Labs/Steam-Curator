@@ -37,8 +37,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     bool AreFiltersOpen { get; }
 
     /// <summary>
-    /// Gets or sets whether the cards of both grids give their games' details, rather than only their posters. It is not
-    /// a filter, so no view keeps it.
+    /// Gets or sets whether the cards of both grids give their games' details, rather than only their posters. Views keep
+    /// it, though it is no filter.
     /// </summary>
     bool IsDetailed { get; set; }
 
@@ -283,7 +283,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public bool HasChosenFilters => ChosenFilterCount > 0;
 
     /// <inheritdoc />
-    bool IViewHost.HasViewFilters => ViewFilterCount > 0 || Sort.Value != GameSort.Default;
+    bool IViewHost.HasViewChoices => ViewFilterCount > 0 || Sort.Value != GameSort.Default || !IsDetailed;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -298,6 +298,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             Page.IsDetailed = value;
             Recommendations.Page.IsDetailed = value;
             OnPropertyChanged();
+            Views.Reconsider();
         }
     }
 
@@ -434,6 +435,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Rating.Reset();
         Release.Reset();
         Price.Reset();
+        IsDetailed = true;
         Views.Reset();
         TagEditor.Reset();
         CustomTags.Refresh();
@@ -1200,6 +1202,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     void IViewHost.FilterBy(FilterSet filters)
     {
+        // First, so that games listed anew get cards of the right kind.
+        IsDetailed = filters.IsDetailed;
+
         // Filtering anew goes back to the top of the list, which is not worth it when nothing would change.
         if (filters.IsChosenIn(this))
         {

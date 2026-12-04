@@ -374,6 +374,97 @@ public sealed class FilterViewsTests
     }
 
     [Fact]
+    public async Task TurningDetailsOffIsAChangeToTheViewThatSavingKeepsAndResettingUndoes()
+    {
+        test.Defaults = Own();
+        await Open();
+        Assert.True(library.IsDetailed);
+
+        library.IsDetailed = false;
+
+        Assert.True(Views.IsChanged);
+        Assert.True(Views.SaveCommand.CanExecute(null));
+        Assert.Equal(1, library.ChosenFilterCount);
+        Views.RevertCommand.Execute(null);
+        Assert.True(library.IsDetailed);
+        Assert.False(Views.IsChanged);
+
+        library.IsDetailed = false;
+        Views.SaveCommand.Execute(null);
+        await Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(Assert.Single(saves).Default.IsDetailed);
+        Assert.False(Views.IsChanged);
+        library.IsDetailed = true;
+        Assert.True(Views.IsChanged);
+        Views.RevertCommand.Execute(null);
+        Assert.False(library.IsDetailed);
+        Assert.False(library.Recommendations.Page.IsDetailed);
+    }
+
+    [Fact]
+    public async Task EachViewTurnsTheDetailsOnOrOffAsItWasSaved()
+    {
+        test.Defaults = Own();
+        test.Views = test.Views with { Named = [View("Posters", Own() with { IsDetailed = false })] };
+        await Open();
+        List<string?> changed = [];
+        library.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        IGameCard first = library.Page.Cards[0];
+
+        Choose("Posters");
+
+        Assert.False(library.IsDetailed);
+        Assert.Contains(nameof(library.IsDetailed), changed);
+        Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
+        Assert.NotSame(first, library.Page.Cards[0]);
+        Assert.False(Views.IsChanged);
+
+        Choose("Default");
+        Assert.True(library.IsDetailed);
+        Assert.All(library.Page.Cards, x => Assert.False(x.IsPoster));
+
+        Views.SaveAsCommand.Execute(null);
+        Views.Prompt!.Name = "Copy";
+        library.IsDetailed = false;
+        await Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
+        Assert.False(Assert.Single(saves).Named.Single(x => x.Name == "Copy").Filters.IsDetailed);
+    }
+
+    [Fact]
+    public async Task AViewThatDiffersOnlyInTheDetailsDoesNotSearchTheStoreAgain()
+    {
+        test.Views = test.Views with { Named = [View("Posters", new() { IsDetailed = false })] };
+        test.Found(3, 1, 2, 3);
+        await Open();
+        await library.Searching;
+        int searches = test.Store.Invocations.Count(x => x.Method.Name == nameof(ISteamStore.Search));
+        uint[] shown = [.. library.Page.Cards.Select(x => x.Entry.AppId)];
+
+        Choose("Posters");
+        await library.Searching;
+
+        Assert.False(library.IsDetailed);
+        Assert.Equal(searches, test.Store.Invocations.Count(x => x.Method.Name == nameof(ISteamStore.Search)));
+        Assert.Equal(shown, library.Page.Cards.Select(x => x.Entry.AppId));
+    }
+
+    [Fact]
+    public async Task TheDefaultViewShowsPostersFromTheStartAndSigningOutTurnsDetailsBackOn()
+    {
+        test.Defaults = Own() with { IsDetailed = false };
+        await Open();
+
+        Assert.False(library.IsDetailed);
+        Assert.False(Views.IsChanged);
+        library.Close();
+        Assert.True(library.IsDetailed);
+
+        await Open();
+        Assert.False(library.IsDetailed);
+    }
+
+    [Fact]
     public async Task UnreadableViewsCannotBeUsedUntilARefreshReadsThem()
     {
         test.ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
