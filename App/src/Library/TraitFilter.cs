@@ -46,7 +46,7 @@ internal sealed class TraitFilter : ObservableObject, ITraitFilter
     /// <summary>Initializes a new instance of the <see cref="TraitFilter"/> class.</summary>
     public TraitFilter()
     {
-        Choices = [Choice(GameTraits.SinglePlayer, "Single-player"), Choice(GameTraits.Multiplayer, "Multiplayer"), Choice(GameTraits.CoOp, "Co-op"), Choice(GameTraits.Adult, "Adult")];
+        Choices = [Choice(GameTraits.SinglePlayer, "Singleplayer"), Choice(GameTraits.Multiplayer, "Multiplayer"), Choice(GameTraits.CoOp, "Cooperative"), Choice(GameTraits.Adult, "Adult")];
     }
 
     /// <inheritdoc />

@@ -12,7 +12,7 @@ clients, so catalog requests can never carry the sign in.
 - The price is `best_purchase_option.final_price_in_cents`, sent as a string, in hundredths of the country's
   currency even where it has no such unit. Free games have `is_free` instead. Release data needs
   `include_release`. Games still to come mostly lack a price, and many a date.
-- How a game is played comes with it, as player category ids (2 single-player, 1 multiplayer, 9 co-op) and
+- How a game is played comes with it, as player category ids (2 singleplayer, 1 multiplayer, 9 cooperative) and
   content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
 - `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order. A file
   name gives the full picture, and with a size before its extension (`.600x338`, `.116x65`) a smaller one.

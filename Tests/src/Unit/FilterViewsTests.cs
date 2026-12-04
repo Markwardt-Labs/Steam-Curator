@@ -309,7 +309,7 @@ public sealed class FilterViewsTests
         library.Rating.MinimumText = "80";
         library.Release.Shortcuts.Single(x => x.Label == "This year").ToggleCommand.Execute(null);
         library.Price.MaximumText = "20";
-        library.Traits.Choices.Single(x => x.Name == "Co-op").ExcludeCommand.Execute(null);
+        library.Traits.Choices.Single(x => x.Name == "Cooperative").ExcludeCommand.Execute(null);
         library.Hide(GameOwnership.Wishlisted);
         TagChoice("Puzzle").ExcludeCommand.Execute(null);
 

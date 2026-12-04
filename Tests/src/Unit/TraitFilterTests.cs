@@ -11,8 +11,8 @@ public sealed class TraitFilterTests
     [Fact]
     public void RequiresEveryIncludedTraitAndNoExcludedOne()
     {
-        Choice("Single-player").IncludeCommand.Execute(null);
-        Choice("Co-op").IncludeCommand.Execute(null);
+        Choice("Singleplayer").IncludeCommand.Execute(null);
+        Choice("Cooperative").IncludeCommand.Execute(null);
         Choice("Adult").ExcludeCommand.Execute(null);
 
         Assert.True(filter.Matches(GameTraits.SinglePlayer | GameTraits.CoOp | GameTraits.Multiplayer));

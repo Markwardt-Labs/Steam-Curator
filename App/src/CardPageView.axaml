@@ -84,13 +84,13 @@
                                    TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                         <WrapPanel Name="TraitBadges" DockPanel.Dock="Top" ItemSpacing="4" LineSpacing="4">
                           <Border Classes="trait single" IsVisible="{Binding Entry.IsSinglePlayer}">
-                            <TextBlock Text="SINGLE-PLAYER" />
+                            <TextBlock Text="SINGLEPLAYER" />
                           </Border>
                           <Border Classes="trait multi" IsVisible="{Binding Entry.IsMultiplayer}">
                             <TextBlock Text="MULTIPLAYER" />
                           </Border>
                           <Border Classes="trait coop" IsVisible="{Binding Entry.IsCoOp}">
-                            <TextBlock Text="CO-OP" />
+                            <TextBlock Text="COOPERATIVE" />
                           </Border>
                           <Border Classes="trait adult" IsVisible="{Binding Entry.IsAdult}">
                             <TextBlock Text="ADULT" />

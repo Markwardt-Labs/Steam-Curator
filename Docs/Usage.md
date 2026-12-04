@@ -78,7 +78,7 @@ listed.
 
 Badges under a card's title show what the store says about the game:
 
-- `Single-player`, `Multiplayer` and `Co-op` are the store's own player categories.
+- `Singleplayer`, `Multiplayer` and `Cooperative` are the store's own player categories.
 - `Adult` marks what Steam labels as adult only sexual content. Milder nudity or mature content has no badge.
 
 A game the store no longer shows has no badges.

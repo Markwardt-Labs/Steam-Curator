@@ -57,7 +57,7 @@ public sealed class RecommenderTests
     [Fact]
     public async Task BothTheSeedsAndTheSuggestionsPassTheTraitFilter()
     {
-        choices.Traits.Choices.Single(x => x.Name == "Co-op").IncludeCommand.Execute(null);
+        choices.Traits.Choices.Single(x => x.Name == "Cooperative").IncludeCommand.Execute(null);
         choices.Traits.Choices.Single(x => x.Name == "Adult").ExcludeCommand.Execute(null);
         Similar(
             1,

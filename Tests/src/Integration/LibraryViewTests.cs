@@ -194,7 +194,7 @@ public sealed class LibraryViewTests
         Open();
 
         Show(GameOwnership.Wishlisted);
-        Assert.Equal(["SINGLE-PLAYER", "CO-OP"], Badges());
+        Assert.Equal(["SINGLEPLAYER", "COOPERATIVE"], Badges());
 
         test.Trait(2, GameTraits.Multiplayer | GameTraits.Adult);
         window.KeyPressQwerty(PhysicalKey.F5, RawInputModifiers.None);
@@ -211,10 +211,10 @@ public sealed class LibraryViewTests
         Expand(Find<FilterPanelView>("Filters"), "TypeSection");
         ItemsControl traits = Sidebar<ItemsControl>("TraitList");
         Assert.True(traits.IsEffectivelyVisible);
-        Assert.Equal(["Single-player", "Multiplayer", "Co-op", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Singleplayer", "Multiplayer", "Cooperative", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
 
         Click(traits.GetVisualDescendants().OfType<Button>()
-            .Single(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Single-player" }));
+            .Single(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Singleplayer" }));
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
         Click(Find<Button>("HideFiltersButton"));

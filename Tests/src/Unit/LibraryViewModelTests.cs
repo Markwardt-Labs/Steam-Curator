@@ -88,7 +88,7 @@ public sealed class LibraryViewModelTests
         // A game the store says nothing about has none of the traits.
         library.ClearFiltersCommand.Execute(null);
         library.Show(TestOwnership.InLibrary);
-        Trait("Single-player").ExcludeCommand.Execute(null);
+        Trait("Singleplayer").ExcludeCommand.Execute(null);
         Assert.Equal(["Beta", "Unknown"], Names());
 
         Choice("Action").IncludeCommand.Execute(null);
@@ -100,14 +100,14 @@ public sealed class LibraryViewModelTests
         Assert.Equal(0, library.ChosenFilterCount);
         library.Show(TestOwnership.InLibrary);
         Assert.Equal(4, library.Games.Count);
-        Assert.False(Trait("Single-player").IsExcluded);
+        Assert.False(Trait("Singleplayer").IsExcluded);
     }
 
     [Fact]
     public async Task TraitsAreNotCarriedOverToTheNextAccount()
     {
         await Open();
-        Trait("Co-op").IncludeCommand.Execute(null);
+        Trait("Cooperative").IncludeCommand.Execute(null);
 
         await Open();
 
@@ -122,7 +122,7 @@ public sealed class LibraryViewModelTests
         test.Trait(4, GameTraits.CoOp | GameTraits.Multiplayer);
         test.Found(2, 3, 4);
         await Open();
-        Trait("Co-op").IncludeCommand.Execute(null);
+        Trait("Cooperative").IncludeCommand.Execute(null);
         Trait("Multiplayer").ExcludeCommand.Execute(null);
 
         await library.Searching;
@@ -140,7 +140,7 @@ public sealed class LibraryViewModelTests
         test.Found(5000, 3);
         await Open();
         test.Store.Invocations.Clear();
-        Trait("Single-player").ExcludeCommand.Execute(null);
+        Trait("Singleplayer").ExcludeCommand.Execute(null);
 
         await library.Searching;
 

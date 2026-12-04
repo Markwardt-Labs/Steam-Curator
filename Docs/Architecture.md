@@ -51,7 +51,7 @@ thousands, so the store filters and sorts them as far as it can.
 
 ## Types from store categories
 
-Single-player, multiplayer, co-op and adult come from the store's player categories and content
+Singleplayer, multiplayer, cooperative and adult come from the store's player categories and content
 descriptors, not from its user applied tags of similar names. Categories are what the developer declares, and
 they arrive with data that is read anyway.
 
