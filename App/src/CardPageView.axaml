@@ -73,7 +73,10 @@
                     <StackPanel>
                       <app:RatioBox Ratio="2.1395">
                         <Border Background="{DynamicResource ChromeBrush}">
-                          <Image Source="{Binding Banner}" Stretch="Uniform" />
+                          <Panel>
+                            <Image Source="{Binding Banner}" Stretch="Uniform" />
+                            <app:AppraisalMark DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                          </Panel>
                         </Border>
                       </app:RatioBox>
                       <DockPanel Name="CardText" Height="214" Margin="10,8" VerticalSpacing="4" ClipToBounds="True">

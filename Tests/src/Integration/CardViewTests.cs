@@ -75,6 +75,41 @@ public sealed class CardViewTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void ACardMarksItsAppraisalInItsTopRightCornerAndNothingWithoutOne()
+    {
+        GameEntry entry = new(1, actions.Object);
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Named<Border>("Mark").Single().IsVisible);
+
+        HashSet<string> colors = [];
+        foreach (Appraisal appraisal in Enum.GetValues<Appraisal>())
+        {
+            entry.Appraisal = appraisal;
+            Dispatcher.UIThread.RunJobs();
+
+            Border mark = Named<Border>("Mark").Single();
+            Assert.True(mark.IsEffectivelyVisible);
+            Avalonia.Controls.Shapes.Path icon = Assert.Single(mark.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), x => x.IsVisible);
+            Assert.Equal($"{appraisal}Icon", icon.Name);
+            Assert.True(colors.Add(icon.Fill!.ToString()!));
+            Assert.Equal(appraisal.ToString(), ToolTip.GetTip(mark));
+
+            Border card = Named<Border>("Card").Single();
+            Point corner = mark.TranslatePoint(new(mark.Bounds.Width, 0), card)!.Value;
+            Assert.Equal(new Point(card.Bounds.Width - 6, 6), corner);
+        }
+
+        entry.Appraisal = null;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Named<Border>("Mark").Single().IsVisible);
+        window.Close();
+    }
+
     private async Task<Bitmap?> Picture(int width, int height)
     {
         await arrival.Task;

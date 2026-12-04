@@ -198,6 +198,17 @@ Use a game's card menu, or the appraisal button on its information screen, to ma
 `Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
+A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
+icon to see its name.
+
+| Appraisal | Icon |
+| --- | --- |
+| `Favorite` | Gold star |
+| `Love` | Pink heart |
+| `Like` | Green thumb up |
+| `Dislike` | Orange thumb down |
+| `Hate` | Red cross |
+
 Disliking and ignoring go together:
 
 - Appraising a game `Dislike` or `Hate` also ignores it on your Steam account. If Steam cannot be changed at that
@@ -242,8 +253,8 @@ screen, change your Steam account right away. Choose again to undo. A game you t
 or whose appraisal no longer passes the filter, stays on screen until you change filters or leave the list. Games
 you own cannot be added to the wishlist.
 
-Cards do not show whether a game is appraised, wishlisted or ignored. Its menu does: the appraisal is ticked, and
-the other choices read as what they would undo.
+Cards do not show whether a game is wishlisted or ignored. Its menu does: those choices read as what they would
+undo. The menu also ticks the appraisal.
 
 These choices and buttons are disabled until Steam has accepted the sign in, and when your wishlist and ignored
 games have never been read.
