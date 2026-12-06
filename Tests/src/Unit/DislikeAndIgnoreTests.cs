@@ -126,6 +126,112 @@ public sealed class DislikeAndIgnoreTests
         Assert.False(game.ToggleDismissCommand.CanExecute(null));
     }
 
+    [Theory]
+    [InlineData("Backburner")]
+    [InlineData("Tracked")]
+    [InlineData("Priority")]
+    public async Task TrackingADismissedGameBringsItBack(string level)
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await game.TrackCommand.ExecuteAsync(Enum.Parse<Tracking>(level));
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsDismissed);
+        Assert.False(game.IsIgnored);
+        Assert.Equal(level, game.TrackText);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task TrackingAGameThatIsNotDismissedLeavesTheIgnoringAlone()
+    {
+        IGameEntry game = await Open();
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        VerifyNothingChanged();
+    }
+
+    [Fact]
+    public async Task TrackingAnAppraisedGameIgnoredForBeingDislikedLeavesItIgnored()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Dislike;
+        IGameEntry game = await Open();
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsIgnored);
+        Assert.Equal(Tracking.Priority, game.Tracking);
+    }
+
+    [Fact]
+    public async Task ATrackedGameThatCannotBeBroughtBackStaysTrackedAndSaysSo()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+        Refuse();
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Tracked);
+
+        Assert.Equal(Tracking.Tracked, game.Tracking);
+        Assert.True(game.IsIgnored);
+        Assert.Equal("Alpha: Tracked, but still dismissed. Busy.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task DismissingATrackedGameStopsTrackingIt()
+    {
+        test.Tracked[1] = Tracking.Priority;
+        IGameEntry game = await Open();
+        Assert.True(game.IsTracked);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        Assert.False(game.IsTracked);
+        Assert.True(game.IsDismissed);
+        Assert.Empty(test.Tracked);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DismissingAWishlistedGameTakesItOffTheWishlist()
+    {
+        test.Add(2, "Beta");
+        test.Wishlist.Add(2);
+        await Open();
+        IGameEntry game = ((IRecommendationHost)library).Entry(2);
+        Assert.True(game.IsTracked);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()), Times.Once);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsTracked);
+        Assert.True(game.IsDismissed);
+    }
+
+    [Fact]
+    public async Task ATrackedGameThatCannotBeUntrackedIsNotDismissed()
+    {
+        test.Add(2, "Beta");
+        test.Wishlist.Add(2);
+        test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Refused."));
+        await Open();
+        IGameEntry game = ((IRecommendationHost)library).Entry(2);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsTracked);
+        Assert.False(game.IsDismissed);
+        Assert.Equal("Beta: Not dismissed. Refused.", library.ErrorMessage);
+    }
+
     [Fact]
     public async Task AppraisingADismissedGameLikeBringsItBack()
     {

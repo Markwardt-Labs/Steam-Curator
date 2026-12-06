@@ -10,7 +10,7 @@ internal interface IGameActions
 
     /// <summary>
     /// Tracks the game at a level, or stops tracking it. A game that is not owned is also added to the wishlist when it
-    /// starts being tracked, and taken off it when it stops.
+    /// starts being tracked, and taken off it when it stops. Tracking a dismissed game also brings it back.
     /// </summary>
     /// <param name="entry">The game.</param>
     /// <param name="tracking">The level, or null to stop tracking it.</param>
@@ -26,7 +26,9 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been saved and passed on to Steam, or has failed.</returns>
     Task Appraise(IGameEntry entry, Appraisal? appraisal);
 
-    /// <summary>Dismisses an unappraised game by ignoring it on Steam, or brings it back if it is dismissed.</summary>
+    /// <summary>
+    /// Dismisses an unappraised game by ignoring it on Steam, which also stops tracking it, or brings it back if it is dismissed.
+    /// </summary>
     /// <param name="entry">The game.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleDismissed(IGameEntry entry);

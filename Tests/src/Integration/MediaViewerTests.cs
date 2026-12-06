@@ -223,7 +223,6 @@ public sealed class MediaViewerTests
             View<Button>(details, "BackButton"),
             View<AppraisalButton>(details, "DetailsAppraisal").FindControl<Button>("Choose")!,
             View<TrackingButton>(details, "DetailsTracking").FindControl<Button>("Choose")!,
-            View<Button>(details, "DetailsDismissButton"),
             View<Button>(details, "StorePageButton")
         ];
         buttons = [.. buttons.Where(x => x.IsEffectivelyVisible)];
@@ -236,28 +235,37 @@ public sealed class MediaViewerTests
     }
 
     [AvaloniaFact]
-    public void TheHeaderDismissesAGameAndBringsItBackAndIsGoneOnceItIsAppraised()
+    public void TheTrackingButtonDismissesAGameAndBringsItBackAndOffersItOnlyUntilItIsAppraised()
     {
         Open();
         DetailsView details = Details();
-        Button dismiss = View<Button>(details, "DetailsDismissButton");
-        Assert.Equal("Dismiss", dismiss.Content);
-        Assert.DoesNotContain("active", dismiss.Classes);
+        Button choose = View<TrackingButton>(details, "DetailsTracking").FindControl<Button>("Choose")!;
+        Assert.Equal("Track", choose.Content);
+        Assert.DoesNotContain("dismissed", choose.Classes);
+
+        choose.Flyout!.ShowAt(choose);
+        Dispatcher.UIThread.RunJobs();
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(choose.Flyout);
+        MenuItem dismiss = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Dismiss");
+        Assert.True(dismiss.IsVisible);
+        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking", "Dismiss"], menu.Items.OfType<MenuItem>().Select(x => x.Header));
 
         dismiss.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Undismiss", dismiss.Content);
-        Assert.Contains("active", dismiss.Classes);
+        Assert.Equal("Dismissed", choose.Content);
+        Assert.Contains("dismissed", choose.Classes);
+        Assert.Equal("Undismiss", dismiss.Header);
 
         dismiss.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Dismiss", dismiss.Content);
+        Assert.Equal("Track", choose.Content);
 
         library.Games[0].AppraiseCommand.Execute(Appraisal.Like);
         Dispatcher.UIThread.RunJobs();
-        Assert.False(dismiss.IsEffectivelyVisible);
+        Assert.False(dismiss.IsVisible);
+        menu.Hide();
         window.Close();
     }
 

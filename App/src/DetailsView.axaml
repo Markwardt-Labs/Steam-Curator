@@ -17,9 +17,6 @@
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
         <app:TrackingButton Name="DetailsTracking" DataContext="{Binding Entry}" />
-        <Button Name="DetailsDismissButton" Classes="action dismiss" Classes.active="{Binding Entry.IsDismissed}"
-                Content="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}"
-                IsVisible="{Binding Entry.CanDismiss}" />
         <Button Name="StorePageButton" Classes="action" Content="Open store page" Click="OpenStorePage" />
       </StackPanel>
     </Grid>

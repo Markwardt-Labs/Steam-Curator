@@ -45,8 +45,8 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Track`, `Dismiss` or `Undismiss` for a game without an
-appraisal, and `Tag`. The information screen has buttons to appraise, track and dismiss.
+press the Menu key: the menu has `Appraise`, `Track`, which also holds `Dismiss` or `Undismiss` for a game without an
+appraisal, and `Tag`. The information screen has buttons to appraise and track, the tracking one holding `Dismiss` too.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
@@ -58,14 +58,14 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 | --- | --- | --- |
 | No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Priority`, `Tracked`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
+| `+` on a `Tracking` choice, `Priority`, `Tracked`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
 | A `+` custom tag, without `+` status or tracking level | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
 
-Games you have dismissed are not listed with your appraised games, only under `+` on `Dismissed`. Appraised games
+Games you have dismissed are not listed with your appraised games, only under `+` on `Dismissed` in `Tracking`. Appraised games
 you have ignored on Steam are, like any appraised game.
 
 Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
@@ -147,8 +147,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned`, `Shared` and `Dismissed` games to show or hide | |
-| `Tracking` | `Priority`, `Tracked` and `Backburner` games to show or hide | |
+| `Status` | `Owned` and `Shared` games to show or hide | |
+| `Tracking` | `Priority`, `Tracked`, `Backburner` and `Dismissed` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -218,7 +218,7 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Track`, `Dismiss` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
+`Appraise`, `Track` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
 and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
 and under them the user reviews, so that neither column leaves the other's side empty.
 
@@ -300,15 +300,20 @@ Your appraisal decides whether a game is ignored on your Steam account:
 
 ## Dismissing
 
-`Dismiss` in a game's card menu, or the `Dismiss` button on its information screen, says a game does not interest you
-without appraising it. It ignores the game on your Steam account. A game that is ignored on Steam and has no
-appraisal counts as dismissed, wherever it was ignored, and `+` on `Dismissed` under `Status` lists those games.
-`Undismiss` in the same places, shown while a game is dismissed, stops ignoring it. The button is highlighted while a game
-is dismissed.
+`Dismiss`, in the `Track` submenu of a game's card menu and in the menu of the tracking button on its information
+screen, says a game does not interest you without appraising it. It ignores the game on your Steam account, and stops
+tracking it, taking it off the wishlist if you do not own it. A game that is ignored on Steam and has no appraisal
+counts as dismissed, wherever it was ignored, and `+` on `Dismissed` under `Tracking` lists those games. `Undismiss` in
+the same places, shown while a game is dismissed, stops ignoring it. The tracking button reads `Dismissed` and is
+highlighted while a game is dismissed.
+
+Tracking a dismissed game, at any level, brings it back: it stops being ignored. A game ignored for its `Dislike` or `Hate`
+appraisal is not dismissed, and tracking it leaves it ignored.
 
 Appraising a dismissed game `Like` or higher stops ignoring it, and `Dislike` or `Hate` keeps it ignored, now as an
 appraised game. An appraised game cannot be dismissed, so it has no `Dismiss`. Dismissed games are never recommended.
-If Steam cannot be changed, a message says so and the game stays as it was.
+If Steam cannot be changed, a message says so and the game stays as it was. A tracked game whose wishlist entry
+cannot be removed is not dismissed.
 
 Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
 and signing out leaves them in place. If they cannot be read, the app says why and disables appraising.

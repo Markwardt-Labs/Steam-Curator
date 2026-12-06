@@ -363,7 +363,7 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
-  <Style Selector="Button.action.dismiss.active /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.action.track.dismissed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#6A4A3E" />
     <Setter Property="Foreground" Value="White" />
   </Style>

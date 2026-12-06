@@ -15,7 +15,7 @@ internal interface IOwnershipFilter : INotifyPropertyChanged
     /// <summary>Gets those choices that are about how a game stands with the account.</summary>
     IReadOnlyList<ITagChoice> StatusChoices { get; }
 
-    /// <summary>Gets those choices that are about how a game is tracked.</summary>
+    /// <summary>Gets those choices that are about how a game is tracked, or that it is dismissed instead.</summary>
     IReadOnlyList<ITagChoice> TrackingChoices { get; }
 
     /// <summary>Gets what games must have at least one of, or none for any game.</summary>
@@ -56,8 +56,8 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Dismissed, "Dismissed")];
-        TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Backburner, "Backburner")];
+        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared")];
+        TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Backburner, "Backburner"), Choice(GameOwnership.Dismissed, "Dismissed")];
         Choices = [.. StatusChoices, .. TrackingChoices];
     }
 

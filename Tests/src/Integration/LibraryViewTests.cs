@@ -36,7 +36,7 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Expand(Find<FilterPanelView>("Filters"), "TrackingSection");
         Click(Ownership("include", "Backburner", "TrackingList"));
@@ -64,7 +64,7 @@ public sealed class LibraryViewTests
 
         ItemsControl levels = Sidebar<ItemsControl>("TrackingList");
         Assert.True(levels.IsEffectivelyVisible);
-        Assert.Equal(["Priority", "Tracked", "Backburner"], Texts(levels).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Priority", "Tracked", "Backburner", "Dismissed"], Texts(levels).Where(x => x is not ("+" or "−" or null)));
 
         Click(Ownership("include", "Priority", "TrackingList"));
         Assert.Equal(GameOwnership.Priority, library.Ownership.Included);
@@ -903,7 +903,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersToAppraiseTrackDismissAndTag()
+    public void RightClickingACardOffersToAppraiseTrackAndTagWithDismissingAmongTheTracking()
     {
         Open();
         Show(GameOwnership.Backburner);
@@ -913,14 +913,14 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Appraise", "Track", "Dismiss", "Tag"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Track", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
         Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
         List<MenuItem> levels = OpenSubmenu(items[1]);
-        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking"], levels.Select(x => x.Header));
+        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking", "Dismiss"], levels.Select(x => x.Header));
         Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         Choose(levels[0]);
         test.TrackedStore.Verify(x => x.Set("user", 2, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
@@ -934,17 +934,23 @@ public sealed class LibraryViewTests
 
         // Only the appraisal the game has is ticked, and an appraised game cannot be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Assert.False(items[2].IsVisible);
+        Assert.False(levels[4].IsVisible);
         Choose(appraisals[5]);
         Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
-        Assert.True(items[2].IsVisible);
-        Choose(items[2]);
+        Assert.True(levels[4].IsVisible);
+        Choose(levels[4]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Undismiss", items[2].Header);
-        Choose(items[2]);
+        Assert.Equal("Undismiss", levels[4].Header);
+        Choose(levels[0]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, false, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Dismiss", items[2].Header);
+        Assert.Equal("Dismiss", levels[4].Header);
+        Assert.Equal(["Priority"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Choose(levels[4]);
+        Assert.Equal("Undismiss", levels[4].Header);
+        Assert.DoesNotContain(levels, x => x.Icon is TextBlock { IsVisible: true });
+        Choose(levels[4]);
+        Assert.Equal("Dismiss", levels[4].Header);
         Choose(appraisals[4]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();

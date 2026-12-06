@@ -170,8 +170,9 @@ store, and hiding one filters whatever is listed.
 Steam has only one way to mark a game as not wanted, ignoring, which the curator gives two meanings by the
 appraisal: an ignored game with one is disliked, and one without is dismissed, the user's way to say a game holds no
 interest without judging it. Dislike and Hate ignore a game, and the other choices, removing a Dislike or Hate
-included, stop it. Dismissing is a status of its own, so that it is a filter choice like the others rather than a list,
-and an appraised game cannot be dismissed. Dismissed games are not listed among the appraised ones and need not be:
+included, stop it. Dismissing is a choice of its own, kept with the tracking ones since it is their opposite, so that it is
+a filter choice like the others rather than a list, and an appraised game cannot be dismissed. Tracking and dismissing
+undo each other, so no game is both. Dismissed games are not listed among the appraised ones and need not be:
 the games shown by default are those the user has appraised.
 
 This happens as part of the user's own choice, never to what is merely read: applying it to saved appraisals or to

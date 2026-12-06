@@ -465,8 +465,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Tags.Name(tagId);
 
     /// <inheritdoc />
-    public Task Track(IGameEntry entry, Tracking? tracking)
-        => IsEditable ? SetTracked(entry, tracking, tracking is null ? "Still tracked. " : entry.IsTracked ? "Tracking not changed. " : "Not tracked. ") : Task.CompletedTask;
+    public async Task Track(IGameEntry entry, Tracking? tracking)
+    {
+        if (!IsEditable)
+        {
+            return;
+        }
+
+        await SetTracked(entry, tracking, tracking is null ? "Still tracked. " : entry.IsTracked ? "Tracking not changed. " : "Not tracked. ");
+
+        // A game the user is interested in is no longer one they have dismissed.
+        if (tracking is not null && entry.Tracking == tracking && entry.IsDismissed)
+        {
+            await Settle(entry, false, "Tracked, but still dismissed. ");
+        }
+    }
 
     // Tracks a game at a level or stops tracking it, with the wishlist changed first where it applies, since Steam may refuse that.
     private async Task SetTracked(IGameEntry entry, Tracking? target, string failure)
@@ -619,10 +632,25 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     /// <inheritdoc />
-    public Task ToggleDismissed(IGameEntry entry)
-        => IsEditable && entry.Appraisal is null
-            ? Settle(entry, !entry.IsIgnored, entry.IsIgnored ? "Still dismissed. " : "Not dismissed. ")
-            : Task.CompletedTask;
+    public async Task ToggleDismissed(IGameEntry entry)
+    {
+        if (!IsEditable || !areTrackedLoaded || entry.Appraisal is not null)
+        {
+            return;
+        }
+
+        // A game that is no interest is no longer one the user tracks.
+        if (!entry.IsIgnored && entry.IsTracked)
+        {
+            await SetTracked(entry, null, "Not dismissed. ");
+            if (entry.IsTracked)
+            {
+                return;
+            }
+        }
+
+        await Settle(entry, !entry.IsIgnored, entry.IsIgnored ? "Still dismissed. " : "Not dismissed. ");
+    }
 
     private async Task FollowAppraisal(IGameEntry entry, bool isIgnored)
     {
