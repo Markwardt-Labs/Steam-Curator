@@ -114,6 +114,48 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
+    public void ACardMarksTrackedAndDismissedGamesBesideItsAppraisal()
+    {
+        GameEntry entry = new(1, actions.Object);
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(Named<Border>("TrackedMark").Single().IsVisible);
+        Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
+
+        entry.IsTrackedByUser = true;
+        entry.IsIgnored = true;
+        entry.Appraisal = Appraisal.Like;
+        Dispatcher.UIThread.RunJobs();
+        Border tracked = Named<Border>("TrackedMark").Single();
+        Border appraisal = Named<Border>("Mark").Single();
+        Assert.True(tracked.IsEffectivelyVisible);
+        Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
+        Assert.Equal("Tracked", ToolTip.GetTip(tracked));
+        Assert.Equal(tracked.Bounds.Height, appraisal.Bounds.Height);
+
+        entry.Appraisal = null;
+        Dispatcher.UIThread.RunJobs();
+        Border dismissed = Named<Border>("DismissedMark").Single();
+        Assert.True(dismissed.IsEffectivelyVisible);
+        Assert.Equal("Dismissed", ToolTip.GetTip(dismissed));
+        Assert.False(appraisal.IsVisible);
+        Point trackedAt = tracked.TranslatePoint(default, window)!.Value;
+        Point dismissedAt = dismissed.TranslatePoint(default, window)!.Value;
+        Assert.Equal(trackedAt.Y, dismissedAt.Y);
+        Assert.True(dismissedAt.X > trackedAt.X);
+
+        entry.IsTrackedByUser = false;
+        entry.IsIgnored = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tracked.IsVisible);
+        Assert.False(dismissed.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void APosterCardIsOnlyItsUprightPosterWithTheAppraisalInItsCorner()
     {
         GameEntry entry = new(1, actions.Object) { Appraisal = Appraisal.Love };

@@ -197,8 +197,7 @@ games, so it runs when the user asks and earlier results are marked as out of da
 ## Card actions in a menu
 
 Cards carry no buttons, only what describes the game and the icon of its appraisal, and their actions are in a
-context menu. The trade-off is that the menu has to be discovered, and that a card does not show whether the game is
-tracked.
+context menu. The trade-off is that the menu has to be discovered.
 
 ## Views
 

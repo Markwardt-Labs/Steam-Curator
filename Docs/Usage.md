@@ -128,7 +128,7 @@ taken from what was saved.
 
 The `Details` switch at the foot of the filter sidebar chooses how both the games and the recommendations show. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
-appraisal mark in the top right corner. Clicking and right clicking work as before, and pointing at a cover tells the
+marks in the top right corner. Clicking and right clicking work as before, and pointing at a cover tells the
 game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
 name.
 
@@ -276,7 +276,8 @@ Use `Appraise` in a game's card menu, or the appraisal button on its information
 owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
-icon to see its name.
+icon to see its name. Beside it, to its left, a blue bookmark marks a tracked game and a grey crossed circle a
+dismissed one.
 
 | Appraisal | Icon |
 | --- | --- |
@@ -361,8 +362,8 @@ wishlist count as tracked, so untracking one takes it off the wishlist. There is
 wishlist from the app. A game you untrack, or whose appraisal no longer passes the filter, stays on screen until
 you change filters or leave the list.
 
-Cards do not show whether a game is tracked. Its menu does, offering `Untrack` for a tracked game and `Track`
-otherwise. The `Appraise` and `Tag` submenus tick what the game has.
+A tracked game's card shows a bookmark in its corner, and its menu offers `Untrack` for it and `Track` otherwise.
+The `Appraise` and `Tag` submenus tick what the game has.
 
 If Steam refuses the wishlist change, the game keeps the tracking it had and a message says so. The choice and
 button are disabled until Steam has accepted the sign in, and when your wishlist and ignored games or your tracked

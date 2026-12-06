@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.CardMarks"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameEntry">
+  <!-- Shapes of their own as well as colors, so that no two marks are told apart by color alone. -->
+  <StackPanel Orientation="Horizontal" Spacing="4">
+    <Border Name="TrackedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding IsTracked}" ToolTip.Tip="Tracked" AutomationProperties.Name="Tracked">
+      <Path Width="16" Height="16" Fill="#4FA3E0" Data="M3,1 H13 V15 L8,11 L3,15 Z" />
+    </Border>
+    <Border Name="DismissedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding IsDismissed}" ToolTip.Tip="Dismissed" AutomationProperties.Name="Dismissed">
+      <Path Width="16" Height="16" Stroke="#A7AEB8" StrokeThickness="2"
+            Data="M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M3.4,12.6 L12.6,3.4" />
+    </Border>
+    <app:AppraisalMark DataContext="{Binding}" />
+  </StackPanel>
+</UserControl>

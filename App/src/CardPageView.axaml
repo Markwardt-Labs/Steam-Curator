@@ -105,7 +105,7 @@
                                    VerticalAlignment="Center" Margin="10" IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNull}}" />
                         <Image Name="Poster" Source="{Binding Banner}" Stretch="Uniform" />
                         <Border Classes="posterEdge" />
-                        <app:AppraisalMark DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                        <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
                       </Panel>
                     </Border>
                   </app:RatioBox>
@@ -126,7 +126,7 @@
                         <Border Background="{DynamicResource ChromeBrush}">
                           <Panel>
                             <Image Source="{Binding Banner}" Stretch="Uniform" />
-                            <app:AppraisalMark DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                            <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
                           </Panel>
                         </Border>
                       </app:RatioBox>
