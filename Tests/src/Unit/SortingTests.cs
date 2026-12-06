@@ -72,6 +72,51 @@ public sealed class SortingTests
     }
 
     [Fact]
+    public async Task AppraisingAGameMovesItToItsPlaceInTheAppraisalOrder()
+    {
+        await OpenWishlist();
+        Sort("Appraisal");
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
+
+        await library.Games.Single(x => x.Name == "Epsilon").AppraiseCommand.ExecuteAsync(Appraisal.Love);
+        Assert.Equal(["Beta", "Epsilon", "Alpha", "Gamma", "Delta"], Names());
+        Assert.Equal(Names(), library.Page.Cards.Select(x => x.Entry.Name));
+
+        await library.Games.Single(x => x.Name == "Beta").AppraiseCommand.ExecuteAsync(null);
+        Assert.Equal(["Epsilon", "Alpha", "Gamma", "Beta", "Delta"], Names());
+        Assert.Equal(Names(), library.Page.Cards.Select(x => x.Entry.Name));
+    }
+
+    [Fact]
+    public async Task TrackingAGameMovesItToItsPlaceInTheTrackingOrder()
+    {
+        await Open();
+        library.Show(GameOwnership.Priority | GameOwnership.Tracked | GameOwnership.Backburner);
+        Sort("Tracking");
+        Assert.Equal(["Alpha", "Beta", "Delta", "Epsilon", "Gamma"], Names());
+
+        await library.Games.Single(x => x.Name == "Gamma").TrackCommand.ExecuteAsync(Tracking.Priority);
+        Assert.Equal(["Gamma", "Alpha", "Beta", "Delta", "Epsilon"], Names());
+
+        await library.Games.Single(x => x.Name == "Delta").TrackCommand.ExecuteAsync(Tracking.Tracked);
+        Assert.Equal(["Gamma", "Delta", "Alpha", "Beta", "Epsilon"], Names());
+        Assert.Equal(Names(), library.Page.Cards.Select(x => x.Entry.Name));
+    }
+
+    [Fact]
+    public async Task ChangesThatDoNotAffectTheOrderLeaveTheListAlone()
+    {
+        await OpenWishlist();
+        Sort("Alphabetical");
+        string[] before = Names().ToArray();
+
+        await library.Games.Single(x => x.Name == "Gamma").AppraiseCommand.ExecuteAsync(Appraisal.Love);
+        await library.Games.Single(x => x.Name == "Alpha").TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        Assert.Equal(before, Names());
+    }
+
+    [Fact]
     public async Task PressingTheChosenSortAgainGoesBackToTheOrderTheFiltersDecide()
     {
         await OpenWishlist();
@@ -178,18 +223,21 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task AGameAppraisedAmongTheStoresStaysWhereItIsUntilTheListIsRebuilt()
+    public async Task AGameAppraisedAmongTheStoresMovesUpWithTheAppraisedAndStaysThroughARefresh()
     {
         Find(2, 4, 5);
         await Open();
         Sort("Appraisal");
         await library.Searching;
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
 
         await library.Games.Single(x => x.Name == "Epsilon").AppraiseCommand.ExecuteAsync(Appraisal.Love);
+        Assert.Equal(["Beta", "Epsilon", "Alpha", "Gamma", "Delta"], Names());
+
         await library.RefreshCommand.ExecuteAsync(null);
         await library.Searching;
 
-        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], Names());
+        Assert.Equal(["Beta", "Epsilon", "Alpha", "Gamma", "Delta"], Names());
 
         Sort("Appraisal");
         Sort("Appraisal");

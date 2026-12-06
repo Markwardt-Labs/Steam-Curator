@@ -521,6 +521,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             }
 
             entry.SavedTracking = target;
+            Sync();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -540,6 +541,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             {
                 wishlistChanges[entry.AppId] = isWishlisted;
                 entry.IsWishlisted = isWishlisted;
+                Sync();
             },
             failure);
 
@@ -749,6 +751,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         // The row stays in a list filtered by appraisal until the user rebuilds it.
         kept.Add(entry.AppId);
         entry.Appraisal = appraisal;
+        Sync();
 
         // A game of the store is only saved once appraised, and is then to be listed at once at the next start.
         await SaveProgress();
@@ -1410,7 +1413,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ShowGames(true);
     }
 
-    // For what arrives by itself: the user stays where they are, and the cards are changed in place.
+    // For what arrives by itself, and for the user's own changes to a game: the user stays where they are, the cards are changed
+    // in place, and a game whose change moves it in the order moves with it.
     private void Sync()
     {
         if (List == GameList.Recommended)
@@ -1481,7 +1485,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool PassesRanges(StoreGame? game)
         => Rating.Value.Contains(game?.ReviewPercent) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);
 
-    // Which games lead the search results. A game kept in the list stays on the side of the store's matches it was on.
+    // Which games lead the search results. A game kept in the list stays on the side of the store's matches it was on, unless
+    // a change of the user's has made the order lead with it.
     private List<IGameEntry> Lead(HashSet<IGameEntry> staying)
     {
         if (!IsLed)
@@ -1490,7 +1495,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         string name = NameFilter.Trim();
-        return Sorted(entries.Values.Where(x => staying.Contains(x) ? leading.Contains(x) : Leads(x) && IsPresentable(x) && Passes(x, name)));
+        return Sorted(entries.Values.Where(x => staying.Contains(x) ? leading.Contains(x) || Leads(x) : Leads(x) && IsPresentable(x) && Passes(x, name)));
     }
 
     // Whether the order says something about a game that only this machine knows.

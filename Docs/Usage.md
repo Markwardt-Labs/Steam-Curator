@@ -374,6 +374,10 @@ wishlist count as tracked on the `Backburner`, so `No tracking` takes one off th
 wishlist from the app. A game you untrack, or whose appraisal no longer passes the filter, stays on screen until
 you change filters or leave the list.
 
+A change that moves a game in the order, such as appraising or tracking it under the `Appraisal` or `Tracking` sort,
+moves its card to the new place right away, even if the game no longer passes the filters. When the games come from
+the store, an appraised or tracked game moves up among your own games at the top.
+
 A tracked game's card shows a mark in its corner, and the `Appraise`, `Track` and `Tag` submenus tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
