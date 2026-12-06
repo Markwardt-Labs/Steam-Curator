@@ -279,7 +279,8 @@ owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
-game and a grey crossed circle a dismissed one.
+game and a grey crossed circle a dismissed one. A violet clock, furthest left, marks a game the store says is not
+released yet.
 
 | Appraisal | Icon |
 | --- | --- |

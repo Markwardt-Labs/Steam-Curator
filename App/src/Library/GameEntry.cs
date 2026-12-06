@@ -42,6 +42,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
+    /// <summary>Gets whether the store says the game is yet to be released.</summary>
+    bool IsUnreleased { get; }
+
     /// <summary>Gets whether the game is in the account's library, owned or shared.</summary>
     bool IsOwned { get; }
 
@@ -210,6 +213,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public bool IsOwned => Owned is not null;
+
+    /// <inheritdoc />
+    public bool IsUnreleased => Info?.IsComingSoon == true;
 
     /// <inheritdoc />
     public bool IsShared => Owned?.IsShared == true;

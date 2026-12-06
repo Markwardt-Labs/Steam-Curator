@@ -114,6 +114,33 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
+    public void ACardMarksAnUnreleasedGameBesideItsOtherMarks()
+    {
+        GameEntry entry = new(1, actions.Object) { Info = new() { AppId = 1, Name = "Game", IsComingSoon = false }, Appraisal = Appraisal.Love };
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Border unreleased = Named<Border>("UnreleasedMark").Single();
+        Border appraisal = Named<Border>("Mark").Single();
+        Assert.False(unreleased.IsVisible);
+
+        entry.Info = entry.Info with { IsComingSoon = true };
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(unreleased.IsEffectivelyVisible);
+        Assert.Equal("Not released yet", ToolTip.GetTip(unreleased));
+        Assert.Equal(appraisal.Bounds.Height, unreleased.Bounds.Height);
+        Assert.Equal(appraisal.TranslatePoint(default, window)!.Value.Y, unreleased.TranslatePoint(default, window)!.Value.Y);
+        Assert.True(appraisal.TranslatePoint(default, window)!.Value.X > unreleased.TranslatePoint(default, window)!.Value.X);
+
+        entry.Info = entry.Info with { IsComingSoon = false };
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(unreleased.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ACardMarksTrackingAndDismissedGamesBesideItsAppraisal()
     {
         GameEntry entry = new(1, actions.Object);
