@@ -18,8 +18,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the game is ignored.</summary>
     bool IsIgnored { get; set; }
 
-    /// <summary>Gets or sets whether the user tracks the game by their own record, whatever the wishlist says.</summary>
-    bool IsTrackedByUser { get; set; }
+    /// <summary>Gets or sets how the user tracks the game by their own record, or null if they have not, whatever the wishlist says.</summary>
+    Tracking? SavedTracking { get; set; }
 
     /// <summary>Gets or sets whether Steam can be changed.</summary>
     bool CanEdit { get; set; }
@@ -54,8 +54,17 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets how the game is in the library, for a game that is.</summary>
     string OwnershipText { get; }
 
-    /// <summary>Gets whether the game is tracked: the user tracks it, or it is on the wishlist.</summary>
+    /// <summary>Gets how the game is tracked, or null if it is not: the user's record, or backburner if it is only on the wishlist.</summary>
+    Tracking? Tracking { get; }
+
+    /// <summary>Gets whether the game is tracked at any level.</summary>
     bool IsTracked { get; }
+
+    /// <summary>Gets whether the game is tracked on the backburner.</summary>
+    bool IsBackburner { get; }
+
+    /// <summary>Gets whether the game is tracked as a priority.</summary>
+    bool IsPriority { get; }
 
     /// <summary>Gets whether tracking the game also wishlists it: Steam does not wishlist owned games, but does shared ones.</summary>
     bool WishlistsWhenTracked { get; }
@@ -90,11 +99,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets how long the account has played the game, and when it last did if that is known.</summary>
     string PlayedText { get; }
 
-    /// <summary>Gets the label of the track button.</summary>
+    /// <summary>Gets the label of the tracking button.</summary>
     string TrackText { get; }
-
-    /// <summary>Gets what choosing to track the game from a menu does.</summary>
-    string TrackActionText { get; }
 
     /// <summary>Gets whether the game is dismissed: ignored on Steam, and without an appraisal.</summary>
     bool IsDismissed { get; }
@@ -117,8 +123,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the command that appraises the game, or removes the appraisal when given null.</summary>
     IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
 
-    /// <summary>Gets the command that tracks the game, or stops tracking it if it is tracked.</summary>
-    IAsyncRelayCommand ToggleTrackedCommand { get; }
+    /// <summary>Gets the command that tracks the game at the level it is given, or stops tracking it if it is given none.</summary>
+    IAsyncRelayCommand<Tracking?> TrackCommand { get; }
 
     /// <summary>Gets the command that dismisses the game, or brings it back if it is dismissed.</summary>
     IAsyncRelayCommand ToggleDismissCommand { get; }
@@ -145,7 +151,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     {
         AppId = appId;
         this.actions = actions;
-        ToggleTrackedCommand = new AsyncRelayCommand(() => actions.ToggleTracked(this), () => CanEdit && CanTrack);
+        TrackCommand = new AsyncRelayCommand<Tracking?>(tracking => actions.Track(this, tracking), _ => CanEdit && CanTrack);
         ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanDismiss);
         OpenCommand = new RelayCommand(() => actions.Open(this));
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
@@ -172,7 +178,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial bool IsTrackedByUser { get; set; }
+    public partial Tracking? SavedTracking { get; set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -210,13 +216,23 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
-        | (IsTracked ? GameOwnership.Tracked : GameOwnership.None) | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
+        | (IsBackburner ? GameOwnership.Backburner : GameOwnership.None) | (IsPriority ? GameOwnership.Priority : GameOwnership.None)
+        | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";
 
     /// <inheritdoc />
-    public bool IsTracked => IsTrackedByUser || IsWishlisted;
+    public Tracking? Tracking => SavedTracking ?? (IsWishlisted ? Markwardt.SteamCurator.Tracking.Backburner : null);
+
+    /// <inheritdoc />
+    public bool IsTracked => Tracking is not null;
+
+    /// <inheritdoc />
+    public bool IsBackburner => Tracking == Markwardt.SteamCurator.Tracking.Backburner;
+
+    /// <inheritdoc />
+    public bool IsPriority => Tracking == Markwardt.SteamCurator.Tracking.Priority;
 
     /// <inheritdoc />
     public bool WishlistsWhenTracked => !IsOwned || IsShared;
@@ -257,10 +273,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     };
 
     /// <inheritdoc />
-    public string TrackText => IsTracked ? "♥ Tracked" : "♡ Track";
-
-    /// <inheritdoc />
-    public string TrackActionText => IsTracked ? "Untrack" : "Track";
+    public string TrackText => Tracking?.ToString() ?? "Track";
 
     /// <inheritdoc />
     public bool IsDismissed => IsIgnored && Appraisal is null;
@@ -284,7 +297,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
 
     /// <inheritdoc />
-    public IAsyncRelayCommand ToggleTrackedCommand { get; }
+    public IAsyncRelayCommand<Tracking?> TrackCommand { get; }
 
     /// <inheritdoc />
     public IAsyncRelayCommand ToggleDismissCommand { get; }
@@ -302,9 +315,11 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     private void NotifyTracking()
     {
+        OnPropertyChanged(nameof(Tracking));
         OnPropertyChanged(nameof(IsTracked));
+        OnPropertyChanged(nameof(IsBackburner));
+        OnPropertyChanged(nameof(IsPriority));
         OnPropertyChanged(nameof(TrackText));
-        OnPropertyChanged(nameof(TrackActionText));
         OnPropertyChanged(nameof(Ownership));
     }
 
@@ -329,7 +344,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     partial void OnIsWishlistedChanged(bool value)
         => NotifyTracking();
 
-    partial void OnIsTrackedByUserChanged(bool value)
+    partial void OnSavedTrackingChanged(Tracking? value)
         => NotifyTracking();
 
     partial void OnIsIgnoredChanged(bool value)
@@ -348,10 +363,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     partial void OnCanEditChanged(bool value)
     {
-        ToggleTrackedCommand.NotifyCanExecuteChanged();
+        TrackCommand.NotifyCanExecuteChanged();
         ToggleDismissCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnCanTrackChanged(bool value)
-        => ToggleTrackedCommand.NotifyCanExecuteChanged();
+        => TrackCommand.NotifyCanExecuteChanged();
 }

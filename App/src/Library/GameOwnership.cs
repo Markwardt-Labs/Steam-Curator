@@ -13,9 +13,12 @@ internal enum GameOwnership
     /// <summary>In the library only because it is shared with the account.</summary>
     Shared = 2,
 
-    /// <summary>Tracked by the user, which for a game that is not owned means it is on the wishlist.</summary>
-    Tracked = 4,
+    /// <summary>Tracked on the backburner, which is also what a game only on the wishlist is.</summary>
+    Backburner = 4,
 
     /// <summary>Ignored on Steam without an appraisal, which is how the user says it holds no interest.</summary>
-    Dismissed = 8
+    Dismissed = 8,
+
+    /// <summary>Tracked as a priority.</summary>
+    Priority = 16
 }

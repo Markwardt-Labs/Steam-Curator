@@ -140,7 +140,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly Dictionary<IGameEntry, (bool IsIgnored, string Failure)> wanted = [];
     private bool areAppraisalsLoaded;
     private bool areTrackedLoaded;
-    private readonly HashSet<uint> tracked = [];
+    private readonly Dictionary<uint, Tracking> tracked = [];
     private bool isCountryKnown;
     private bool isCacheRead;
     private bool isRefreshing;
@@ -389,7 +389,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
-    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Tracked | GameOwnership.Dismissed)) == GameOwnership.None;
+    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Backburner | GameOwnership.Priority | GameOwnership.Dismissed)) == GameOwnership.None;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
@@ -465,18 +465,18 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Tags.Name(tagId);
 
     /// <inheritdoc />
-    public Task ToggleTracked(IGameEntry entry)
-        => IsEditable ? SetTracked(entry, !entry.IsTracked, entry.IsTracked ? "Still tracked. " : "Not tracked. ") : Task.CompletedTask;
+    public Task Track(IGameEntry entry, Tracking? tracking)
+        => IsEditable ? SetTracked(entry, tracking, tracking is null ? "Still tracked. " : entry.IsTracked ? "Tracking not changed. " : "Not tracked. ") : Task.CompletedTask;
 
-    // Tracks a game or stops tracking it, with the wishlist changed first where it applies, since Steam may refuse that.
-    private async Task SetTracked(IGameEntry entry, bool target, string failure)
+    // Tracks a game at a level or stops tracking it, with the wishlist changed first where it applies, since Steam may refuse that.
+    private async Task SetTracked(IGameEntry entry, Tracking? target, string failure)
     {
         if (session is not SteamSession current || !areTrackedLoaded)
         {
             return;
         }
 
-        bool wishlisted = target && (entry.WishlistsWhenTracked || entry.IsWishlisted);
+        bool wishlisted = target is not null && (entry.WishlistsWhenTracked || entry.IsWishlisted);
         if (wishlisted != entry.IsWishlisted && !IsEditable)
         {
             ErrorMessage = $"{entry.Name}: {failure}Steam cannot be changed yet.";
@@ -494,16 +494,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             await trackedStore.Set(current.AccountName, entry.AppId, target, cancellation);
             cancellation.ThrowIfCancellationRequested();
             kept.Add(entry.AppId);
-            if (target)
+            if (target is Tracking level)
             {
-                tracked.Add(entry.AppId);
+                tracked[entry.AppId] = level;
             }
             else
             {
                 tracked.Remove(entry.AppId);
             }
 
-            entry.IsTrackedByUser = target;
+            entry.SavedTracking = target;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -613,7 +613,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (appraisal is not null && entry.Appraisal == appraisal && entry.IsTracked)
         {
             string? earlier = ErrorMessage;
-            await SetTracked(entry, false, "Appraised, but still tracked. ");
+            await SetTracked(entry, null, "Appraised, but still tracked. ");
             ErrorMessage ??= earlier;
         }
     }
@@ -900,14 +900,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         try
         {
-            IReadOnlySet<uint> saved = await trackedStore.Load(current.AccountName, cancellation);
+            IReadOnlyDictionary<uint, Tracking> saved = await trackedStore.Load(current.AccountName, cancellation);
             cancellation.ThrowIfCancellationRequested();
             areTrackedLoaded = true;
             tracked.Clear();
-            tracked.UnionWith(saved);
-            foreach (uint appId in tracked)
+            foreach ((uint appId, Tracking level) in saved)
             {
-                Entry(appId).IsTrackedByUser = true;
+                tracked[appId] = level;
+                Entry(appId).SavedTracking = level;
             }
 
             foreach (IGameEntry entry in entries.Values)
@@ -1254,7 +1254,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 CanEdit = IsEditable,
                 CanAppraise = areAppraisalsLoaded,
                 CanTrack = areTrackedLoaded,
-                IsTrackedByUser = tracked.Contains(appId),
+                SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
                 CanTag = TagEditor.IsLoaded,
                 CustomTags = TagEditor.Of(appId),
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null

@@ -42,8 +42,9 @@ was rejected, since choosing an order would then hide games. Without a chosen so
 useful for what they ask for, which is why no sort is itself a choice. A sort is kept in views like a filter but is
 not one: it hides nothing, so it is neither counted nor cleared with them.
 
-Included statuses are alternatives, unlike included types and tags: a game is seldom more than one of
-them, so requiring all would show next to nothing.
+Included statuses and tracking levels are alternatives, unlike included types and tags: a game is seldom more than one of
+them, so requiring all would show next to nothing. Statuses and tracking levels are one filter and one saved choice,
+shown in two sections, since both only ask how a game stands with the account.
 
 The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
 until that is known from what was saved or from Steam.
@@ -180,8 +181,8 @@ Steam for having been played elsewhere, which is no dislike.
 ## Tracking over the wishlist
 
 Steam's wishlist cannot hold a game the account owns, so it cannot be what the user means by being interested in a
-game. Tracking is the user's own record, kept on this machine, and the wishlist follows it for games that are not
-owned, so that Steam's own pages show them too. A game on the wishlist counts as tracked even without the record, so
+game. Tracking, which has a level of backburner or priority, is the user's own record, kept on this machine, and the wishlist follows it for games that are not
+owned, so that Steam's own pages show them too. A game on the wishlist counts as tracked on the backburner even without the record, so
 the existing wishlist is not lost to the change and untracking it takes it off. The wishlist is never changed by
 anything but tracking, so the app has no wishlist control of its own.
 

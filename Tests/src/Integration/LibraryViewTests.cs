@@ -36,20 +36,44 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Tracked", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
-        Click(Ownership("include", "Tracked"));
-        Assert.Equal(GameOwnership.Tracked, library.Ownership.Included);
+        Expand(Find<FilterPanelView>("Filters"), "TrackingSection");
+        Click(Ownership("include", "Backburner", "TrackingList"));
+        Assert.Equal(GameOwnership.Backburner, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Beta");
 
         Click(Ownership("include", "Owned"));
-        Assert.Equal(GameOwnership.Owned | GameOwnership.Tracked, library.Ownership.Included);
+        Assert.Equal(GameOwnership.Owned | GameOwnership.Backburner, library.Ownership.Included);
         Assert.Equal(82, library.Games.Count);
 
-        Click(Ownership("include", "Tracked"));
+        Click(Ownership("include", "Backburner", "TrackingList"));
         Assert.Equal(GameOwnership.Owned, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheTrackingSectionTargetsALevel()
+    {
+        test.Defaults = new();
+        Open();
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "TrackingSection");
+
+        ItemsControl levels = Sidebar<ItemsControl>("TrackingList");
+        Assert.True(levels.IsEffectivelyVisible);
+        Assert.Equal(["Priority", "Backburner"], Texts(levels).Where(x => x is not ("+" or "−" or null)));
+
+        Click(Ownership("include", "Priority", "TrackingList"));
+        Assert.Equal(GameOwnership.Priority, library.Ownership.Included);
+        Assert.Equal("Priority", library.Ownership.TrackingSummary);
+        Assert.Empty(library.Ownership.StatusSummary);
+
+        Click(Ownership("exclude", "Backburner", "TrackingList"));
+        Assert.Equal(GameOwnership.Backburner, library.Ownership.Excluded);
+        Assert.Equal("Priority, no Backburner", library.Ownership.TrackingSummary);
         window.Close();
     }
 
@@ -213,7 +237,7 @@ public sealed class LibraryViewTests
     {
         Open();
 
-        foreach (GameOwnership ownership in new[] { GameOwnership.Owned, GameOwnership.Tracked })
+        foreach (GameOwnership ownership in new[] { GameOwnership.Owned, GameOwnership.Backburner })
         {
             Show(ownership);
             List<Button> buttons = Games().GetVisualDescendants().OfType<CardGrid>().Single().GetVisualDescendants().OfType<Button>().ToList();
@@ -246,7 +270,7 @@ public sealed class LibraryViewTests
         test.Trait(2, GameTraits.SinglePlayer | GameTraits.CoOp);
         Open();
 
-        Show(GameOwnership.Tracked);
+        Show(GameOwnership.Backburner);
         Assert.Equal(["SINGLEPLAYER", "COOPERATIVE"], Badges());
 
         test.Trait(2, GameTraits.Multiplayer | GameTraits.Adult);
@@ -288,14 +312,14 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "StatusSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([false, true, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
         Dispatcher.UIThread.RunJobs();
 
-        TextBlock summary = sections[5].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
+        TextBlock summary = sections[6].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
         Assert.True(summary.IsEffectivelyVisible);
         Assert.True(summary.Bounds.Width > 0);
         window.Close();
@@ -305,7 +329,7 @@ public sealed class LibraryViewTests
     public void TheSortSectionOrdersTheListAndIsLeftOutOfTheRecommendationScreen()
     {
         Open();
-        Show(GameOwnership.Tracked);
+        Show(GameOwnership.Backburner);
         Click(Ownership("include", "Owned"));
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "SortSection");
@@ -328,7 +352,7 @@ public sealed class LibraryViewTests
     public void RatingShortcutsAndTypedBoundsFilterTheList()
     {
         Open();
-        Show(GameOwnership.Tracked);
+        Show(GameOwnership.Backburner);
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "RatingSection");
         List<Button> chips = filters.FindControl<ItemsControl>("RatingShortcuts")!.GetVisualDescendants().OfType<Button>().ToList();
@@ -692,7 +716,7 @@ public sealed class LibraryViewTests
         Assert.Contains(Texts(Games()), x => x == "Filler 79");
 
         // Another list is read from its start.
-        Show(GameOwnership.Tracked);
+        Show(GameOwnership.Backburner);
         Show(GameOwnership.Owned);
         Assert.Equal(0, Scroller().Offset.Y);
         Assert.Equal(columns * 4, Grid().Children.Count);
@@ -862,7 +886,7 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
-        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleTrackedCommand.CanExecute(null)));
+        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.TrackCommand.CanExecute(null)));
 
         // The last loaded game is gone, so the one after it moves up into its place.
         string last = cards[^1].Entry.Name;
@@ -882,26 +906,31 @@ public sealed class LibraryViewTests
     public void RightClickingACardOffersToAppraiseTrackDismissAndTag()
     {
         Open();
-        Show(GameOwnership.Tracked);
+        Show(GameOwnership.Backburner);
 
         MenuFlyout menu = RightClick(Cards().Single());
 
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Appraise", "Untrack", "Dismiss", "Tag"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Track", "Dismiss", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
         Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
-        Assert.Equal("Untrack", items[1].Header);
+        List<MenuItem> levels = OpenSubmenu(items[1]);
+        Assert.Equal(["Priority", "Backburner", "No tracking"], levels.Select(x => x.Header));
+        Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Choose(levels[0]);
+        test.TrackedStore.Verify(x => x.Set("user", 2, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(["Priority"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         Choose(appraisals[1]);
 
         // Appraising a tracked game untracks it.
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        Assert.Equal("Track", items[1].Header);
+        Assert.DoesNotContain(levels, x => x.Icon is TextBlock { IsVisible: true });
 
         // Only the appraisal the game has is ticked, and an appraised game cannot be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
@@ -944,9 +973,10 @@ public sealed class LibraryViewTests
 
         Assert.True(menu.IsOpen);
         MenuItem track = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Track"));
-        Choose(track);
-        Assert.Equal("Untrack", track.Header);
-        test.TrackedStore.Verify(x => x.Set("user", It.IsAny<uint>(), true, It.IsAny<CancellationToken>()), Times.Once);
+        List<MenuItem> levels = OpenSubmenu(track);
+        Choose(levels[1]);
+        Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        test.TrackedStore.Verify(x => x.Set("user", It.IsAny<uint>(), Tracking.Backburner, It.IsAny<CancellationToken>()), Times.Once);
         test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         menu.Hide();
@@ -1119,8 +1149,8 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private Button Ownership(string kind, string name)
-        => Sidebar<ItemsControl>("StatusList").GetVisualDescendants().OfType<Button>()
+    private Button Ownership(string kind, string name, string list = "StatusList")
+        => Sidebar<ItemsControl>(list).GetVisualDescendants().OfType<Button>()
             .Single(x => x.Classes.Contains(kind) && x.DataContext is ITagChoice choice && choice.Name == name);
 
     private void Show(GameOwnership ownership)

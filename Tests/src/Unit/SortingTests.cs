@@ -94,7 +94,7 @@ public sealed class SortingTests
     {
         test.Resumes(test.SignIn(new OwnedGame { AppId = 3, Name = "Gamma", LastPlayed = now }));
         await library.Open(test.Session);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
 
         Sort("Last played");
 
@@ -265,8 +265,8 @@ public sealed class SortingTests
     [Fact]
     public async Task ViewsKeepTheOrder()
     {
-        test.Defaults = new() { IncludedOwnership = GameOwnership.Tracked, Sort = GameSort.Alphabetical };
-        test.Views = test.Views with { Named = [new() { Name = "Rated", Filters = new() { IncludedOwnership = GameOwnership.Tracked, Sort = GameSort.Rating } }] };
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Backburner, Sort = GameSort.Alphabetical };
+        test.Views = test.Views with { Named = [new() { Name = "Rated", Filters = new() { IncludedOwnership = GameOwnership.Backburner, Sort = GameSort.Rating } }] };
         List<SavedViews> saves = [];
         test.ViewStore.Setup(x => x.Save("user", It.IsAny<SavedViews>(), It.IsAny<CancellationToken>()))
             .Callback((string _, SavedViews views, CancellationToken _) => saves.Add(views))
@@ -313,7 +313,7 @@ public sealed class SortingTests
     private async Task OpenWishlist()
     {
         await Open();
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
     }
 
     private void Sort(string label)

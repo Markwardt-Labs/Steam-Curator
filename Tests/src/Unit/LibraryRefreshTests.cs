@@ -30,7 +30,7 @@ public sealed class LibraryRefreshTests
         Assert.True(library.Games[0].AppraiseCommand.CanExecute(null));
 
         // Changing Steam needs the sign in, which has not happened yet.
-        Assert.False(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.False(library.Games[0].TrackCommand.CanExecute(null));
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         IGameCard beta = cards[1];
 
@@ -54,7 +54,7 @@ public sealed class LibraryRefreshTests
 
         // Nothing is removed yet: a shared game is only known once everything has been looked up.
         Assert.Equal(["Alpha", "Beta"], Names());
-        Assert.True(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.True(library.Games[0].TrackCommand.CanExecute(null));
         Assert.NotNull(library.Status);
         Assert.False(opening.IsCompleted);
 
@@ -98,10 +98,10 @@ public sealed class LibraryRefreshTests
         test.Account.Setup(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>())).Returns(lists.Task);
         TaskCompletionSource<SteamSignIn> steam = test.ResumesSlowly(test.SignIn());
         Task opening = library.Open(test.Session);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         IGameEntry gamma = library.Games.Single();
 
-        await gamma.ToggleTrackedCommand.ExecuteAsync(null);
+        await gamma.TrackCommand.ExecuteAsync(null);
         lists.SetResult(new() { Wishlist = [3, 4], Ignored = [] });
         steam.SetResult(test.SignIn());
         await opening;
@@ -111,7 +111,7 @@ public sealed class LibraryRefreshTests
         // Its row stays, as it was the user who took it off, and the game wishlisted elsewhere appears.
         Assert.Equal(["Gamma", "Delta"], Names());
         library.Show(TestOwnership.InLibrary);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         Assert.Equal(["Delta"], Names());
     }
 
@@ -121,7 +121,7 @@ public sealed class LibraryRefreshTests
         test.Wishlist.AddRange([3, 4]);
         test.Resumes(test.SignIn());
         await library.Open(test.Session);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         ObservableCollection<IGameCard> cards = library.Page.Cards;
         test.Wishlist.Clear();
         test.Wishlist.AddRange([4, 2]);
@@ -140,7 +140,7 @@ public sealed class LibraryRefreshTests
         test.Store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).Returns(info.Task);
         test.Resumes(test.SignIn());
         Task opening = library.Open(test.Session);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         Assert.Empty(library.Games);
 
         info.SetResult([new() { AppId = 3, Name = "Gamma" }]);

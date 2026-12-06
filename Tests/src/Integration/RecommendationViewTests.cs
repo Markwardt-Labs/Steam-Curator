@@ -108,11 +108,19 @@ public sealed class RecommendationViewTests
         MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
         favorite.Command!.Execute(favorite.CommandParameter);
         menu.Hide();
-        Click(details.FindControl<Button>("DetailsTrackButton")!);
+        Button track = details.FindControl<TrackingButton>("DetailsTracking")!.FindControl<Button>("Choose")!;
+        Click(track);
+        MenuFlyout levels = Assert.IsType<MenuFlyout>(track.Flyout);
+        MenuItem priority = levels.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Priority"));
+        priority.Command!.Execute(priority.CommandParameter);
+        levels.Hide();
 
         Assert.Equal("Favorite", appraise.Content);
         Assert.Contains("liked", appraise.Classes);
         test.Account.Verify(x => x.SetWishlisted(test.Web, 10, true, It.IsAny<CancellationToken>()));
+        test.TrackedStore.Verify(x => x.Set("user", 10, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Priority", track.Content);
+        Assert.Contains("priority", track.Classes);
         window.Close();
     }
 

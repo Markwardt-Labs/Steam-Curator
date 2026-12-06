@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.TrackingButton"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameEntry">
+  <!-- A menu and not a drop down list, for the same reason as the appraisal button. -->
+  <Button Name="Choose" Classes="action track" Classes.backburner="{Binding IsBackburner}" Classes.priority="{Binding IsPriority}"
+          Content="{Binding TrackText}" IsEnabled="{Binding CanTrack}" ToolTip.Tip="How you track it">
+    <Button.Flyout>
+      <MenuFlyout>
+        <MenuItem Header="Priority" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}" />
+        <MenuItem Header="Backburner" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}" />
+        <Separator />
+        <MenuItem Header="No tracking" Command="{Binding TrackCommand}" />
+      </MenuFlyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

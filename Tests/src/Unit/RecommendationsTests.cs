@@ -187,7 +187,7 @@ public sealed class RecommendationsTests
     [Fact]
     public async Task TrackedGamesAreNotSuggested()
     {
-        test.Tracked.Add(100);
+        test.Tracked[100] = Tracking.Backburner;
         await Open();
 
         await recommendations.FindCommand.ExecuteAsync(null);
@@ -204,7 +204,7 @@ public sealed class RecommendationsTests
         await recommendations.FindCommand.ExecuteAsync(null);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 129);
 
-        await ((IRecommendationHost)library).Entry(129).ToggleTrackedCommand.ExecuteAsync(null);
+        await ((IRecommendationHost)library).Entry(129).TrackCommand.ExecuteAsync(Tracking.Backburner);
         recommendations.Page.Rows.ReachEnd();
 
         Assert.Equal(30, recommendations.Page.Cards.Count);

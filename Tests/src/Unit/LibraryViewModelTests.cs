@@ -33,7 +33,7 @@ public sealed class LibraryViewModelTests
         test.Wishlist.AddRange([1, 2]);
         await Open();
 
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
 
         Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
     }
@@ -207,7 +207,7 @@ public sealed class LibraryViewModelTests
         await Open();
         Assert.NotNull(library.Status);
 
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         await library.Searching;
 
         Assert.Null(library.Status);
@@ -234,45 +234,91 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task AGameOnlyOnTheWishlistIsTrackedOnTheBackburner()
+    {
+        await Open();
+        library.Show(GameOwnership.Backburner);
+        IGameEntry game = library.Games[0];
+
+        Assert.Equal(Tracking.Backburner, game.Tracking);
+        Assert.True(game.IsBackburner);
+        Assert.False(game.IsPriority);
+        Assert.Equal("Backburner", game.TrackText);
+        Assert.Equal(GameOwnership.Backburner, game.Ownership);
+    }
+
+    [Fact]
     public async Task UntrackingAWishlistedGameTakesItOffTheWishlist()
     {
         await Open();
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         IGameEntry game = library.Games[0];
-        Assert.True(game.IsTracked);
 
-        await game.ToggleTrackedCommand.ExecuteAsync(null);
+        await game.TrackCommand.ExecuteAsync(null);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 3, false, It.IsAny<CancellationToken>()));
         Assert.False(game.IsWishlisted);
         Assert.False(game.IsTracked);
-        Assert.Equal("Track", game.TrackActionText);
+        Assert.Equal("Track", game.TrackText);
         Assert.Contains(game, library.Games);
     }
 
-    [Fact]
-    public async Task TrackingAGameThatIsNotOwnedWishlistsIt()
+    [Theory]
+    [InlineData("Backburner")]
+    [InlineData("Priority")]
+    public async Task TrackingAGameThatIsNotOwnedWishlistsItAndKeepsTheLevel(string name)
     {
+        Tracking level = Enum.Parse<Tracking>(name);
         test.Add(7, "Delta");
         await Open();
         IGameEntry game = ((IRecommendationHost)library).Entry(7);
 
-        await game.ToggleTrackedCommand.ExecuteAsync(null);
+        await game.TrackCommand.ExecuteAsync(level);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 7, true, It.IsAny<CancellationToken>()), Times.Once);
-        test.TrackedStore.Verify(x => x.Set("user", 7, true, It.IsAny<CancellationToken>()), Times.Once);
+        test.TrackedStore.Verify(x => x.Set("user", 7, level, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(game.IsWishlisted);
-        Assert.True(game.IsTrackedByUser);
-        Assert.Equal("Untrack", game.TrackActionText);
-        Assert.Equal(GameOwnership.Tracked, game.Ownership);
+        Assert.Equal(level, game.Tracking);
+        Assert.Equal(level.ToString(), game.TrackText);
+        Assert.Equal(level == Tracking.Priority ? GameOwnership.Priority : GameOwnership.Backburner, game.Ownership);
 
-        await game.ToggleTrackedCommand.ExecuteAsync(null);
+        await game.TrackCommand.ExecuteAsync(null);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 7, false, It.IsAny<CancellationToken>()), Times.Once);
-        test.TrackedStore.Verify(x => x.Set("user", 7, false, It.IsAny<CancellationToken>()), Times.Once);
+        test.TrackedStore.Verify(x => x.Set("user", 7, null, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsWishlisted);
         Assert.False(game.IsTracked);
         Assert.Empty(test.Tracked);
+    }
+
+    [Fact]
+    public async Task ChangingTheLevelOfATrackedGameLeavesTheWishlistAlone()
+    {
+        test.Add(7, "Delta");
+        await Open();
+        IGameEntry game = ((IRecommendationHost)library).Entry(7);
+        await game.TrackCommand.ExecuteAsync(Tracking.Backburner);
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(Tracking.Priority, game.Tracking);
+        Assert.Equal(Tracking.Priority, test.Tracked[7]);
+        Assert.Equal(GameOwnership.Priority, game.Ownership);
+    }
+
+    [Fact]
+    public async Task ChoosingALevelForAWishlistedGameSavesIt()
+    {
+        await Open();
+        library.Show(GameOwnership.Backburner);
+        IGameEntry game = library.Games[0];
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(Tracking.Priority, test.Tracked[3]);
+        Assert.True(game.IsPriority);
     }
 
     [Fact]
@@ -281,15 +327,15 @@ public sealed class LibraryViewModelTests
         await OpenLibrary(Owned(1, "Alpha", 1));
         IGameEntry game = library.Games[0];
 
-        await game.ToggleTrackedCommand.ExecuteAsync(null);
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
 
         Assert.True(game.IsTracked);
         Assert.False(game.IsWishlisted);
-        Assert.Equal([1u], test.Tracked);
-        Assert.Equal(GameOwnership.Owned | GameOwnership.Tracked, game.Ownership);
+        Assert.Equal(Tracking.Priority, Assert.Single(test.Tracked).Value);
+        Assert.Equal(GameOwnership.Owned | GameOwnership.Priority, game.Ownership);
         test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        await game.ToggleTrackedCommand.ExecuteAsync(null);
+        await game.TrackCommand.ExecuteAsync(null);
 
         Assert.False(game.IsTracked);
         Assert.Empty(test.Tracked);
@@ -308,15 +354,17 @@ public sealed class LibraryViewModelTests
         Assert.False(library.Games[1].WishlistsWhenTracked);
         Assert.Equal("IN YOUR LIBRARY", library.Games[1].OwnershipText);
 
-        await library.Games[0].ToggleTrackedCommand.ExecuteAsync(null);
+        await library.Games[0].TrackCommand.ExecuteAsync(Tracking.Backburner);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
-    public async Task AppraisingATrackedOwnedGameUntracksIt()
+    [Theory]
+    [InlineData("Backburner")]
+    [InlineData("Priority")]
+    public async Task AppraisingATrackedOwnedGameUntracksIt(string level)
     {
-        test.Tracked.Add(1);
+        test.Tracked[1] = Enum.Parse<Tracking>(level);
         await OpenLibrary(Owned(1, "Alpha", 1));
         IGameEntry game = library.Games[0];
         Assert.True(game.IsTracked);
@@ -333,7 +381,7 @@ public sealed class LibraryViewModelTests
     public async Task AppraisingAWishlistedGameTakesItOffTheWishlist()
     {
         await Open();
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         IGameEntry game = library.Games.Single(x => x.AppId == 3);
 
         await game.AppraiseCommand.ExecuteAsync(Appraisal.Dislike);
@@ -348,13 +396,13 @@ public sealed class LibraryViewModelTests
     [Fact]
     public async Task RemovingAnAppraisalLeavesTheTrackingAlone()
     {
-        test.Tracked.Add(1);
+        test.Tracked[1] = Tracking.Priority;
         await OpenLibrary(Owned(1, "Alpha", 1));
 
         await library.Games[0].AppraiseCommand.ExecuteAsync(null);
 
-        Assert.True(library.Games[0].IsTracked);
-        Assert.Equal([1u], test.Tracked);
+        Assert.Equal(Tracking.Priority, library.Games[0].Tracking);
+        Assert.Equal(Tracking.Priority, test.Tracked[1]);
     }
 
     [Fact]
@@ -363,7 +411,7 @@ public sealed class LibraryViewModelTests
         test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Refused."));
         await Open();
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         IGameEntry game = library.Games.Single(x => x.AppId == 3);
 
         await game.AppraiseCommand.ExecuteAsync(Appraisal.Love);
@@ -379,39 +427,43 @@ public sealed class LibraryViewModelTests
         test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SteamStoreException("Refused."));
         await Open();
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
 
-        await library.Games[0].ToggleTrackedCommand.ExecuteAsync(null);
+        await library.Games[0].TrackCommand.ExecuteAsync(null);
 
         Assert.True(library.Games[0].IsWishlisted);
         Assert.True(library.Games[0].IsTracked);
         Assert.Equal("Gamma: Still tracked. Refused.", library.ErrorMessage);
-        test.TrackedStore.Verify(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        test.TrackedStore.Verify(x => x.Set(It.IsAny<string>(), It.IsAny<uint>(), It.IsAny<Tracking?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task ATrackedGameThatCannotBeSavedIsNotTracked()
     {
-        test.TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+        test.TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<Tracking?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Disk full."));
         await OpenLibrary(Owned(1, "Alpha", 1));
 
-        await library.Games[0].ToggleTrackedCommand.ExecuteAsync(null);
+        await library.Games[0].TrackCommand.ExecuteAsync(Tracking.Backburner);
 
         Assert.False(library.Games[0].IsTracked);
         Assert.Equal("Alpha: Not tracked. Disk full.", library.ErrorMessage);
     }
 
     [Fact]
-    public async Task GamesSavedAsTrackedAreListedAndTrackedOnTheNextOpen()
+    public async Task GamesSavedAsTrackedAreListedByLevelOnTheNextOpen()
     {
-        test.Tracked.Add(1);
-        await OpenLibrary(Owned(1, "Alpha", 1), Owned(2, "Beta", 1));
-        library.Show(GameOwnership.Tracked);
+        test.Tracked[1] = Tracking.Priority;
+        test.Tracked[2] = Tracking.Backburner;
+        await OpenLibrary(Owned(1, "Alpha", 1), Owned(2, "Beta", 1), Owned(3, "Gamma", 1));
 
-        Assert.Contains("Alpha", Names());
-        Assert.DoesNotContain("Beta", Names());
-        Assert.True(library.Games.Single(x => x.Name == "Alpha").IsTrackedByUser);
+        library.Show(GameOwnership.Priority);
+        Assert.Equal(["Alpha"], Names());
+        Assert.Equal(Tracking.Priority, library.Games[0].SavedTracking);
+
+        library.Show(GameOwnership.Backburner);
+        Assert.Contains("Beta", Names());
+        Assert.DoesNotContain("Alpha", Names());
     }
 
     [Fact]
@@ -420,7 +472,7 @@ public sealed class LibraryViewModelTests
         test.TrackedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
         await OpenLibrary(Owned(1, "Alpha", 1));
 
-        Assert.False(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.False(library.Games[0].TrackCommand.CanExecute(Tracking.Priority));
         Assert.Contains("Your tracked games could not be read. Damaged.", library.ErrorMessage);
     }
 
@@ -433,7 +485,7 @@ public sealed class LibraryViewModelTests
         library.Show(TestOwnership.InLibrary);
 
         Assert.Equal(["Alpha"], Names());
-        Assert.False(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.False(library.Games[0].TrackCommand.CanExecute(null));
         Assert.Contains("unavailable", library.ErrorMessage);
         test.Account.VerifyNoOtherCalls();
     }
@@ -450,7 +502,7 @@ public sealed class LibraryViewModelTests
         await library.RefreshCommand.ExecuteAsync(null);
 
         Assert.Equal(["Beta"], Names());
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         Assert.Equal(["Alpha"], Names());
         library.Show(GameOwnership.None);
         library.Appraisals.MaximumIndex = (int)Appraisal.Favorite;
@@ -468,7 +520,7 @@ public sealed class LibraryViewModelTests
 
         Assert.Equal(["Alpha"], Names());
         Assert.Equal("Offline.", library.ErrorMessage);
-        Assert.True(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.True(library.Games[0].TrackCommand.CanExecute(null));
     }
 
     [Fact]
@@ -480,7 +532,7 @@ public sealed class LibraryViewModelTests
 
         Assert.Equal("No lists.", library.ErrorMessage);
         Assert.Equal("Action", library.Games[0].TagsText);
-        Assert.False(library.Games[0].ToggleTrackedCommand.CanExecute(null));
+        Assert.False(library.Games[0].TrackCommand.CanExecute(null));
     }
 
     [Fact]

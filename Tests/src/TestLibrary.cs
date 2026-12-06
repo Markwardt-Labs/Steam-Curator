@@ -38,11 +38,19 @@ internal sealed class TestLibrary
             });
 
         TrackedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => new HashSet<uint>(Tracked));
-        TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .Returns((string _, uint appId, bool isTracked, CancellationToken _) =>
+            .ReturnsAsync(() => new Dictionary<uint, Tracking>(Tracked));
+        TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<Tracking?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, uint appId, Tracking? tracking, CancellationToken _) =>
             {
-                _ = isTracked ? Tracked.Add(appId) : Tracked.Remove(appId);
+                if (tracking is Tracking level)
+                {
+                    Tracked[appId] = level;
+                }
+                else
+                {
+                    Tracked.Remove(appId);
+                }
+
                 return Task.CompletedTask;
             });
 
@@ -101,8 +109,8 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked tracked games file.</summary>
     public Mock<ITrackedStore> TrackedStore { get; } = new();
 
-    /// <summary>Gets the application ids of the games saved as tracked.</summary>
-    public HashSet<uint> Tracked { get; } = [];
+    /// <summary>Gets how the games saved as tracked are tracked, by application id.</summary>
+    public Dictionary<uint, Tracking> Tracked { get; } = [];
 
     /// <summary>Gets or sets the saved custom tags.</summary>
     public CustomTagSet CustomTags { get; set; } = new();

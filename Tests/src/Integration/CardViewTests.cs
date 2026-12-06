@@ -114,7 +114,7 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
-    public void ACardMarksTrackedAndDismissedGamesBesideItsAppraisal()
+    public void ACardMarksTrackingAndDismissedGamesBesideItsAppraisal()
     {
         GameEntry entry = new(1, actions.Object);
         details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
@@ -122,19 +122,28 @@ public sealed class CardViewTests
         window.Show();
         page.Show([(entry, string.Empty)], "US", true);
         Dispatcher.UIThread.RunJobs();
-        Assert.False(Named<Border>("TrackedMark").Single().IsVisible);
+        Assert.False(Named<Border>("PriorityMark").Single().IsVisible);
+        Assert.False(Named<Border>("BackburnerMark").Single().IsVisible);
         Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
 
-        entry.IsTrackedByUser = true;
+        entry.SavedTracking = Tracking.Priority;
         entry.IsIgnored = true;
         entry.Appraisal = Appraisal.Like;
         Dispatcher.UIThread.RunJobs();
-        Border tracked = Named<Border>("TrackedMark").Single();
+        Border tracked = Named<Border>("PriorityMark").Single();
         Border appraisal = Named<Border>("Mark").Single();
         Assert.True(tracked.IsEffectivelyVisible);
+        Assert.False(Named<Border>("BackburnerMark").Single().IsVisible);
         Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
-        Assert.Equal("Tracked", ToolTip.GetTip(tracked));
+        Assert.Equal("Priority", ToolTip.GetTip(tracked));
         Assert.Equal(tracked.Bounds.Height, appraisal.Bounds.Height);
+
+        entry.SavedTracking = Tracking.Backburner;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tracked.IsVisible);
+        tracked = Named<Border>("BackburnerMark").Single();
+        Assert.True(tracked.IsEffectivelyVisible);
+        Assert.Equal("Backburner", ToolTip.GetTip(tracked));
 
         entry.Appraisal = null;
         Dispatcher.UIThread.RunJobs();
@@ -147,7 +156,7 @@ public sealed class CardViewTests
         Assert.Equal(trackedAt.Y, dismissedAt.Y);
         Assert.True(dismissedAt.X > trackedAt.X);
 
-        entry.IsTrackedByUser = false;
+        entry.SavedTracking = null;
         entry.IsIgnored = false;
         Dispatcher.UIThread.RunJobs();
         Assert.False(tracked.IsVisible);

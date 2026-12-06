@@ -349,7 +349,7 @@ public sealed class FilterViewsTests
         library.Release.Shortcuts.Single(x => x.Label == "This year").ToggleCommand.Execute(null);
         library.Price.MaximumText = "20";
         library.Traits.Choices.Single(x => x.Name == "Cooperative").ExcludeCommand.Execute(null);
-        library.Hide(GameOwnership.Tracked);
+        library.Hide(GameOwnership.Backburner);
         TagChoice("Puzzle").ExcludeCommand.Execute(null);
 
         Views.SaveCommand.Execute(null);
@@ -361,7 +361,7 @@ public sealed class FilterViewsTests
         Assert.Equal(new ReleaseWindow { Period = ReleasePeriod.ThisYear }, saved.Release);
         Assert.Equal(new NumberRange { Maximum = 20 }, saved.Price);
         Assert.Equal(GameTraits.CoOp, saved.ExcludedTraits);
-        Assert.Equal(GameOwnership.Tracked, saved.ExcludedOwnership);
+        Assert.Equal(GameOwnership.Backburner, saved.ExcludedOwnership);
         Assert.Equal([Tag(2, "Puzzle")], saved.ExcludedTags);
 
         library.ClearFilters();

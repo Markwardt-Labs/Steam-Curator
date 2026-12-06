@@ -14,7 +14,7 @@ public sealed class ViewStoreTests : IDisposable
         FilterSet filters = new()
         {
             IncludedOwnership = GameOwnership.Owned | GameOwnership.Shared,
-            ExcludedOwnership = GameOwnership.Tracked,
+            ExcludedOwnership = GameOwnership.Backburner,
             IncludedTags = [new() { Id = 1, Name = "Action" }],
             ExcludedTags = [new() { Id = 3, Name = "Horror" }],
             IncludedCustomTags = [2, 5],

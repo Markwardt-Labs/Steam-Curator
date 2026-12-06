@@ -45,7 +45,7 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Track` or `Untrack`, `Dismiss` or `Undismiss` for a game without an
+press the Menu key: the menu has `Appraise`, `Track`, `Dismiss` or `Undismiss` for a game without an
 appraisal, and `Tag`. The information screen has buttons to appraise, track and dismiss.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
@@ -54,13 +54,13 @@ the grid. All are the same height, so long names, tags and descriptions are cut 
 
 The filters decide which games it holds and, unless you choose a sort, how they are ordered:
 
-| `Status`, `Appraisal` and custom tags | Shows | Order |
+| `Status`, `Tracking`, `Appraisal` and custom tags | Shows | Order |
 | --- | --- | --- |
-| No `+` status or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
+| No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Tracked` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
+| `+` on `Priority`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
-| A `+` custom tag, without `+` status | The games you have tagged | Highest rated first |
+| A `+` custom tag, without `+` status or tracking level | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
@@ -146,7 +146,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned`, `Shared`, `Tracked` and `Dismissed` games to show or hide | |
+| `Status` | `Owned`, `Shared` and `Dismissed` games to show or hide | |
+| `Tracking` | `Priority` and `Backburner` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -276,8 +277,8 @@ Use `Appraise` in a game's card menu, or the appraisal button on its information
 owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
-icon to see its name. Beside it, to its left, a blue bookmark marks a tracked game and a grey crossed circle a
-dismissed one.
+icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, blue pause bars a `Backburner`
+game and a grey crossed circle a dismissed one.
 
 | Appraisal | Icon |
 | --- | --- |
@@ -353,17 +354,18 @@ to return to the games.
 
 ## Tracking
 
-`Track` in a card's menu, or the `Track` button on the information screen, says a game is one you are interested in.
-`Untrack`, or the button again, undoes it. `+` on `Tracked` under `Status` lists your tracked games.
+`Track` in a card's menu, or the tracking button on the information screen, says a game is one you are interested in,
+and how much: `Priority` for those you want to get to soon, `Backburner` for those that can wait. `No tracking` stops
+tracking it, and choosing the other level changes it. `+` on a level under `Tracking` lists the games tracked at it,
+and `+` on both lists every tracked game. A game's menu ticks its level, and the button shows it, coloured by it.
 
 A game you do not own is also put on your Steam wishlist when you track it, and taken off it when you untrack it,
 right away. Games you own, which Steam does not wishlist, are only tracked in this app. Games already on your
-wishlist count as tracked, so untracking one takes it off the wishlist. There is no other way to change the
+wishlist count as tracked on the `Backburner`, so `No tracking` takes one off the wishlist. There is no other way to change the
 wishlist from the app. A game you untrack, or whose appraisal no longer passes the filter, stays on screen until
 you change filters or leave the list.
 
-A tracked game's card shows a bookmark in its corner, and its menu offers `Untrack` for it and `Track` otherwise.
-The `Appraise` and `Tag` submenus tick what the game has.
+A tracked game's card shows a mark in its corner, and the `Appraise`, `Track` and `Tag` submenus tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
 Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No appraisal` leaves tracking as it

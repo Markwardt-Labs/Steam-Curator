@@ -111,13 +111,13 @@ public sealed class OwnershipFilteringTests
         library.Show(GameOwnership.Shared);
         Assert.Equal(["Borrowed and wanted", "Borrowed"], Names());
 
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         Assert.Equal(["Wanted", "Borrowed and wanted"], Names());
 
         library.Show(GameOwnership.Owned | GameOwnership.Shared);
         Assert.Equal(["Borrowed and wanted", "Borrowed", "Mine"], Names());
 
-        library.Show(GameOwnership.Owned | GameOwnership.Tracked);
+        library.Show(GameOwnership.Owned | GameOwnership.Backburner);
         Assert.Equal(["Wanted", "Borrowed and wanted", "Mine"], Names());
         Assert.Equal(2, library.ChosenFilterCount);
     }
@@ -128,10 +128,10 @@ public sealed class OwnershipFilteringTests
         await Open();
         library.Show(GameOwnership.Shared);
 
-        library.Hide(GameOwnership.Tracked);
+        library.Hide(GameOwnership.Backburner);
 
         Assert.Equal(["Borrowed"], Names());
-        Assert.Equal("Shared, no Tracked", library.Ownership.Summary);
+        Assert.Equal("Shared, no Backburner", library.Ownership.Summary);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class OwnershipFilteringTests
         await Open();
 
         library.Hide(GameOwnership.Owned);
-        library.Hide(GameOwnership.Tracked);
+        library.Hide(GameOwnership.Backburner);
         await library.Searching;
 
         Assert.Equal(["Borrowed", "Stranger", "Dismissed"], Names());
@@ -304,7 +304,7 @@ public sealed class OwnershipFilteringTests
         await Open();
         library.Hide(GameOwnership.Owned);
         library.Hide(GameOwnership.Shared);
-        library.Hide(GameOwnership.Tracked);
+        library.Hide(GameOwnership.Backburner);
 
         await library.Recommendations.FindCommand.ExecuteAsync(null);
 

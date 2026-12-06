@@ -1,6 +1,9 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>Which games are shown by how they stand with the account: any of those included, and none of those excluded.</summary>
+/// <summary>
+/// Which games are shown by how they stand with the account and how the user tracks them: any of those included, and none of
+/// those excluded.
+/// </summary>
 internal interface IOwnershipFilter : INotifyPropertyChanged
 {
     /// <summary>Raised when the user changes a choice.</summary>
@@ -8,6 +11,12 @@ internal interface IOwnershipFilter : INotifyPropertyChanged
 
     /// <summary>Gets the choices offered, whose ids are <see cref="GameOwnership"/> values.</summary>
     IReadOnlyList<ITagChoice> Choices { get; }
+
+    /// <summary>Gets those choices that are about how a game stands with the account.</summary>
+    IReadOnlyList<ITagChoice> StatusChoices { get; }
+
+    /// <summary>Gets those choices that are about how a game is tracked.</summary>
+    IReadOnlyList<ITagChoice> TrackingChoices { get; }
 
     /// <summary>Gets what games must have at least one of, or none for any game.</summary>
     GameOwnership Included { get; }
@@ -20,6 +29,12 @@ internal interface IOwnershipFilter : INotifyPropertyChanged
 
     /// <summary>Gets a short wording of what is chosen, or nothing.</summary>
     string Summary { get; }
+
+    /// <summary>Gets a short wording of what is chosen among the status choices, or nothing.</summary>
+    string StatusSummary { get; }
+
+    /// <summary>Gets a short wording of what is chosen among the tracking choices, or nothing.</summary>
+    string TrackingSummary { get; }
 
     /// <summary>Chooses these in place of what was chosen, without raising <see cref="Changed"/>.</summary>
     /// <param name="included">What games must have at least one of.</param>
@@ -41,7 +56,9 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        Choices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Dismissed, "Dismissed")];
+        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Dismissed, "Dismissed")];
+        TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Backburner, "Backburner")];
+        Choices = [.. StatusChoices, .. TrackingChoices];
     }
 
     /// <inheritdoc />
@@ -49,6 +66,12 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
 
     /// <inheritdoc />
     public IReadOnlyList<ITagChoice> Choices { get; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ITagChoice> StatusChoices { get; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ITagChoice> TrackingChoices { get; }
 
     /// <inheritdoc />
     public GameOwnership Included => Combine(x => x.IsIncluded);
@@ -60,7 +83,13 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     public int ChosenCount => Choices.Count(x => x.IsIncluded || x.IsExcluded);
 
     /// <inheritdoc />
-    public string Summary => string.Join(", ", Choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"no {x.Name}"));
+    public string Summary => Summarize(Choices);
+
+    /// <inheritdoc />
+    public string StatusSummary => Summarize(StatusChoices);
+
+    /// <inheritdoc />
+    public string TrackingSummary => Summarize(TrackingChoices);
 
     /// <inheritdoc />
     public void Choose(GameOwnership included, GameOwnership excluded)
@@ -104,7 +133,12 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     {
         OnPropertyChanged(nameof(ChosenCount));
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(StatusSummary));
+        OnPropertyChanged(nameof(TrackingSummary));
     }
+
+    private string Summarize(IEnumerable<ITagChoice> choices)
+        => string.Join(", ", choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"no {x.Name}"));
 
     private GameOwnership Combine(Func<ITagChoice, bool> isChosen)
         => Choices.Where(isChosen).Aggregate(GameOwnership.None, (ownership, x) => ownership | (GameOwnership)x.Id);

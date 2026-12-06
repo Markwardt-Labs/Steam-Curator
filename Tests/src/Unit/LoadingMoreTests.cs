@@ -108,7 +108,7 @@ public sealed class LoadingMoreTests
         await Open(60);
         ReachEnd();
 
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
 
         Assert.Equal(24, library.Page.Cards.Count);
         ReachEnd();
@@ -121,10 +121,10 @@ public sealed class LoadingMoreTests
     {
         test.Wishlist.AddRange(Ids(101, 30));
         await Open(0);
-        library.Show(GameOwnership.Tracked);
+        library.Show(GameOwnership.Backburner);
         uint[] first = Shown();
 
-        await library.Page.Cards[3].Entry.ToggleTrackedCommand.ExecuteAsync(null);
+        await library.Page.Cards[3].Entry.TrackCommand.ExecuteAsync(null);
         ReachEnd();
 
         Assert.Equal(30, library.Page.Cards.Count);
@@ -168,7 +168,7 @@ public sealed class LoadingMoreTests
     {
         // Enough games left out that one request cannot fill six rows.
         test.Wishlist.AddRange(Ids(1, 10));
-        test.Defaults = new() { ExcludedOwnership = GameOwnership.Tracked };
+        test.Defaults = new() { ExcludedOwnership = GameOwnership.Backburner };
         await Open(0);
         await library.Searching;
 
