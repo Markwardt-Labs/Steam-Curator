@@ -58,8 +58,8 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 | --- | --- | --- |
 | No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Priority`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
-| Only `Appraisal` set | Your appraised games | Highest rated first |
+| `+` on `Appraised`, `Priority`, `Backburner` or `Dismissed`, alone or with others | Your appraised, tracked or dismissed games, and those of your library | Highest rated first |
+| Only `Appraisal` set | Your appraised games, within that range | Highest rated first |
 | A `+` custom tag, without `+` status or tracking level | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
@@ -146,7 +146,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned`, `Shared` and `Dismissed` games to show or hide | |
+| `Status` | `Owned`, `Shared`, `Appraised` and `Dismissed` games to show or hide | |
 | `Tracking` | `Priority` and `Backburner` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |

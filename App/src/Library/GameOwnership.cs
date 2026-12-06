@@ -20,5 +20,8 @@ internal enum GameOwnership
     Dismissed = 8,
 
     /// <summary>Tracked as a priority.</summary>
-    Priority = 16
+    Priority = 16,
+
+    /// <summary>Appraised by the user.</summary>
+    Appraised = 32
 }
