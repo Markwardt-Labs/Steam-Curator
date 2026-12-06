@@ -895,9 +895,10 @@ public sealed class LibraryViewTests
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
         Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
+        Assert.Equal("Untrack", items[1].Header);
         Choose(appraisals[1]);
-        Choose(items[1]);
 
+        // Appraising a tracked game untracks it.
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
         Assert.Equal("Track", items[1].Header);

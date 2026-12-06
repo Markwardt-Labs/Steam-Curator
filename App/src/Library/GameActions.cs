@@ -18,7 +18,7 @@ internal interface IGameActions
 
     /// <summary>
     /// Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it, and appraising it
-    /// anything else, or removing a Dislike or Hate, stops ignoring it.
+    /// anything else, or removing a Dislike or Hate, stops ignoring it. Appraising a tracked game also stops tracking it.
     /// </summary>
     /// <param name="entry">The game.</param>
     /// <param name="appraisal">The appraisal, or null to remove it.</param>

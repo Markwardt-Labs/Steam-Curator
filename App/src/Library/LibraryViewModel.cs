@@ -465,16 +465,24 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Tags.Name(tagId);
 
     /// <inheritdoc />
-    public async Task ToggleTracked(IGameEntry entry)
+    public Task ToggleTracked(IGameEntry entry)
+        => IsEditable ? SetTracked(entry, !entry.IsTracked, entry.IsTracked ? "Still tracked. " : "Not tracked. ") : Task.CompletedTask;
+
+    // Tracks a game or stops tracking it, with the wishlist changed first where it applies, since Steam may refuse that.
+    private async Task SetTracked(IGameEntry entry, bool target, string failure)
     {
-        if (session is not SteamSession current || !areTrackedLoaded || !IsEditable)
+        if (session is not SteamSession current || !areTrackedLoaded)
         {
             return;
         }
 
-        bool target = !entry.IsTracked;
         bool wishlisted = target && (entry.WishlistsWhenTracked || entry.IsWishlisted);
-        string failure = target ? "Not tracked. " : "Still tracked. ";
+        if (wishlisted != entry.IsWishlisted && !IsEditable)
+        {
+            ErrorMessage = $"{entry.Name}: {failure}Steam cannot be changed yet.";
+            return;
+        }
+
         if (wishlisted != entry.IsWishlisted && (!await SetWishlisted(entry, wishlisted, failure) || entry.IsWishlisted != wishlisted))
         {
             return;
@@ -599,6 +607,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (await Record(entry, appraisal) && isIgnored is bool wantsIgnored)
         {
             await FollowAppraisal(entry, wantsIgnored);
+        }
+
+        // An appraised game is no longer one the user is waiting to judge.
+        if (appraisal is not null && entry.Appraisal == appraisal && entry.IsTracked)
+        {
+            string? earlier = ErrorMessage;
+            await SetTracked(entry, false, "Appraised, but still tracked. ");
+            ErrorMessage ??= earlier;
         }
     }
 

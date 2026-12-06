@@ -314,6 +314,66 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task AppraisingATrackedOwnedGameUntracksIt()
+    {
+        test.Tracked.Add(1);
+        await OpenLibrary(Owned(1, "Alpha", 1));
+        IGameEntry game = library.Games[0];
+        Assert.True(game.IsTracked);
+
+        await game.AppraiseCommand.ExecuteAsync(Appraisal.Like);
+
+        Assert.False(game.IsTracked);
+        Assert.Equal(Appraisal.Like, game.Appraisal);
+        Assert.Empty(test.Tracked);
+        test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AppraisingAWishlistedGameTakesItOffTheWishlist()
+    {
+        await Open();
+        library.Show(GameOwnership.Tracked);
+        IGameEntry game = library.Games.Single(x => x.AppId == 3);
+
+        await game.AppraiseCommand.ExecuteAsync(Appraisal.Dislike);
+
+        test.Account.Verify(x => x.SetWishlisted(test.Web, 3, false, It.IsAny<CancellationToken>()), Times.Once);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 3, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsTracked);
+        Assert.False(game.IsWishlisted);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RemovingAnAppraisalLeavesTheTrackingAlone()
+    {
+        test.Tracked.Add(1);
+        await OpenLibrary(Owned(1, "Alpha", 1));
+
+        await library.Games[0].AppraiseCommand.ExecuteAsync(null);
+
+        Assert.True(library.Games[0].IsTracked);
+        Assert.Equal([1u], test.Tracked);
+    }
+
+    [Fact]
+    public async Task ARefusedUntrackingKeepsTheAppraisalAndSaysSo()
+    {
+        test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamStoreException("Refused."));
+        await Open();
+        library.Show(GameOwnership.Tracked);
+        IGameEntry game = library.Games.Single(x => x.AppId == 3);
+
+        await game.AppraiseCommand.ExecuteAsync(Appraisal.Love);
+
+        Assert.Equal(Appraisal.Love, game.Appraisal);
+        Assert.True(game.IsTracked);
+        Assert.Equal("Gamma: Appraised, but still tracked. Refused.", library.ErrorMessage);
+    }
+
+    [Fact]
     public async Task ARefusedWishlistChangeLeavesTheGameAsItWas()
     {
         test.Account.Setup(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))

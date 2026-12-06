@@ -365,6 +365,10 @@ you change filters or leave the list.
 A tracked game's card shows a bookmark in its corner, and its menu offers `Untrack` for it and `Track` otherwise.
 The `Appraise` and `Tag` submenus tick what the game has.
 
+Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
+Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No appraisal` leaves tracking as it
+is.
+
 If Steam refuses the wishlist change, the game keeps the tracking it had and a message says so. The choice and
 button are disabled until Steam has accepted the sign in, and when your wishlist and ignored games or your tracked
 games have never been read.
