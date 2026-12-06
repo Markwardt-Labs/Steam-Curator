@@ -6,6 +6,9 @@ internal enum Tracking
     /// <summary>Wanted, but not soon.</summary>
     Backburner = 1,
 
+    /// <summary>Wanted, with no hurry either way.</summary>
+    Tracked = 2,
+
     /// <summary>Wanted soon, ahead of the rest.</summary>
-    Priority = 2
+    Priority = 3
 }

@@ -10,6 +10,11 @@
             IsVisible="{Binding IsPriority}" ToolTip.Tip="Priority" AutomationProperties.Name="Priority">
       <Path Width="16" Height="16" Fill="#F5A623" Data="M3,1 H5 V15 H3 Z M5,1 H13 L11,4.5 L13,8 H5 Z" />
     </Border>
+    <Border Name="TrackedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}"
+            ToolTip.Tip="Tracked" AutomationProperties.Name="Tracked">
+      <Path Width="16" Height="16" Fill="#5CC48A" Data="M3,1 H13 V15 L8,11 L3,15 Z" />
+    </Border>
     <Border Name="BackburnerMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
             IsVisible="{Binding IsBackburner}" ToolTip.Tip="Backburner" AutomationProperties.Name="Backburner">
       <Path Width="16" Height="16" Fill="#6FA8DC" Data="M3,2 H7 V14 H3 Z M9,2 H13 V14 H9 Z" />

@@ -58,7 +58,7 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 | --- | --- | --- |
 | No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Priority`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
+| `+` on `Priority`, `Tracked`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
 | A `+` custom tag, without `+` status or tracking level | The games you have tagged | Highest rated first |
 
@@ -86,13 +86,14 @@ order above. Games that are equal are listed by name.
 | Sort | First | Last |
 | --- | --- | --- |
 | `Appraisal` | `Favorite`, then down to `Hate` | Unappraised |
+| `Tracking` | `Priority`, then `Tracked`, then `Backburner` | Untracked |
 | `Rating` | Highest rated | Unreviewed |
 | `Last played` | Most recently played | Never played |
 | `Release date` | Newest, or soonest under `Upcoming` | Without a date |
 | `Alphabetical` | A to Z | |
 
-A sort never hides a game. Steam's store knows nothing of your appraisals or playtime, so when the games come from
-the store, `Appraisal` lists your appraised games first and `Last played` the games you have played, those that pass
+A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
+the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last played` the games you have played, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
 Where the games come from the store, it does the ordering:
@@ -147,7 +148,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
 | `Status` | `Owned`, `Shared` and `Dismissed` games to show or hide | |
-| `Tracking` | `Priority` and `Backburner` games to show or hide | |
+| `Tracking` | `Priority`, `Tracked` and `Backburner` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -277,7 +278,7 @@ Use `Appraise` in a game's card menu, or the appraisal button on its information
 owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
-icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, blue pause bars a `Backburner`
+icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
 game and a grey crossed circle a dismissed one.
 
 | Appraisal | Icon |
@@ -355,9 +356,9 @@ to return to the games.
 ## Tracking
 
 `Track` in a card's menu, or the tracking button on the information screen, says a game is one you are interested in,
-and how much: `Priority` for those you want to get to soon, `Backburner` for those that can wait. `No tracking` stops
-tracking it, and choosing the other level changes it. `+` on a level under `Tracking` lists the games tracked at it,
-and `+` on both lists every tracked game. A game's menu ticks its level, and the button shows it, coloured by it.
+and how much: `Priority` for those you want to get to soon, `Backburner` for those that can wait and `Tracked` for those in between. `No tracking` stops
+tracking it, and choosing another level changes it. `+` on a level under `Tracking` lists the games tracked at it,
+and `+` on all three lists every tracked game. A game's menu ticks its level, and the button shows it, coloured by it.
 
 A game you do not own is also put on your Steam wishlist when you track it, and taken off it when you untrack it,
 right away. Games you own, which Steam does not wishlist, are only tracked in this app. Games already on your

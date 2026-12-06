@@ -20,5 +20,8 @@ internal enum GameOwnership
     Dismissed = 8,
 
     /// <summary>Tracked as a priority.</summary>
-    Priority = 16
+    Priority = 16,
+
+    /// <summary>Tracked between the backburner and a priority.</summary>
+    Tracked = 32
 }

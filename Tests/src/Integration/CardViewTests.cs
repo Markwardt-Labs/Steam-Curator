@@ -138,6 +138,13 @@ public sealed class CardViewTests
         Assert.Equal("Priority", ToolTip.GetTip(tracked));
         Assert.Equal(tracked.Bounds.Height, appraisal.Bounds.Height);
 
+        entry.SavedTracking = Tracking.Tracked;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(tracked.IsVisible);
+        tracked = Named<Border>("TrackedMark").Single();
+        Assert.True(tracked.IsEffectivelyVisible);
+        Assert.Equal("Tracked", ToolTip.GetTip(tracked));
+
         entry.SavedTracking = Tracking.Backburner;
         Dispatcher.UIThread.RunJobs();
         Assert.False(tracked.IsVisible);

@@ -354,6 +354,10 @@
     <Setter Property="Background" Value="#3D6C8D" />
     <Setter Property="Foreground" Value="White" />
   </Style>
+  <Style Selector="Button.action.track.tracked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2F7D5B" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
   <Style Selector="Button.action.track.priority /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#9A6A14" />
     <Setter Property="Foreground" Value="White" />

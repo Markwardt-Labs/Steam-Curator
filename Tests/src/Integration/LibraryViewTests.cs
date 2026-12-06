@@ -64,7 +64,7 @@ public sealed class LibraryViewTests
 
         ItemsControl levels = Sidebar<ItemsControl>("TrackingList");
         Assert.True(levels.IsEffectivelyVisible);
-        Assert.Equal(["Priority", "Backburner"], Texts(levels).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Priority", "Tracked", "Backburner"], Texts(levels).Where(x => x is not ("+" or "−" or null)));
 
         Click(Ownership("include", "Priority", "TrackingList"));
         Assert.Equal(GameOwnership.Priority, library.Ownership.Included);
@@ -335,13 +335,13 @@ public sealed class LibraryViewTests
         Expand(filters, "SortSection");
         ItemsControl list = filters.FindControl<ItemsControl>("SortList")!;
         List<Button> choices = list.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(["Appraisal", "Rating", "Last played", "Release date", "Alphabetical"], choices.Select(x => (string?)x.Content));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last played", "Release date", "Alphabetical"], choices.Select(x => (string?)x.Content));
         Assert.NotEqual("Beta", library.Games[1].Name);
 
-        Click(choices[4]);
+        Click(choices[5]);
 
         Assert.Equal(["Alpha", "Beta", "Filler 01"], library.Games.Take(3).Select(x => x.Name));
-        Assert.Contains("active", choices[4].Classes);
+        Assert.Contains("active", choices[5].Classes);
 
         Click(Find<Button>("RecommendButton"));
         Assert.False(filters.FindControl<Expander>("SortSection")!.IsEffectivelyVisible);
@@ -920,7 +920,7 @@ public sealed class LibraryViewTests
         Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
         List<MenuItem> levels = OpenSubmenu(items[1]);
-        Assert.Equal(["Priority", "Backburner", "No tracking"], levels.Select(x => x.Header));
+        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking"], levels.Select(x => x.Header));
         Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         Choose(levels[0]);
         test.TrackedStore.Verify(x => x.Set("user", 2, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
@@ -974,7 +974,7 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         MenuItem track = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Track"));
         List<MenuItem> levels = OpenSubmenu(track);
-        Choose(levels[1]);
+        Choose(levels[2]);
         Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         test.TrackedStore.Verify(x => x.Set("user", It.IsAny<uint>(), Tracking.Backburner, It.IsAny<CancellationToken>()), Times.Once);
         test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);

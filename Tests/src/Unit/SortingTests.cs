@@ -42,6 +42,36 @@ public sealed class SortingTests
     }
 
     [Fact]
+    public async Task SortingByTrackingListsThePrioritiesFirstThenTrackedThenTheBackburner()
+    {
+        test.Tracked[3] = Tracking.Priority;
+        test.Tracked[1] = Tracking.Tracked;
+        test.Tracked[4] = Tracking.Priority;
+        await Open();
+        library.Show(GameOwnership.Priority | GameOwnership.Tracked | GameOwnership.Backburner);
+
+        Sort("Tracking");
+
+        Assert.Equal(["Delta", "Gamma", "Alpha", "Beta", "Epsilon"], Names());
+        Assert.Equal("Tracking", library.Sort.Summary);
+    }
+
+    [Fact]
+    public async Task SortingByTrackingListsTheTrackedGamesAndThenTheStores()
+    {
+        test.Wishlist.Clear();
+        test.Tracked[2] = Tracking.Tracked;
+        test.Tracked[5] = Tracking.Priority;
+        Find(3, 4, 2, 1);
+        await Open();
+
+        Sort("Tracking");
+        await library.Searching;
+
+        Assert.Equal(["Epsilon", "Beta", "Delta", "Alpha"], Names());
+    }
+
+    [Fact]
     public async Task PressingTheChosenSortAgainGoesBackToTheOrderTheFiltersDecide()
     {
         await OpenWishlist();

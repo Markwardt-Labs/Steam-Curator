@@ -7,7 +7,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void OffersEveryKind()
     {
-        Assert.Equal(["Owned", "Shared", "Dismissed", "Priority", "Backburner"], filter.Choices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Dismissed", "Priority", "Tracked", "Backburner"], filter.Choices.Select(x => x.Name));
         Assert.True(filter.Matches(GameOwnership.None));
         Assert.Empty(filter.Summary);
     }
@@ -16,7 +16,7 @@ public sealed class OwnershipFilterTests
     public void SplitsItsChoicesIntoStatusAndTrackingLevels()
     {
         Assert.Equal(["Owned", "Shared", "Dismissed"], filter.StatusChoices.Select(x => x.Name));
-        Assert.Equal(["Priority", "Backburner"], filter.TrackingChoices.Select(x => x.Name));
+        Assert.Equal(["Priority", "Tracked", "Backburner"], filter.TrackingChoices.Select(x => x.Name));
     }
 
     [Fact]

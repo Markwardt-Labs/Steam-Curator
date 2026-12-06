@@ -19,5 +19,8 @@ internal enum GameSort
     ReleaseDate,
 
     /// <summary>By name.</summary>
-    Alphabetical
+    Alphabetical,
+
+    /// <summary>Highest tracking level first, untracked games last.</summary>
+    Tracking
 }

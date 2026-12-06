@@ -36,7 +36,7 @@ anything else searches the store. Excluding a status does not ask for games of t
 filters the store's matches.
 
 A sort hides nothing, so it does not change where the games come from. The store does the ordering of its own
-matches, except by appraisal and playtime, which only this machine knows: a search ordered by either is led by the
+matches, except by appraisal, tracking and playtime, which only this machine knows: a search ordered by any is led by the
 games this machine knows them of, followed by the store's matches without repeating any. Listing only those games
 was rejected, since choosing an order would then hide games. Without a chosen sort the filters pick the order most
 useful for what they ask for, which is why no sort is itself a choice. A sort is kept in views like a filter but is
@@ -181,7 +181,7 @@ Steam for having been played elsewhere, which is no dislike.
 ## Tracking over the wishlist
 
 Steam's wishlist cannot hold a game the account owns, so it cannot be what the user means by being interested in a
-game. Tracking, which has a level of backburner or priority, is the user's own record, kept on this machine, and the wishlist follows it for games that are not
+game. Tracking, which has a level of backburner, tracked or priority, is the user's own record, kept on this machine, and the wishlist follows it for games that are not
 owned, so that Steam's own pages show them too. A game on the wishlist counts as tracked on the backburner even without the record, so
 the existing wishlist is not lost to the change and untracking it takes it off. The wishlist is never changed by
 anything but tracking, so the app has no wishlist control of its own.

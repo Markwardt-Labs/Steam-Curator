@@ -13,12 +13,13 @@ public sealed class TrackedStoreTests : IDisposable
     {
         await store.Set("User", 620, Tracking.Priority, TestContext.Current.CancellationToken);
         await store.Set("User", 10, Tracking.Backburner, TestContext.Current.CancellationToken);
+        await store.Set("User", 5, Tracking.Tracked, TestContext.Current.CancellationToken);
         await store.Set("User", 620, Tracking.Priority, TestContext.Current.CancellationToken);
         await store.Set("other", 7, Tracking.Backburner, TestContext.Current.CancellationToken);
 
         IReadOnlyDictionary<uint, Tracking> saved = await Create().Load("user", TestContext.Current.CancellationToken);
 
-        Assert.Equal(new Dictionary<uint, Tracking> { [10] = Tracking.Backburner, [620] = Tracking.Priority }, saved);
+        Assert.Equal(new Dictionary<uint, Tracking> { [5] = Tracking.Tracked, [10] = Tracking.Backburner, [620] = Tracking.Priority }, saved);
         Assert.Equal(Tracking.Backburner, Assert.Single(await store.Load("other", TestContext.Current.CancellationToken)).Value);
     }
 

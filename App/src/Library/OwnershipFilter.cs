@@ -57,7 +57,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     public OwnershipFilter()
     {
         StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Dismissed, "Dismissed")];
-        TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Backburner, "Backburner")];
+        TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Backburner, "Backburner")];
         Choices = [.. StatusChoices, .. TrackingChoices];
     }
 

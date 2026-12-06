@@ -29,6 +29,7 @@ internal sealed class SortChoice : ObservableObject, ISortChoice
         Choices =
         [
             Offer(GameSort.Appraisal, "Appraisal"),
+            Offer(GameSort.Tracking, "Tracking"),
             Offer(GameSort.Rating, "Rating"),
             Offer(GameSort.LastPlayed, "Last played"),
             Offer(GameSort.ReleaseDate, "Release date"),

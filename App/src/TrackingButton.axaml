@@ -6,10 +6,12 @@
              x:DataType="app:IGameEntry">
   <!-- A menu and not a drop down list, for the same reason as the appraisal button. -->
   <Button Name="Choose" Classes="action track" Classes.backburner="{Binding IsBackburner}" Classes.priority="{Binding IsPriority}"
+          Classes.tracked="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}"
           Content="{Binding TrackText}" IsEnabled="{Binding CanTrack}" ToolTip.Tip="How you track it">
     <Button.Flyout>
       <MenuFlyout>
         <MenuItem Header="Priority" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}" />
+        <MenuItem Header="Tracked" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Tracked}" />
         <MenuItem Header="Backburner" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}" />
         <Separator />
         <MenuItem Header="No tracking" Command="{Binding TrackCommand}" />

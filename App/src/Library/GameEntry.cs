@@ -217,6 +217,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
         | (IsBackburner ? GameOwnership.Backburner : GameOwnership.None) | (IsPriority ? GameOwnership.Priority : GameOwnership.None)
+        | (Tracking == Markwardt.SteamCurator.Tracking.Tracked ? GameOwnership.Tracked : GameOwnership.None)
         | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
 
     /// <inheritdoc />

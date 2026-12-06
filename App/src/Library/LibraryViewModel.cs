@@ -380,16 +380,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // machine has. Everything else is searched for in the store.
     private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0;
 
-    // The store knows nothing of appraisals or playtime, so a search ordered by either is led by the games this machine knows
-    // them of, ahead of the store's matches.
-    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.LastPlayed;
+    // The store knows nothing of appraisals, tracking or playtime, so a search ordered by any of them is led by the games this
+    // machine knows them of, ahead of the store's matches.
+    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed;
 
     // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
-    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Backburner | GameOwnership.Priority | GameOwnership.Dismissed)) == GameOwnership.None;
+    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Backburner | GameOwnership.Tracked | GameOwnership.Priority | GameOwnership.Dismissed)) == GameOwnership.None;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
@@ -1421,6 +1421,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Sort.Value switch
         {
             GameSort.Appraisal => games.OrderByDescending(x => x.Appraisal is Appraisal appraisal ? (int)appraisal : 0),
+            GameSort.Tracking => games.OrderByDescending(x => x.Tracking is Tracking level ? (int)level : 0),
             GameSort.Rating => ByRating(games),
             GameSort.LastPlayed => ByLastPlayed(games),
             GameSort.ReleaseDate => Release.Value.Period == ReleasePeriod.Upcoming
@@ -1462,7 +1463,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // Whether the order says something about a game that only this machine knows.
     private bool Leads(IGameEntry entry)
-        => Sort.Value == GameSort.Appraisal ? entry.Appraisal is not null : entry.Owned?.LastPlayed is not null;
+        => Sort.Value switch
+        {
+            GameSort.Appraisal => entry.Appraisal is not null,
+            GameSort.Tracking => entry.IsTracked,
+            _ => entry.Owned?.LastPlayed is not null
+        };
 
     // The games leading the search results, then what of the store's matches is shown and is not among them. Decided here
     // and now, since what belongs to the account can arrive after them.

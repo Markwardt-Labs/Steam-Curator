@@ -265,6 +265,7 @@ public sealed class LibraryViewModelTests
 
     [Theory]
     [InlineData("Backburner")]
+    [InlineData("Tracked")]
     [InlineData("Priority")]
     public async Task TrackingAGameThatIsNotOwnedWishlistsItAndKeepsTheLevel(string name)
     {
@@ -280,7 +281,7 @@ public sealed class LibraryViewModelTests
         Assert.True(game.IsWishlisted);
         Assert.Equal(level, game.Tracking);
         Assert.Equal(level.ToString(), game.TrackText);
-        Assert.Equal(level == Tracking.Priority ? GameOwnership.Priority : GameOwnership.Backburner, game.Ownership);
+        Assert.Equal(Enum.Parse<GameOwnership>(name), game.Ownership);
 
         await game.TrackCommand.ExecuteAsync(null);
 
@@ -361,6 +362,7 @@ public sealed class LibraryViewModelTests
 
     [Theory]
     [InlineData("Backburner")]
+    [InlineData("Tracked")]
     [InlineData("Priority")]
     public async Task AppraisingATrackedOwnedGameUntracksIt(string level)
     {
