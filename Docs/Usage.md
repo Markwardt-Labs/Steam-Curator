@@ -224,7 +224,7 @@ Click a game's card to open its information screen, which fills the window's wid
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
 `Appraise`, `Track` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
 and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
-and under both of them, across the whole width, the user reviews.
+and under both of them, across the whole width, the user reviews. Every game's screen opens at the top.
 
 ## Videos and screenshots
 

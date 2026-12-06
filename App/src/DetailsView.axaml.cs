@@ -11,6 +11,9 @@ internal sealed partial class DetailsView : UserControl
     {
         InitializeComponent();
         Scroller.SizeChanged += (_, args) => Gallery.Fit(args.NewSize.Height - topGap);
+
+        // The screen is kept for the next game rather than made anew, and would otherwise stay as the last was left.
+        DataContextChanged += (_, _) => Scroller.Offset = default;
     }
 
     private async void OpenStorePage(object? sender, RoutedEventArgs args)
