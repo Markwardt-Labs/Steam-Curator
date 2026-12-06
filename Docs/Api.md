@@ -29,7 +29,7 @@ questions as an `IViewPrompt`. `ICustomTags` holds the user's tags and which gam
 at a time, shows it once saved and then tells the library, which hands every entry its tags before the filter rereads
 the choices. It asks as an `IViewPrompt` too. `IGameDetails` is the state of an information screen,
 with an `IMediaGallery` for its videos and screenshots, an `IDescription` for its formatted description and an
-`IGameReviews` for its users' reviews, each an `IReviewItem`. `ISteamGuardPrompt` is both the
+`IGameReviews` for its users' reviews, an `IReviewColumn` of `IReviewItem`s for each verdict. `ISteamGuardPrompt` is both the
 `IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
 onto the UI thread.
 
@@ -76,8 +76,8 @@ chosen or the screen is left. Its view calls `Update` on a timer, which is when 
 errors are read, all on the UI thread. The screen's owner closes it, since a playing video would otherwise go on
 unseen.
 
-`IGameReviews` asks `ISteamStore` for a `StoreReviewPage` at a time, keeping those read for the present choices. A
-change of choice or a turn back cancels the page still on its way.
+Each `IReviewColumn` of `IGameReviews` asks `ISteamStore` for a `StoreReviewPage` of its verdict at a time, keeping
+those read. A turn back cancels the page still on its way.
 
 ## Failures and cancellation
 

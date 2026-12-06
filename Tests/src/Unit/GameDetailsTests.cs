@@ -104,11 +104,13 @@ public sealed class GameDetailsTests
 
         await details.Load(TestContext.Current.CancellationToken);
 
-        Assert.Single(details.Reviews.Items);
+        Assert.Single(details.Reviews.Positive.Items);
+        Assert.Single(details.Reviews.Negative.Items);
 
         details.Close();
 
-        Assert.Empty(details.Reviews.Items);
+        Assert.Empty(details.Reviews.Positive.Items);
+        Assert.Empty(details.Reviews.Negative.Items);
     }
 
     private ISetup<ISteamStore, Task<StoreGameDetails?>> Returns()

@@ -11,13 +11,4 @@ internal sealed record StoreReviewPage
 
     /// <summary>Gets the number of reviews that match, on all pages together.</summary>
     public int Total { get; init; }
-
-    /// <summary>Gets the store's wording of the verdict, only on a first page of every kind of review.</summary>
-    public string? ScoreLabel { get; init; }
-
-    /// <summary>Gets the number of matching reviews that recommend the game, counted where <see cref="ScoreLabel"/> is.</summary>
-    public int Positive { get; init; }
-
-    /// <summary>Gets the number of matching reviews that do not, counted where <see cref="ScoreLabel"/> is.</summary>
-    public int Negative { get; init; }
 }

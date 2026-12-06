@@ -341,12 +341,10 @@ public sealed class SteamStoreTests
             ]}}
             """, out _);
 
-        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Count = 10 }, TestContext.Current.CancellationToken);
+        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Kind = ReviewKind.Positive, Count = 10 }, TestContext.Current.CancellationToken);
 
         Assert.Equal("AoJ4+b/c=", page.Cursor);
         Assert.Equal(100, page.Total);
-        Assert.Equal("Very Positive", page.ScoreLabel);
-        Assert.Equal((90, 10), (page.Positive, page.Negative));
         StoreReview first = page.Reviews[0];
         Assert.Equal(
             new StoreReview
@@ -380,58 +378,31 @@ public sealed class SteamStoreTests
     }
 
     [Fact]
-    public async Task AsksForEveryReviewOfAllTimeByDefault()
+    public async Task AsksForTheMostHelpfulEnglishReviewsOfAllTime()
     {
         SteamStore store = Create("""{"response":{}}""", out FakeHttp http);
 
-        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Count = 10 }, TestContext.Current.CancellationToken);
+        StoreReviewPage page = await store.GetReviews(new() { AppId = 620, Kind = ReviewKind.Positive, Count = 10 }, TestContext.Current.CancellationToken);
 
         Assert.Empty(page.Reviews);
         Assert.StartsWith("https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json=", http.Requests[0].Url);
         Assert.Equal(
-            """{"appid":620,"filter":0,"review_type":0,"purchase_type":0,"languages":["english"],"filter_offtopic_activity":true,"num_per_page":10,"cursor":"*","day_range":0}""",
+            """{"appid":620,"filter":0,"review_type":1,"purchase_type":0,"languages":["english"],"filter_offtopic_activity":true,"num_per_page":10,"cursor":"*","day_range":0}""",
             Uri.UnescapeDataString(http.Requests[0].Url.Split("input_json=")[1]));
     }
 
     [Fact]
-    public async Task AsksForTheReviewsChosen()
+    public async Task AsksForTheVerdictAndThePageChosen()
     {
         SteamStore store = Create("""{"response":{}}""", out FakeHttp http);
-        DateTimeOffset since = DateTimeOffset.UtcNow.AddDays(-30);
 
-        await store.GetReviews(
-            new()
-            {
-                AppId = 620,
-                Count = 10,
-                Sort = ReviewSort.Funny,
-                Kind = ReviewKind.Negative,
-                Purchase = ReviewPurchase.Other,
-                IsAllLanguages = true,
-                Since = since,
-                MinimumHours = 2,
-                MaximumHours = 10,
-                IsSteamDeckOnly = true,
-                IncludesOffTopic = true,
-                Cursor = "a+b/c="
-            },
-            TestContext.Current.CancellationToken);
+        await store.GetReviews(new() { AppId = 620, Kind = ReviewKind.Negative, Count = 10, Cursor = "a+b/c=" }, TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("+", http.Requests[0].Url);
         using JsonDocument input = JsonDocument.Parse(Uri.UnescapeDataString(http.Requests[0].Url.Split("input_json=")[1]));
         JsonElement root = input.RootElement;
-        Assert.Equal(3, root.GetProperty("filter").GetInt32());
         Assert.Equal(2, root.GetProperty("review_type").GetInt32());
-        Assert.Equal(2, root.GetProperty("purchase_type").GetInt32());
-        Assert.Equal("all", root.GetProperty("languages")[0].GetString());
-        Assert.False(root.GetProperty("filter_offtopic_activity").GetBoolean());
-        Assert.Equal(since.ToUnixTimeSeconds(), root.GetProperty("date_range_start").GetInt64());
-        Assert.True(root.GetProperty("date_range_end").GetInt64() > since.ToUnixTimeSeconds());
-        Assert.Equal(2, root.GetProperty("playtime_min_hours").GetInt32());
-        Assert.Equal(10, root.GetProperty("playtime_max_hours").GetInt32());
-        Assert.True(root.GetProperty("primarily_steam_deck").GetBoolean());
         Assert.Equal("a+b/c=", root.GetProperty("cursor").GetString());
-        Assert.False(root.TryGetProperty("day_range", out _));
     }
 
     private SteamStore Create(string body, out FakeHttp http)

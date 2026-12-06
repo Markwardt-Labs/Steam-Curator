@@ -137,9 +137,14 @@ Windows has none. Animations are short videos, played with GStreamer like the tr
 Reviews are read when a game's screen is opened, apart from the rest of it, so that neither waits for or fails with
 the other. They are not saved, since they change constantly and are only read in passing.
 
-Steam reaches a page only through the one before, so the pages cannot be jumped between. Those already passed are
-kept while the choices stand, which makes going back free. An endless list was rejected for the same reason as for
-cards, and because it would leave the filters far behind.
+The positive and the negative reviews are read as two lists of their own, each the most helpful first, rather than
+as one list split afterwards, since a game's few negative reviews would otherwise be lost among its many positive
+ones. Each pages on its own. Steam reaches a page only through the one before, so the pages cannot be jumped
+between. Those already passed are kept, which makes going back free. An endless list was rejected for the same
+reason as for cards.
+
+The reviews have the whole width under the description and the facts, since two columns of text do not fit in the
+narrow column of facts.
 
 Any user may have written a review, so its links are only followed to Steam's own sites, lest it lead somewhere
 that poses as them.

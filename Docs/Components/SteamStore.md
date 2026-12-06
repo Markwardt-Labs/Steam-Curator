@@ -49,13 +49,12 @@ clients, so catalog requests can never carry the sign in.
 
 - They come from `IUserReviewsService/GetAppReviews`, which needs no key. The older `appreviews` address on the store
   only redirects.
-- Left out, `languages` means English, `purchase_type` Steam purchases, and `day_range`, which the most helpful
-  order alone takes, 30 days, so it is sent as 0 for all time. A period is chosen with `date_range_start` and
-  `date_range_end`, which only work together. Playtime limits apply to the hours at the time of review.
+- Only one verdict is asked for at a time (`review_type`), the most helpful first, English, Steam purchases and
+  without off-topic activity. Left out, the most helpful are only taken from the last 30 days, so `day_range` is
+  sent as 0 for all time.
 - Pages are reached only in turn, each answer's `cursor` leading to the next. Past the last review the answer is
   empty and repeats the cursor.
-- The verdict counts in `query_summary` come only on a first page that asks for every kind of review. The number of
-  matches is `total_matching`.
+- The number of matches is `total_matching`.
 - Reviewers are named by Steam id alone. Their text is the same BBCode as descriptions.
 - Anonymous answers may be cached for 10 minutes, and share a lower request limit.
 

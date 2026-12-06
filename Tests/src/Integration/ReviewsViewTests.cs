@@ -6,7 +6,6 @@ public sealed class ReviewsViewTests
     private readonly List<StoreReviewQuery> asked = [];
     private readonly LibraryViewModel library;
     private readonly MainWindow window;
-    private TaskCompletionSource<StoreReviewPage>? held;
 
     public ReviewsViewTests()
     {
@@ -17,7 +16,7 @@ public sealed class ReviewsViewTests
             .Returns((StoreReviewQuery query, CancellationToken _) =>
             {
                 asked.Add(query);
-                return held?.Task ?? Task.FromResult(Page(query.Cursor is null ? 1 : 2));
+                return Task.FromResult(Page(query.Kind, query.Cursor is null ? 1 : 2));
             });
         test.Library
             .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
@@ -36,54 +35,36 @@ public sealed class ReviewsViewTests
     [AvaloniaTheory]
     [InlineData(1000, 560)]
     [InlineData(1920, 1080)]
-    public void TheReviewsStandBesideTheDescriptionUnderTheFactsAndKeepTheirChoicesWithinTheColumn(int width, int height)
+    public void TheReviewsFillTheWidthUnderTheDescriptionAndFactsWithThePositiveBesideTheNegative(int width, int height)
     {
         window.Width = width;
         window.Height = height;
         Open();
         ReviewsView view = Reviews();
-        StackPanel side = Details().FindControl<StackPanel>("SideColumn")!;
-        Border facts = side.Children.OfType<Border>().Last();
+        Grid columns = Details().FindControl<Grid>("Columns")!;
+        ReviewColumnView positive = view.FindControl<ReviewColumnView>("PositiveColumn")!;
+        ReviewColumnView negative = view.FindControl<ReviewColumnView>("NegativeColumn")!;
 
-        Assert.True(Top(view, Details()) >= Top(facts, Details()) + facts.Bounds.Height);
-        Assert.Equal(side.Bounds.Width, view.Bounds.Width, 1.0);
-        Assert.Same(side, view.GetVisualAncestors().OfType<StackPanel>().First(x => x.Name == "SideColumn"));
-        UniformGrid filters = view.FindControl<UniformGrid>("ReviewFilters")!;
-        Assert.All(filters.Children.Where(x => x.IsVisible), x => Assert.True(x.Bounds.Right <= filters.Bounds.Width + 1));
-        Assert.Equal(10, view.FindControl<ItemsControl>("ReviewList")!.ItemCount);
-        Assert.Contains(view.GetVisualDescendants().OfType<DescriptionView>().First().GetVisualDescendants().OfType<SelectableTextBlock>(),
-            x => x.Inlines!.OfType<Run>().Any(run => run.Text!.StartsWith("Review 0 of page 1", StringComparison.Ordinal)));
+        Assert.True(Top(view, Details()) >= Top(columns, Details()) + columns.Bounds.Height);
+        Assert.Equal(columns.Bounds.Width, view.Bounds.Width, 1.0);
+        Assert.Equal(Top(positive, view), Top(negative, view), 1.0);
+        Assert.True(positive.TranslatePoint(new(positive.Bounds.Width, 0), view)!.Value.X <= negative.TranslatePoint(default, view)!.Value.X);
+        Assert.Equal(positive.Bounds.Width, negative.Bounds.Width, 1.0);
+        Assert.True(negative.TranslatePoint(new(negative.Bounds.Width, 0), view)!.Value.X <= view.Bounds.Width + 1);
+        Assert.Equal("POSITIVE REVIEWS", positive.FindControl<TextBlock>("ColumnHeading")!.Text);
+        Assert.Equal("NEGATIVE REVIEWS", negative.FindControl<TextBlock>("ColumnHeading")!.Text);
+        Assert.Equal(10, positive.FindControl<ItemsControl>("ReviewList")!.ItemCount);
+        Assert.Equal(10, negative.FindControl<ItemsControl>("ReviewList")!.ItemCount);
+        Assert.Contains(positive.GetVisualDescendants().OfType<DescriptionView>().First().GetVisualDescendants().OfType<SelectableTextBlock>(),
+            x => x.Inlines!.OfType<Run>().Any(run => run.Text!.StartsWith("Positive 0 of page 1", StringComparison.Ordinal)));
+        Assert.Contains(negative.GetVisualDescendants().OfType<DescriptionView>().First().GetVisualDescendants().OfType<SelectableTextBlock>(),
+            x => x.Inlines!.OfType<Run>().Any(run => run.Text!.StartsWith("Negative 0 of page 1", StringComparison.Ordinal)));
+        Assert.Empty(view.GetVisualDescendants().OfType<ComboBox>());
         window.Close();
     }
 
     [AvaloniaFact]
-    public void ChoosingInABoxReadsAgainAndResettingPutsTheBoxesBack()
-    {
-        Open();
-        ReviewsView view = Reviews();
-        ComboBox kind = view.FindControl<ComboBox>("ReviewKindBox")!;
-        Assert.Equal("All reviews", kind.SelectedItem);
-        Assert.False(view.FindControl<Button>("ReviewResetButton")!.IsVisible);
-
-        kind.SelectedIndex = 2;
-        view.FindControl<CheckBox>("ReviewDeckBox")!.IsChecked = true;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(ReviewKind.Negative, asked[^1].Kind);
-        Assert.True(asked[^1].IsSteamDeckOnly);
-        Assert.True(view.FindControl<Button>("ReviewResetButton")!.IsVisible);
-
-        library.Details!.Reviews.ResetCommand.Execute(null);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(0, kind.SelectedIndex);
-        Assert.False(view.FindControl<CheckBox>("ReviewDeckBox")!.IsChecked);
-        Assert.Equal(ReviewKind.All, asked[^1].Kind);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void TurningThePageShowsItFromTheTopOfTheReviews()
+    public void TurningOneColumnsPageShowsItFromTheTopOfTheReviewsAndLeavesTheOtherAlone()
     {
         Open();
         ReviewsView view = Reviews();
@@ -93,39 +74,14 @@ public sealed class ReviewsViewTests
         TextBlock heading = view.FindControl<TextBlock>("ReviewsHeading")!;
         Assert.True(Top(heading, scroller) < 0);
 
-        PagerView pager = view.FindControl<PagerView>("ReviewPager")!;
+        PagerView pager = view.FindControl<ReviewColumnView>("NegativeColumn")!.FindControl<PagerView>("ReviewPager")!;
         ClickOn(pager.FindControl<Button>("NextPageButton")!);
 
         Assert.Equal("Page 2 of 3", pager.FindControl<TextBlock>("PageText")!.Text);
+        Assert.Equal("Page 1 of 3", view.FindControl<ReviewColumnView>("PositiveColumn")!.FindControl<PagerView>("ReviewPager")!.FindControl<TextBlock>("PageText")!.Text);
+        Assert.Equal(3, asked.Count);
+        Assert.Equal(ReviewKind.Negative, Assert.Single(asked, x => x.Cursor == "2").Kind);
         Assert.InRange(Top(heading, scroller), -1, scroller.Bounds.Height);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ChangingAFilterLeavesTheScreenWhereItIsWhileReading()
-    {
-        window.Height = 600;
-        Open();
-        ReviewsView view = Reviews();
-        ScrollViewer scroller = Details().FindControl<ScrollViewer>("Scroller")!;
-        view.FindControl<TextBlock>("ReviewsHeading")!.BringIntoView();
-        scroller.Offset = new(0, scroller.Offset.Y + Top(view, scroller));
-        Dispatcher.UIThread.RunJobs();
-        double offset = scroller.Offset.Y;
-        held = new();
-
-        view.FindControl<ComboBox>("ReviewKindBox")!.SelectedIndex = 1;
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Empty(library.Details!.Reviews.Items);
-        Assert.Equal(offset, scroller.Offset.Y);
-
-        held.SetResult(Page(1));
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal(10, library.Details.Reviews.Items.Count);
-        Assert.Equal(offset, scroller.Offset.Y);
-        Assert.Equal(0, view.MinHeight);
         window.Close();
     }
 
@@ -175,25 +131,22 @@ public sealed class ReviewsViewTests
     }
 
     // The first review of a page is a long one.
-    private StoreReviewPage Page(int number)
+    private StoreReviewPage Page(ReviewKind kind, int number)
         => new()
         {
             Reviews = Enumerable.Range(0, 10)
                 .Select(x => new StoreReview
                 {
-                    SteamId = $"{number}{x}",
-                    Text = $"Review {x} of page {number}" + (x == 0 ? string.Concat(Enumerable.Repeat("\nAnd more.", 30)) : string.Empty),
+                    SteamId = $"{kind}{number}{x}",
+                    Text = $"{kind} {x} of page {number}" + (x == 0 ? string.Concat(Enumerable.Repeat("\nAnd more.", 30)) : string.Empty),
                     Language = "english",
-                    IsPositive = x % 2 == 0,
+                    IsPositive = kind == ReviewKind.Positive,
                     Created = DateTimeOffset.UnixEpoch,
                     Updated = DateTimeOffset.UnixEpoch,
                     Response = x == 1 ? "Thanks." : null
                 })
                 .ToList(),
             Cursor = $"{number + 1}",
-            Total = 30,
-            ScoreLabel = "Very Positive",
-            Positive = 27,
-            Negative = 3
+            Total = 30
         };
 }

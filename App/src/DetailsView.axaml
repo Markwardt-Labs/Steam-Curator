@@ -28,7 +28,7 @@
         <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <!-- What there is to look at and read on the left, and the facts and what others think of the game in a column beside it. -->
+        <!-- What there is to look at and read on the left, and the facts and the facts in a column beside it. -->
         <Grid Name="Columns" ColumnSpacing="20">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1.5*" />
@@ -102,9 +102,12 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
-            <app:ReviewsView x:Name="DetailsReviews" Margin="0,8,0,0" DataContext="{Binding Reviews}" />
           </StackPanel>
         </Grid>
+
+        <!-- Under both columns, whole width, for the two columns of reviews to stand side by side. -->
+        <Border Classes="rule" />
+        <app:ReviewsView x:Name="DetailsReviews" DataContext="{Binding Reviews}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

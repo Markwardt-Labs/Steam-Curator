@@ -637,9 +637,6 @@
   </Style>
 
   <!-- The reviews under a game's description. -->
-  <Style Selector="ComboBox.filter.review">
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-  </Style>
   <Style Selector="Border.review">
     <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
     <Setter Property="CornerRadius" Value="3" />

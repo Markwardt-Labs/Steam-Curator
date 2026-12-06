@@ -224,7 +224,7 @@ Click a game's card to open its information screen, which fills the window's wid
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
 `Appraise`, `Track` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
 and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
-and under them the user reviews, so that neither column leaves the other's side empty.
+and under both of them, across the whole width, the user reviews.
 
 ## Videos and screenshots
 
@@ -249,27 +249,14 @@ paragraph at a time.
 
 ## User reviews
 
-The reviews users wrote on Steam are in the right column of the information screen, under the game's facts, 10 to a
-page. Above them is what the matching reviews come to: the verdict and share that are positive, or only their number while `Positive only` or
-`Negative only` is chosen.
+The reviews users wrote on Steam are under the description and the facts, across the window's width: the positive
+ones in the left column and the negative ones in the right, each the most helpful first and 10 to a page. Each
+heading shows how many reviews there are of its kind. Only English reviews of Steam purchases are shown, over
+all time.
 
-| Box | Chooses | Starts as |
-| --- | --- | --- |
-| Sort by | `Most helpful`, `Most recent`, `Recently updated` or `Funniest` | `Most helpful` |
-| Verdict | `All reviews`, `Positive only` or `Negative only` | `All reviews` |
-| When written | `All time`, or the past 30 days, 90 days, 6 months or year | `All time` |
-| Playtime at review | Any, under 2 hours, 2 to 10, 10 to 100 or over 100 hours | Any |
-| How the game was bought | `Steam purchases`, `All purchases` or `Other purchases`, such as keys | `Steam purchases` |
-| Language | `English` or `All languages` | `English` |
-| `Played on Steam Deck` | Only reviewers who played mostly on one | Off |
-| `Include off-topic activity` | Also periods Steam counts as review bombing | Off |
-
-Changing any of them starts again at the first page. `Reset filters` puts back all but the sort. The choices last
-until you leave the screen.
-
-`‹` and `›` below the reviews turn the page and `«` returns to the first. Pages can only be gone through in turn, and
-their number is an estimate for some choices. Long reviews are cut short until you press `Show more`. Hover a spoiler
-to read it.
+`‹` and `›` below a column turn its page and `«` returns to the first. The columns turn separately. Pages can
+only be gone through in turn, and their number is an estimate. Long reviews are cut short until you press
+`Show more`. Hover a spoiler to read it.
 
 Steam does not give reviewers' names here: `View on Steam` opens the review in your browser, which shows who wrote
 it. Only links to Steam's own sites can be followed from a review's text. Reviews are read only; voting on them and

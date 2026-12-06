@@ -226,57 +226,27 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     /// <inheritdoc />
     public async Task<StoreReviewPage> GetReviews(StoreReviewQuery query, CancellationToken cancellation = default)
     {
+        // Left out, the most helpful are only taken from the last thirty days, so day_range 0 asks for all time.
         Dictionary<string, object> input = new()
         {
             ["appid"] = query.AppId,
-            ["filter"] = (int)query.Sort,
+            ["filter"] = 0,
             ["review_type"] = (int)query.Kind,
-            ["purchase_type"] = query.Purchase switch { ReviewPurchase.All => 1, ReviewPurchase.Other => 2, _ => 0 },
-            ["languages"] = new[] { query.IsAllLanguages ? "all" : "english" },
-            ["filter_offtopic_activity"] = !query.IncludesOffTopic,
+            ["purchase_type"] = 0,
+            ["languages"] = new[] { "english" },
+            ["filter_offtopic_activity"] = true,
             ["num_per_page"] = query.Count,
-            ["cursor"] = query.Cursor ?? "*"
+            ["cursor"] = query.Cursor ?? "*",
+            ["day_range"] = 0
         };
-
-        // Left out, the most helpful are only taken from the last thirty days.
-        if (query.Sort == ReviewSort.Helpful)
-        {
-            input["day_range"] = 0;
-        }
-
-        // The store ignores either end of a period without the other.
-        if (query.Since is DateTimeOffset since)
-        {
-            input["date_range_start"] = since.ToUnixTimeSeconds();
-            input["date_range_end"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        }
-
-        if (query.MinimumHours is int fewest)
-        {
-            input["playtime_min_hours"] = fewest;
-        }
-
-        if (query.MaximumHours is int most)
-        {
-            input["playtime_max_hours"] = most;
-        }
-
-        if (query.IsSteamDeckOnly)
-        {
-            input["primarily_steam_deck"] = true;
-        }
 
         using JsonDocument document = await Fetch($"https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json={Uri.EscapeDataString(JsonSerializer.Serialize(input))}", cancellation);
         JsonElement response = Child(document.RootElement, "response");
-        JsonElement summary = Child(response, "query_summary");
         return new()
         {
             Reviews = Items(response, "reviews").Select(ReadReview).ToList(),
             Cursor = Text(response, "cursor"),
-            Total = Number(response, "total_matching") ?? 0,
-            ScoreLabel = Text(summary, "review_score_desc"),
-            Positive = Number(summary, "total_positive") ?? 0,
-            Negative = Number(summary, "total_negative") ?? 0
+            Total = Number(response, "total_matching") ?? 0
         };
     }
 
