@@ -2,7 +2,7 @@
 
 ## Window
 
-The app draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
+The app opens maximized and draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
 the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize. Once you are signed
 in it also holds `Recommend` and your account name, which opens a menu. Its middle shows what is being loaded or
 searched for in the background, while anything is.

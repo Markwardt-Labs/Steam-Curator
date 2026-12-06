@@ -40,7 +40,7 @@ internal sealed partial class App : Application
                 new ImageLoader(web, decoder, new PictureCache(databases)),
                 TimeSpan.FromMilliseconds(600));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
-            desktop.MainWindow = new MainWindow { DataContext = viewModel };
+            desktop.MainWindow = new MainWindow { DataContext = viewModel, WindowState = WindowState.Maximized };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);
 
             desktop.Exit += (_, _) =>
