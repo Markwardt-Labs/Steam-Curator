@@ -134,8 +134,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // The games of this machine that the shown search results are led by.
     private HashSet<IGameEntry> leading = [];
 
-    // The games whose ignoring is being brought in line with their appraisal.
+    // The games being ignored or no longer ignored on Steam, and what each is to come to, which the user can change meanwhile.
     private readonly HashSet<IGameEntry> following = [];
+    private readonly Dictionary<IGameEntry, (bool IsIgnored, string Failure)> wanted = [];
     private bool areAppraisalsLoaded;
     private bool isCountryKnown;
     private bool isCacheRead;
@@ -383,7 +384,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so wishlisted games would all end up last.
-    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && !Ownership.Included.HasFlag(GameOwnership.Wishlisted);
+    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Wishlisted | GameOwnership.Dismissed)) == GameOwnership.None;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
@@ -424,6 +425,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         wishlistChanges.Clear();
         ignoreChanges.Clear();
         following.Clear();
+        wanted.Clear();
         results = null;
         Games = [];
         leading = [];
@@ -541,29 +543,46 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     public async Task Appraise(IGameEntry entry, Appraisal? appraisal)
     {
-        // Only what the user does here changes what Steam ignores: appraisals that are merely read change nothing there.
-        if (await Record(entry, appraisal))
+        Appraisal? previous = entry.Appraisal;
+
+        // Only what the user does here changes what Steam ignores: appraisals that are merely read change nothing there. Dislike
+        // and Hate ignore a game, and any other choice, the removal of one of those included, stops it. Removing no other
+        // appraisal changes it, since a game ignored without one is dismissed.
+        bool? isIgnored = appraisal is Appraisal.Dislike or Appraisal.Hate ? true : appraisal is not null || previous is Appraisal.Dislike or Appraisal.Hate ? false : null;
+        if (await Record(entry, appraisal) && isIgnored is bool wantsIgnored)
         {
-            await FollowAppraisal(entry);
+            await FollowAppraisal(entry, wantsIgnored);
         }
     }
 
-    // Has Steam ignore a game appraised Dislike or Hate and no other. A game is changed one request at a time, and its
-    // appraisal is looked at again after each, since the user can change it while Steam is being asked.
-    private async Task FollowAppraisal(IGameEntry entry)
+    /// <inheritdoc />
+    public Task ToggleDismissed(IGameEntry entry)
+        => IsEditable && entry.Appraisal is null
+            ? Settle(entry, !entry.IsIgnored, entry.IsIgnored ? "Still dismissed. " : "Not dismissed. ")
+            : Task.CompletedTask;
+
+    private async Task FollowAppraisal(IGameEntry entry, bool isIgnored)
     {
         if (!IsEditable)
         {
             // Without the ignored games having been read, no game can be said not to be among them.
-            if (!areListsLoaded || entry.IsIgnored != entry.IsDisliked)
+            if (!areListsLoaded || entry.IsIgnored != isIgnored)
             {
-                string outcome = entry.IsDisliked ? "Appraised, but not ignored" : "Saved, but it may still be ignored";
+                string outcome = isIgnored ? "Appraised, but not ignored" : "Saved, but it may still be ignored";
                 ErrorMessage = $"{entry.Name}: {outcome}, as Steam cannot be changed yet. Choose it again later.";
             }
 
             return;
         }
 
+        await Settle(entry, isIgnored, isIgnored ? "Appraised, but not ignored. " : "Saved, but still ignored. ");
+    }
+
+    // Has Steam ignore a game or stop ignoring it. A game is changed one request at a time, and what it is to come to is
+    // looked at again after each, since the user can ask otherwise while Steam is being asked.
+    private async Task Settle(IGameEntry entry, bool isIgnored, string failure)
+    {
+        wanted[entry] = (isIgnored, failure);
         if (!following.Add(entry))
         {
             return;
@@ -572,9 +591,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         SteamSession? current = session;
         try
         {
-            while (session == current && entry.IsIgnored != entry.IsDisliked)
+            while (session == current && wanted.TryGetValue(entry, out (bool IsIgnored, string Failure) goal) && entry.IsIgnored != goal.IsIgnored)
             {
-                if (!await SetIgnored(entry, entry.IsDisliked))
+                if (!await SetIgnored(entry, goal.IsIgnored, goal.Failure))
                 {
                     break;
                 }
@@ -583,10 +602,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         finally
         {
             following.Remove(entry);
+            wanted.Remove(entry);
         }
     }
 
-    private Task<bool> SetIgnored(IGameEntry entry, bool isIgnored)
+    private Task<bool> SetIgnored(IGameEntry entry, bool isIgnored, string failure)
         => Change(
             entry,
             (signIn, cancellation) => account.SetIgnored(signIn, entry.AppId, isIgnored, cancellation),
@@ -595,7 +615,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 ignoreChanges[entry.AppId] = isIgnored;
                 entry.IsIgnored = isIgnored;
             },
-            isIgnored ? "Appraised, but not ignored. " : "Saved, but still ignored. ");
+            failure);
 
     // Saves an appraisal and shows it, telling whether that was done for the account still signed in.
     private async Task<bool> Record(IGameEntry entry, Appraisal? appraisal)
@@ -1323,17 +1343,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool IsMember(IGameEntry entry)
         => Ownership.Included != GameOwnership.None ? Ownership.Matches(entry.Ownership)
             : CustomTags.Included.Count > 0 ? entry.CustomTags.Count > 0
-            : entry.Appraisal is not null || entry.IsIgnored;
+            : entry.Appraisal is not null;
 
-    // Dislike and Hate are what ignore a game, so an ignored one is listed only while the filter lets one of them through.
-    // Without an appraisal, having been ignored elsewhere, it then counts as either.
     private bool PassesAppraisal(IGameEntry entry)
-    {
-        AppraisalRange range = Appraisals.Value;
-        return entry.IsIgnored
-            ? (range.Contains(Appraisal.Dislike) || range.Contains(Appraisal.Hate)) && (entry.Appraisal is null || range.Contains(entry.Appraisal))
-            : range.Contains(entry.Appraisal);
-    }
+        => Appraisals.Value.Contains(entry.Appraisal);
 
     private bool PassesRanges(StoreGame? game)
         => Rating.Value.Contains(game?.ReviewPercent) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);

@@ -34,9 +34,9 @@ public sealed class LibraryViewTests
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
         Assert.False(Find<Button>("RunButton").IsEffectivelyVisible);
 
-        ItemsControl ownership = Sidebar<ItemsControl>("OwnershipList");
+        ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Wishlisted"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Wishlisted", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Click(Ownership("include", "Wishlisted"));
         Assert.Equal(GameOwnership.Wishlisted, library.Ownership.Included);
@@ -288,7 +288,7 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "OwnershipSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal(["SortSection", "StatusSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
         Assert.Equal([false, true, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
@@ -879,7 +879,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersToAppraiseWishlistAndTag()
+    public void RightClickingACardOffersToAppraiseWishlistDismissAndTag()
     {
         Open();
         Show(GameOwnership.Wishlisted);
@@ -889,7 +889,7 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Appraise", "Unwishlist", "Tag"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Unwishlist", "Dismiss", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
@@ -902,11 +902,19 @@ public sealed class LibraryViewTests
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
         Assert.Equal("Wishlist", items[1].Header);
 
-        // Only the appraisal the game has is ticked.
+        // Only the appraisal the game has is ticked, and an appraised game cannot be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Assert.False(items[2].IsVisible);
         Choose(appraisals[5]);
         Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.True(items[2].IsVisible);
+        Choose(items[2]);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Undismiss", items[2].Header);
+        Choose(items[2]);
+        test.Account.Verify(x => x.SetIgnored(test.Web, 2, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Dismiss", items[2].Header);
         Choose(appraisals[4]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();
@@ -1107,7 +1115,7 @@ public sealed class LibraryViewTests
     }
 
     private Button Ownership(string kind, string name)
-        => Sidebar<ItemsControl>("OwnershipList").GetVisualDescendants().OfType<Button>()
+        => Sidebar<ItemsControl>("StatusList").GetVisualDescendants().OfType<Button>()
             .Single(x => x.Classes.Contains(kind) && x.DataContext is ITagChoice choice && choice.Name == name);
 
     private void Show(GameOwnership ownership)

@@ -36,15 +36,15 @@
       </Expander>
 
       <!-- Open to begin with, being the way to the library and the wishlist. -->
-      <Expander Name="OwnershipSection" Classes="filter" IsExpanded="True">
+      <Expander Name="StatusSection" Classes="filter" IsExpanded="True">
         <Expander.Header>
           <StackPanel Margin="0,4">
-            <TextBlock Classes="label" Text="OWNERSHIP" />
+            <TextBlock Classes="label" Text="STATUS" />
             <TextBlock Classes="summary" Text="{Binding Ownership.Summary}" ToolTip.Tip="{Binding Ownership.Summary}"
                        IsVisible="{Binding Ownership.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
         </Expander.Header>
-        <ItemsControl Name="OwnershipList" ItemsSource="{Binding Ownership.Choices}" ItemTemplate="{StaticResource FilterChoice}">
+        <ItemsControl Name="StatusList" ItemsSource="{Binding Ownership.Choices}" ItemTemplate="{StaticResource FilterChoice}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Spacing="4" />

@@ -29,10 +29,10 @@ as above. The trade-off is reliance on requests Valve does not document.
 
 ## One list, filtered
 
-The library, the wishlist and the store are not separate screens: ownership is a filter like the others, so that
+The library, the wishlist and the store are not separate screens: status is a filter like the others, so that
 they can be combined and narrowed the same way. Where the games come from follows from the filters. Only this
 machine knows what belongs to the account and what is appraised, so asking for either lists the games it has, and
-anything else searches the store. Excluding a kind of ownership does not ask for games of this machine, so it
+anything else searches the store. Excluding a status does not ask for games of this machine, so it
 filters the store's matches.
 
 A sort hides nothing, so it does not change where the games come from. The store does the ordering of its own
@@ -42,7 +42,7 @@ was rejected, since choosing an order would then hide games. Without a chosen so
 useful for what they ask for, which is why no sort is itself a choice. A sort is kept in views like a filter but is
 not one: it hides nothing, so it is neither counted nor cleared with them.
 
-Included kinds of ownership are alternatives, unlike included types and tags: a game is seldom more than one of
+Included statuses are alternatives, unlike included types and tags: a game is seldom more than one of
 them, so requiring all would show next to nothing.
 
 The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
@@ -93,7 +93,7 @@ of 2.3, and the first six in 1.3 instead of 2.5, with all 24 taking as long as b
 time was no quicker for the first and made all 24 over half as long again, and asking the store
 about each game separately would have added a request and its wait to every card.
 
-Excluded types and ownership and the rating, release date and price limits are applied to search
+Excluded types and statuses and the rating, release date and price limits are applied to search
 results on this machine, since the store search cannot do them. The store is therefore asked for more until the rows
 wanted are full. Such filters can leave very few games, so one reading stops after 10 requests and the user chooses
 whether to go on, rather than reading the whole store and being throttled; for the same reason, reaching the end does
@@ -102,7 +102,7 @@ its games at once and shows where to stop.
 
 ## Filters are values
 
-Besides ownership, tags and types, each filter's choice is one immutable value that says what passes it. The
+Besides status, tags and types, each filter's choice is one immutable value that says what passes it. The
 sidebar, the grid and the saved views all use that value, so they cannot disagree. A
 release period is kept as the period, not as dates, so that a saved "this week" stays this week.
 
@@ -164,12 +164,14 @@ cannot come to mean another. They are read before the views, which choose among 
 Since only this machine knows which games have a tag, requiring one lists the tagged games rather than searching the
 store, and hiding one filters whatever is listed.
 
-## Ignoring follows the appraisal
+## Ignoring and dismissing
 
-Ignoring is not something the user does by itself: Dislike and Hate ignore a game and every other choice, removing
-the appraisal included, stops ignoring it. So there is no list or button for it, and lists leave ignored games out
-only when the appraisal filter leaves out both Dislike and Hate. They are otherwise shown, so that an appraisal can
-be changed.
+Steam has only one way to mark a game as not wanted, ignoring, which the curator gives two meanings by the
+appraisal: an ignored game with one is disliked, and one without is dismissed, the user's way to say a game holds no
+interest without judging it. Dislike and Hate ignore a game, and the other choices, removing a Dislike or Hate
+included, stop it. Dismissing is a status of its own, so that it is a filter choice like the others rather than a list,
+and an appraised game cannot be dismissed. Dismissed games are not listed among the appraised ones and need not be:
+the games shown by default are those the user has appraised.
 
 This happens as part of the user's own choice, never to what is merely read: applying it to saved appraisals or to
 Steam's list would change the account or the appraisals in bulk without being asked, and a game can be ignored on

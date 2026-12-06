@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The ways a game can belong to the account.</summary>
+/// <summary>The ways a game can stand with the account.</summary>
 [Flags]
 internal enum GameOwnership
 {
@@ -14,5 +14,8 @@ internal enum GameOwnership
     Shared = 2,
 
     /// <summary>On the wishlist.</summary>
-    Wishlisted = 4
+    Wishlisted = 4,
+
+    /// <summary>Ignored on Steam without an appraisal, which is how the user says it holds no interest.</summary>
+    Dismissed = 8
 }

@@ -6,7 +6,7 @@ internal interface IFilterChoices
     /// <summary>Gets the choice of what games are ordered by.</summary>
     ISortChoice Sort { get; }
 
-    /// <summary>Gets the filter on how games belong to the account.</summary>
+    /// <summary>Gets the filter on how games stand with the account.</summary>
     IOwnershipFilter Ownership { get; }
 
     /// <summary>Gets the tag filter.</summary>

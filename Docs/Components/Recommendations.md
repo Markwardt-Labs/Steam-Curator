@@ -9,7 +9,7 @@
    appraisal has had its own share.
 3. Ask the store for the released games similar to each seed, requiring the included tags. It cannot filter by type,
    so more are asked for when a type is chosen.
-4. Drop appraised and ignored games and anything that does not pass the tag and type filters.
+4. Drop appraised and dismissed games and anything that does not pass the tag and type filters.
 5. Merge the lists into one ranking, scoring each game by its matches, its reviews and a little chance.
 6. Read pictures and descriptions only for the cards shown: four rows at first, and two more as the end of the grid
    is scrolled to.
@@ -32,7 +32,7 @@
 - Each score then moves by up to 10% either way by chance: close games change places between runs, while clearly
   better matches stay ahead.
 - Dislike and Hate keep a game from being suggested but do not count against games similar to it.
-- Owned games can be suggested, being no less worth recommending for it; appraised, ignored and wishlisted ones never
+- Owned games can be suggested, being no less worth recommending for it; appraised, dismissed and wishlisted ones never
   are, since the user has already said what they think of them or means to play them.
 
 ## Failures

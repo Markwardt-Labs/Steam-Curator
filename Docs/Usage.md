@@ -44,9 +44,9 @@ Steam account's security settings.
 
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
-the game's full information. To appraise, wishlist or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Wishlist` or `Unwishlist`, and `Tag`. The information screen has
-buttons to appraise and wishlist.
+the game's full information. To appraise, wishlist, dismiss or tag the game, right click its card, or focus the card and
+press the Menu key: the menu has `Appraise`, `Wishlist` or `Unwishlist`, `Dismiss` or `Undismiss` for a game without an
+appraisal, and `Tag`. The information screen has buttons to appraise, wishlist and dismiss.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
@@ -54,19 +54,19 @@ the grid. All are the same height, so long names, tags and descriptions are cut 
 
 The filters decide which games it holds and, unless you choose a sort, how they are ordered:
 
-| `Ownership`, `Appraisal` and custom tags | Shows | Order |
+| `Status`, `Appraisal` and custom tags | Shows | Order |
 | --- | --- | --- |
-| No `+` ownership or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
+| No `+` status or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Wishlisted`, alone or with others | Your wishlist, and those of your library | Highest rated first |
-| Only `Appraisal` set | Your appraised and ignored games | Highest rated first |
-| A `+` custom tag, without `+` ownership | The games you have tagged | Highest rated first |
+| `+` on `Wishlisted` or `Dismissed`, alone or with others | Your wishlist or dismissed games, and those of your library | Highest rated first |
+| Only `Appraisal` set | Your appraised games | Highest rated first |
+| A `+` custom tag, without `+` status | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
 
-Games you have ignored on Steam are listed with the rest, unless `Appraisal` leaves out both `Dislike` and `Hate`.
-One without an appraisal counts as either of the two.
+Games you have dismissed are not listed with your appraised games, only under `+` on `Dismissed`. Appraised games
+you have ignored on Steam are, like any appraised game.
 
 Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. The store uses its own review
@@ -141,12 +141,12 @@ narrower; the width is kept until you close the app. Click `Collapse` at its foo
 strip to open it again. Chosen filters keep applying while it is collapsed, and the strip shows how many there are, a name searched
 for counting as one.
 
-The sidebar is divided into sections that open and close, of which `Ownership` starts open. A section shows
+The sidebar is divided into sections that open and close, of which `Status` starts open. A section shows
 what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Ownership` | `Owned`, `Shared` and `Wishlisted` games to show or hide | |
+| `Status` | `Owned`, `Shared`, `Wishlisted` and `Dismissed` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -157,7 +157,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 - Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
   game must have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
-- Under `Ownership` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
+- Under `Status` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
   library. It must still be none of the `−` ones.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
@@ -170,12 +170,12 @@ what is chosen in it even while closed. Those below `Sort` filter:
 `Search by name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
 
-Unless `Ownership` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+Unless `Status` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
 
 - Without a sort, a release date range starting within the last three months, `This week` and `This month` among
   them, lists the newest first, and `Upcoming` the soonest first.
-- The store cannot exclude types and does not know what is yours, so a `−` type, ownership or custom tag is applied
+- The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
   by the app, as are `Rating`, `Release date` and `Price`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
@@ -216,7 +216,7 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Wishlist` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
+`Appraise`, `Wishlist`, `Dismiss` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
 and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
 and under them the user reviews, so that neither column leaves the other's side empty.
 
@@ -289,11 +289,23 @@ icon to see its name.
 Your appraisal decides whether a game is ignored on your Steam account:
 
 - Appraising it `Dislike` or `Hate` ignores it.
-- Appraising it `Like` or higher, or choosing `No appraisal`, stops ignoring it. Choose `No appraisal` for an
-  unappraised game too, to stop ignoring one that was ignored elsewhere.
+- Appraising it `Like` or higher, or removing a `Dislike` or `Hate` with `No appraisal`, stops ignoring it.
+- `No appraisal` on a game without an appraisal changes nothing, so a game you dismissed stays dismissed.
 - If Steam cannot be changed at that moment, the appraisal is kept and a message says so. Choose it again later.
 - Only what you do in the app counts. Appraisals already saved, and games ignored elsewhere, are left as they are
   until you choose an appraisal for them.
+
+## Dismissing
+
+`Dismiss` in a game's card menu, or the `Dismiss` button on its information screen, says a game does not interest you
+without appraising it. It ignores the game on your Steam account. A game that is ignored on Steam and has no
+appraisal counts as dismissed, wherever it was ignored, and `+` on `Dismissed` under `Status` lists those games.
+`Undismiss` in the same places, shown while a game is dismissed, stops ignoring it. The button is highlighted while a game
+is dismissed.
+
+Appraising a dismissed game `Like` or higher stops ignoring it, and `Dislike` or `Hate` keeps it ignored, now as an
+appraised game. An appraised game cannot be dismissed, so it has no `Dismiss`. Dismissed games are never recommended.
+If Steam cannot be changed, a message says so and the game stays as it was.
 
 Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
 and signing out leaves them in place. If they cannot be read, the app says why and disables appraising.
@@ -334,7 +346,7 @@ to return to the games.
   ones, and `Love` for more than `Like`. Less than 70% positive reviews counts against it, the more the lower; 70% or
   more, or no reviews, makes no difference.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
-- Only released games are suggested, and never ones you have appraised, ignored or wishlisted. Others in your library
+- Only released games are suggested, and never ones you have appraised, dismissed or wishlisted. Others in your library
   can be.
 - Results stay as they are until you press `Run` again, which takes in changed filters and appraisals.
 

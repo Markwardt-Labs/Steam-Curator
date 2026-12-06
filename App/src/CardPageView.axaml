@@ -66,6 +66,8 @@
                   </MenuItem>
                   <MenuItem Header="{Binding Entry.WishlistActionText}" Command="{Binding Entry.ToggleWishlistCommand}"
                             IsVisible="{Binding Entry.CanWishlist}" />
+                  <MenuItem Header="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}"
+                            IsVisible="{Binding Entry.CanDismiss}" />
                   <MenuItem Header="Tag" ItemsSource="{Binding Entry.CustomTagToggles}" IsEnabled="{Binding Entry.CanTag}">
                     <MenuItem.ItemContainerTheme>
                       <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="app:ICustomTagToggle">

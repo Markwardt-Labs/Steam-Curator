@@ -223,14 +223,41 @@ public sealed class MediaViewerTests
             View<Button>(details, "BackButton"),
             View<AppraisalButton>(details, "DetailsAppraisal").FindControl<Button>("Choose")!,
             View<Button>(details, "DetailsWishlistButton"),
+            View<Button>(details, "DetailsDismissButton"),
             View<Button>(details, "StorePageButton")
         ];
         buttons = [.. buttons.Where(x => x.IsEffectivelyVisible)];
 
-        Assert.True(buttons.Count >= 3);
+        Assert.True(buttons.Count >= 4);
         Assert.Single(buttons.Select(x => x.Bounds.Height).Distinct());
         Assert.Single(buttons.Select(x => Math.Round(x.TranslatePoint(default, details)!.Value.Y)).Distinct());
         Assert.All(buttons, x => Assert.DoesNotContain(scroller, x.GetVisualAncestors()));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheHeaderDismissesAGameAndBringsItBackAndIsGoneOnceItIsAppraised()
+    {
+        Open();
+        DetailsView details = Details();
+        Button dismiss = View<Button>(details, "DetailsDismissButton");
+        Assert.Equal("Dismiss", dismiss.Content);
+        Assert.DoesNotContain("active", dismiss.Classes);
+
+        dismiss.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Undismiss", dismiss.Content);
+        Assert.Contains("active", dismiss.Classes);
+
+        dismiss.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("Dismiss", dismiss.Content);
+
+        library.Games[0].AppraiseCommand.Execute(Appraisal.Like);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(dismiss.IsEffectivelyVisible);
         window.Close();
     }
 

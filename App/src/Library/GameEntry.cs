@@ -87,6 +87,15 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets what choosing to change the wishlist from a menu does.</summary>
     string WishlistActionText { get; }
 
+    /// <summary>Gets whether the game is dismissed: ignored on Steam, and without an appraisal.</summary>
+    bool IsDismissed { get; }
+
+    /// <summary>Gets whether the game can be dismissed or be brought back, which an appraised game cannot.</summary>
+    bool CanDismiss { get; }
+
+    /// <summary>Gets what choosing to dismiss the game from a menu does.</summary>
+    string DismissActionText { get; }
+
     /// <summary>Gets the label of the appraisal button.</summary>
     string AppraisalText { get; }
 
@@ -101,6 +110,9 @@ internal interface IGameEntry : INotifyPropertyChanged
 
     /// <summary>Gets the command that changes whether the game is wishlisted.</summary>
     IAsyncRelayCommand ToggleWishlistCommand { get; }
+
+    /// <summary>Gets the command that dismisses the game, or brings it back if it is dismissed.</summary>
+    IAsyncRelayCommand ToggleDismissCommand { get; }
 
     /// <summary>Gets the command that shows the game's information screen.</summary>
     IRelayCommand OpenCommand { get; }
@@ -125,6 +137,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         AppId = appId;
         this.actions = actions;
         ToggleWishlistCommand = new AsyncRelayCommand(() => actions.ToggleWishlist(this), () => CanEdit);
+        ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanDismiss);
         OpenCommand = new RelayCommand(() => actions.Open(this));
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
     }
@@ -180,7 +193,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
-        | (IsWishlisted ? GameOwnership.Wishlisted : GameOwnership.None);
+        | (IsWishlisted ? GameOwnership.Wishlisted : GameOwnership.None) | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";
@@ -230,6 +243,15 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string WishlistActionText => IsWishlisted ? "Unwishlist" : "Wishlist";
 
     /// <inheritdoc />
+    public bool IsDismissed => IsIgnored && Appraisal is null;
+
+    /// <inheritdoc />
+    public bool CanDismiss => Appraisal is null;
+
+    /// <inheritdoc />
+    public string DismissActionText => IsDismissed ? "Undismiss" : "Dismiss";
+
+    /// <inheritdoc />
     public string AppraisalText => Appraisal?.ToString() ?? "Appraise";
 
     /// <inheritdoc />
@@ -245,6 +267,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public IAsyncRelayCommand ToggleWishlistCommand { get; }
 
     /// <inheritdoc />
+    public IAsyncRelayCommand ToggleDismissCommand { get; }
+
+    /// <inheritdoc />
     public IRelayCommand OpenCommand { get; }
 
     /// <inheritdoc />
@@ -254,6 +279,15 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public void RefreshCustomTags()
         => OnPropertyChanged(nameof(CustomTagToggles));
+
+    private void NotifyDismissal()
+    {
+        OnPropertyChanged(nameof(IsDismissed));
+        OnPropertyChanged(nameof(CanDismiss));
+        OnPropertyChanged(nameof(DismissActionText));
+        OnPropertyChanged(nameof(Ownership));
+        ToggleDismissCommand.NotifyCanExecuteChanged();
+    }
 
     private bool Has(GameTraits trait)
         => Info?.Traits.HasFlag(trait) == true;
@@ -271,16 +305,23 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         OnPropertyChanged(nameof(CanWishlist));
     }
 
+    partial void OnIsIgnoredChanged(bool value)
+        => NotifyDismissal();
+
     partial void OnAppraisalChanged(Appraisal? value)
     {
         OnPropertyChanged(nameof(AppraisalText));
         OnPropertyChanged(nameof(IsLiked));
         OnPropertyChanged(nameof(IsDisliked));
+        NotifyDismissal();
     }
 
     partial void OnCanAppraiseChanged(bool value)
         => AppraiseCommand.NotifyCanExecuteChanged();
 
     partial void OnCanEditChanged(bool value)
-        => ToggleWishlistCommand.NotifyCanExecuteChanged();
+    {
+        ToggleWishlistCommand.NotifyCanExecuteChanged();
+        ToggleDismissCommand.NotifyCanExecuteChanged();
+    }
 }

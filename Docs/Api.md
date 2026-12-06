@@ -60,7 +60,7 @@ Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals 
 the store again about the cards shown. All of it runs asynchronously on the UI thread's context, so entries change
 between the user's actions and need no locking. Signing out closes the library and its database, which stays.
 
-`GameList` names what is shown: the games or the recommendations. With an included kind of ownership or custom
+`GameList` names what is shown: the games or the recommendations. With an included status or custom
 tag, or an appraisal filter, the games are arranged from the entries. Otherwise the filters go into a
 `StoreSearchQuery`, read further as the end of the grid is reached, and a newer search cancels the one before it. Sorted
 by appraisal or last played, the results are led by the entries that have the one sorted by. What the search cannot apply is left out of its results on this machine. A search asked
@@ -85,7 +85,7 @@ Every Steam network failure surfaces as `SteamLibraryException`, and every store
 `SteamStoreException`; both messages are shown as is. A video that cannot be started throws `VideoException`, and one
 that fails later says so through `IVideoPlayback.Error`; both are shown over the viewer. While loading, a failed part is reported without
 stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
-store has accepted it, and an appraisal only once it is saved. Whether a game is ignored follows its appraisal:
+store has accepted it, and an appraisal only once it is saved. Whether a game is ignored follows its appraisal, or the user dismissing it:
 Steam is only asked once that is saved, its refusal leaves the appraisal, and one game is changed one request at a
 time, looking at the appraisal again after each.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt

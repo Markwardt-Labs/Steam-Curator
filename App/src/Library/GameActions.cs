@@ -13,11 +13,19 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleWishlist(IGameEntry entry);
 
-    /// <summary>Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it, and any other choice stops ignoring it.</summary>
+    /// <summary>
+    /// Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it, and appraising it
+    /// anything else, or removing a Dislike or Hate, stops ignoring it.
+    /// </summary>
     /// <param name="entry">The game.</param>
     /// <param name="appraisal">The appraisal, or null to remove it.</param>
     /// <returns>A task that completes when the change has been saved and passed on to Steam, or has failed.</returns>
     Task Appraise(IGameEntry entry, Appraisal? appraisal);
+
+    /// <summary>Dismisses an unappraised game by ignoring it on Steam, or brings it back if it is dismissed.</summary>
+    /// <param name="entry">The game.</param>
+    /// <returns>A task that completes when the change has been made or has failed.</returns>
+    Task ToggleDismissed(IGameEntry entry);
 
     /// <summary>Gets what the game's menu of custom tags offers: each tag, to give or take away, and making a new one.</summary>
     /// <param name="entry">The game.</param>

@@ -7,7 +7,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void OffersEveryKind()
     {
-        Assert.Equal(["Owned", "Shared", "Wishlisted"], filter.Choices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Wishlisted", "Dismissed"], filter.Choices.Select(x => x.Name));
         Assert.True(filter.Matches(GameOwnership.None));
         Assert.Empty(filter.Summary);
     }

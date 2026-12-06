@@ -18,6 +18,9 @@
         <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
         <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
                 Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
+        <Button Name="DetailsDismissButton" Classes="action dismiss" Classes.active="{Binding Entry.IsDismissed}"
+                Content="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}"
+                IsVisible="{Binding Entry.CanDismiss}" />
         <Button Name="StorePageButton" Classes="action" Content="Open store page" Click="OpenStorePage" />
       </StackPanel>
     </Grid>

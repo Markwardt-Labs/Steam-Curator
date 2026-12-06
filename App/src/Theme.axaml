@@ -355,6 +355,11 @@
     <Setter Property="Foreground" Value="White" />
   </Style>
 
+  <Style Selector="Button.action.dismiss.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#6A4A3E" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
   <Style Selector="Button.action.appraisal.liked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="#4C7A2B" />
     <Setter Property="Foreground" Value="White" />

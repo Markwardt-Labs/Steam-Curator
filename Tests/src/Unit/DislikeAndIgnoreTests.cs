@@ -47,8 +47,7 @@ public sealed class DislikeAndIgnoreTests
     [InlineData("Favorite")]
     [InlineData("Love")]
     [InlineData("Like")]
-    [InlineData(null)]
-    public async Task AppraisingAnIgnoredGameLikeOrHigherOrNotAtAllUnignoresIt(string? appraisal)
+    public async Task AppraisingAnIgnoredGameLikeOrHigherUnignoresIt(string? appraisal)
     {
         test.Ignored.Add(1);
         IGameEntry game = await Open();
@@ -59,6 +58,105 @@ public sealed class DislikeAndIgnoreTests
         Assert.False(game.IsIgnored);
         Assert.Equal(appraisal, game.Appraisal?.ToString());
         Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RemovingTheAppraisalOfADislikedGameUnignoresIt()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Dislike;
+        IGameEntry game = await Open();
+
+        await Appraise(game, null);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsIgnored);
+        Assert.Null(game.Appraisal);
+    }
+
+    [Fact]
+    public async Task ADismissedGameStaysDismissedWhenNoAppraisalIsChosen()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await Appraise(game, null);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsDismissed);
+    }
+
+    [Fact]
+    public async Task DismissingAGameIgnoresItOnSteam()
+    {
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.True(game.IsDismissed);
+        Assert.Equal("Undismiss", game.DismissActionText);
+        Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task DismissingADismissedGameBringsItBack()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsDismissed);
+        Assert.Equal("Dismiss", game.DismissActionText);
+    }
+
+    [Fact]
+    public async Task AnAppraisedGameCannotBeDismissed()
+    {
+        test.Appraisals[1] = Appraisal.Like;
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
+        Assert.False(game.CanDismiss);
+        Assert.False(game.ToggleDismissCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task AppraisingADismissedGameLikeBringsItBack()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await Appraise(game, "Like");
+
+        Assert.False(game.IsIgnored);
+        Assert.False(game.IsDismissed);
+    }
+
+    [Fact]
+    public async Task ARefusedDismissLeavesTheGameAloneAndSaysSo()
+    {
+        Refuse();
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        Assert.False(game.IsDismissed);
+        Assert.Equal("Alpha: Not dismissed. Busy.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task DismissedGamesAreNotRecommended()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        Assert.True(((IRecommendationHost)library).IsExcluded(game.AppId));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>Which games are shown by how they belong to the account: any of those included, and none of those excluded.</summary>
+/// <summary>Which games are shown by how they stand with the account: any of those included, and none of those excluded.</summary>
 internal interface IOwnershipFilter : INotifyPropertyChanged
 {
     /// <summary>Raised when the user changes a choice.</summary>
@@ -41,7 +41,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        Choices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Wishlisted, "Wishlisted")];
+        Choices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Wishlisted, "Wishlisted"), Choice(GameOwnership.Dismissed, "Dismissed")];
     }
 
     /// <inheritdoc />
