@@ -157,7 +157,7 @@ public sealed class RecommendationsTests
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
-        test.Found(1, 128);
+        test.Found(1, 129);
 
         // Searching anew finds the game that is then ignored.
         library.Show(GameOwnership.Owned);
@@ -168,7 +168,7 @@ public sealed class RecommendationsTests
         recommendations.Page.Rows.ReachEnd();
 
         Assert.Equal(30, recommendations.Page.Cards.Count);
-        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 128);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 129);
     }
 
     [Fact]
@@ -182,6 +182,37 @@ public sealed class RecommendationsTests
 
         Assert.Equal(30, recommendations.Page.Cards.Count);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
+    }
+
+    [Fact]
+    public async Task DismissedGamesAreNotSuggestedWhetherOrNotSteamIgnoresThem()
+    {
+        test.Dismissed.Add(100);
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        Assert.Equal(30, recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
+    }
+
+    [Fact]
+    public async Task AGameFoundOnlyByTheTagsTheUserLikesSaysSo()
+    {
+        test.Add(1, "Seed", tags: [1, 2]);
+        test.Add(5, "Another seed", tags: [1, 2]);
+        test.Add(150, "By tags", tags: [1, 2]);
+        test.Appraisals[5] = Appraisal.Favorite;
+        test.Found(1, 150);
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        IGameCard found = recommendations.Page.Cards.Single(x => x.Entry.AppId == 150);
+        Assert.Equal("Has tags you like", found.Note);
+        Assert.Equal("Similar to Seed", recommendations.Page.Cards.Single(x => x.Entry.AppId == 101).Note.Split(" and ")[0]);
     }
 
     [Fact]

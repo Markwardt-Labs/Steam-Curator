@@ -350,8 +350,9 @@ them in place. If they cannot be read, the app says why and disables changing ta
 ## Recommendations
 
 Press `Recommend` in the title bar, choose any types and tags, and press `Run` at the top of the sidebar. Games like
-a random set of those you appraised `Like` or higher are shown as cards, the ones you are likeliest to enjoy first,
-each naming the games it is similar to, more of them loading as you scroll, as with the games. Press `Recommend` again
+a set of those you appraised `Like` or higher, and of games with the tags you like best, are shown as cards, the ones
+you are likeliest to enjoy first, each naming the games it is similar to or that it has tags you like, more of them
+loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
 - The sidebar holds only `Type` and `Tags`, both always open, with no views, sort or search by name. Their `+` and
@@ -359,12 +360,20 @@ to return to the games.
   has no effect here. They are kept until you sign out or close the app.
 - Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
   them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
-- The set is 14 games: 8 `Favorite`, 4 `Love` and 2 `Like`. What one appraisal cannot fill is made up from higher
-  appraisals, the nearest first, and failing those from lower ones. With fewer than 14 games to choose from, all are
-  used.
+- The set is 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one appraisal cannot fill is made up from higher
+  appraisals, the nearest first, and failing those from lower ones. With fewer than 22 games to choose from, all are
+  used. Games not in the last run's set are taken first, and the ones taken are chosen to differ from each other in their tags.
 - A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
-  ones, and `Love` for more than `Like`. Less than 70% positive reviews counts against it, the more the lower; 70% or
-  more, or no reviews, makes no difference.
+  ones, and `Love` for more than `Like`. A game found by the tags you like best, which at least two of your liked games
+  share, counts as one similar to a `Like`, and says `Has tags you like`.
+- Games whose tags are like those of your liked games rank higher. Those more like what you rated `Dislike` or `Hate`,
+  or dismissed without rating, than like what you like rank lower, `Hate` counting for more than `Dislike`, and
+  dismissing for less. Tags that liked and disliked games share count for nothing.
+- Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
+- Reviews count against a game when they are below 70% positive, the more the lower, and the more reviews there are.
+  Few reviews count for little, and none for nothing.
+- The first suggestions are spread out: when many in a row are most like the same game, the next ones from others come sooner.
+- The games similar to one of yours are kept for three days, so a new run only asks the store about games not read since.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
 - Only released games are suggested, and never ones you have appraised, dismissed or tracked. Others in your library
   can be.

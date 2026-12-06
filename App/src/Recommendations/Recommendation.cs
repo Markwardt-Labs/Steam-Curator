@@ -8,4 +8,7 @@ internal sealed record Recommendation
 
     /// <summary>Gets the names of the appraised games it is similar to, the one that counted most first.</summary>
     public required IReadOnlyList<string> SimilarTo { get; init; }
+
+    /// <summary>Gets whether the game was also found for having tags the user likes.</summary>
+    public bool IsFromTags { get; init; }
 }

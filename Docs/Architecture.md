@@ -198,8 +198,8 @@ again finishes it.
 
 ## Recommendations run on request
 
-Unlike the list of games, recommendations do not follow every filter change: one search asks the store about up to 14
-games, so it runs when the user asks and earlier results are marked as out of date.
+Unlike the list of games, recommendations do not follow every filter change: one search asks the store about up to 22
+games, which are kept for a few days, so it runs when the user asks and earlier results are marked as out of date.
 
 ## Card actions in a menu
 

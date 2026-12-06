@@ -15,7 +15,11 @@ internal interface IRecommendationHost
     /// <exception cref="SteamStoreException">Missing information could not be read.</exception>
     Task<IReadOnlyList<IGameEntry>> GetAppraised(CancellationToken cancellation = default);
 
-    /// <summary>Tells whether a game must not be suggested, having been appraised, ignored or tracked.</summary>
+    /// <summary>Gets the games dismissed without an appraisal that the store's information is known of.</summary>
+    /// <returns>The games.</returns>
+    IReadOnlyList<IGameEntry> GetDismissed();
+
+    /// <summary>Tells whether a game must not be suggested, having been appraised, ignored, dismissed or tracked.</summary>
     /// <param name="appId">The game.</param>
     /// <returns>Whether to leave it out.</returns>
     bool IsExcluded(uint appId);

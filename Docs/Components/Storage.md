@@ -12,6 +12,7 @@ its own file, since signing out deletes it and nothing else.
 | Owned games, store information about games, wishlist and ignored games, a row each | As a refresh goes, and after a change | When the account is opened |
 | Store tag names, whole | With the lists | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |
+| The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
 | Pictures, as downloaded | When downloaded | Before downloading |
 
 Values are mostly JSON in a column, since the app filters and sorts in memory and asks the database for little more
@@ -27,7 +28,7 @@ have been read, as the snapshot would lack them.
 
 ## Caches
 
-What cards show and their pictures are only copies, so their failures are treated as nothing being kept. A picture's
+What cards show, their pictures and the games similar to games are only copies, the last dropped three days after they were read, so their failures are treated as nothing being kept. A picture's
 address changes whenever the picture does, so a kept one never needs to be checked. An account's pictures are
 limited to 300 MB, past which those longest unused are dropped down to nine tenths of that. Nothing else is ever
 dropped. Only the pictures of cards are kept, not the full size ones of the information screen.

@@ -134,7 +134,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, Filters, host.IsExcluded, host.Country, progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), Filters, host.IsExcluded, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;
@@ -194,17 +194,17 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         {
             IGameEntry entry = host.Entry(recommendation.Game.AppId);
             entry.Info = recommendation.Game;
-            games.Add((entry, Note(recommendation.SimilarTo)));
+            games.Add((entry, Note(recommendation)));
         }
 
         Page.Show(games, host.Country, isReplaced);
     }
 
-    private string Note(IReadOnlyList<string> similarTo)
-        => similarTo.Count switch
+    private string Note(Recommendation recommendation)
+        => recommendation.SimilarTo.Count switch
         {
-            0 => string.Empty,
-            1 => $"Similar to {similarTo[0]}",
-            _ => $"Similar to {similarTo[0]} and {similarTo.Count - 1} more"
+            0 => recommendation.IsFromTags ? "Has tags you like" : string.Empty,
+            1 => $"Similar to {recommendation.SimilarTo[0]}",
+            _ => $"Similar to {recommendation.SimilarTo[0]} and {recommendation.SimilarTo.Count - 1} more"
         };
 }
