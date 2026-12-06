@@ -102,6 +102,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets how long the account has played the game, and when it last did if that is known.</summary>
     string PlayedText { get; }
 
+    /// <summary>Gets the hours played, abbreviated for a corner mark, or null if the game has not been played.</summary>
+    string? HoursText { get; }
+
     /// <summary>Gets the label of the tracking button: the level, or that the game is dismissed, or what it offers.</summary>
     string TrackText { get; }
 
@@ -278,6 +281,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         { LastPlayed: null } => Owned.PlaytimeText,
         _ => $"{Owned.PlaytimeText}, last played {Owned.LastPlayedText}"
     };
+
+    /// <inheritdoc />
+    public string? HoursText => Owned?.HoursText;
 
     /// <inheritdoc />
     public string TrackText => Tracking?.ToString() ?? (IsDismissed ? "Dismissed" : "Track");

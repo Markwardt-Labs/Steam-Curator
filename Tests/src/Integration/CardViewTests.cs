@@ -114,6 +114,35 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
+    public void ACardTellsTheHoursPlayedInItsTopLeftCornerOnlyWithPlaytime()
+    {
+        GameEntry entry = new(1, actions.Object);
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Border mark = Named<Border>("HoursMark").Single();
+        Assert.False(mark.IsVisible);
+
+        entry.Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromHours(2058.4) };
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(mark.IsEffectivelyVisible);
+        Assert.Equal("2k", Named<TextBlock>("HoursMarkText").Single().Text);
+        Border card = Named<Border>("Card").Single();
+        Assert.Equal(new Point(6, 6), mark.TranslatePoint(default, card)!.Value);
+
+        entry.Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromMinutes(200) };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("3", Named<TextBlock>("HoursMarkText").Single().Text);
+
+        entry.Owned = new() { AppId = 1, Name = "Game" };
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(mark.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ACardMarksAnUnreleasedGameBesideItsOtherMarks()
     {
         GameEntry entry = new(1, actions.Object) { Info = new() { AppId = 1, Name = "Game", IsComingSoon = false }, Appraisal = Appraisal.Love };

@@ -26,6 +26,23 @@ internal sealed record OwnedGame
         _ => string.Create(CultureInfo.InvariantCulture, $"{Playtime.TotalHours:0.0} h")
     };
 
+    /// <summary>Gets the hours played to the nearest hour, or to the nearest thousand with a k from a thousand up, or null if the game has not been played.</summary>
+    public string? HoursText
+    {
+        get
+        {
+            if (Playtime <= TimeSpan.Zero)
+            {
+                return null;
+            }
+
+            double hours = Math.Max(1, Math.Round(Playtime.TotalHours, MidpointRounding.AwayFromZero));
+            return hours < 1000
+                ? hours.ToString("0", CultureInfo.InvariantCulture)
+                : string.Create(CultureInfo.InvariantCulture, $"{Math.Round(hours / 1000, MidpointRounding.AwayFromZero):0}k");
+        }
+    }
+
     /// <summary>Gets the last played date formatted for display.</summary>
     public string LastPlayedText => LastPlayed?.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-";
 }

@@ -131,7 +131,7 @@ taken from what was saved.
 
 The `Details` switch at the foot of the filter sidebar chooses how both the games and the recommendations show. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
-marks in the top right corner. Clicking and right clicking work as before, and pointing at a cover tells the
+marks in the top right corner and the hours played in the top left. Clicking and right clicking work as before, and pointing at a cover tells the
 game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
 name.
 
@@ -284,6 +284,10 @@ A card shows its game's appraisal as an icon in its top right corner, and none f
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
 game and a grey crossed circle a dismissed one. A violet clock, furthest left, marks a game the store says is not
 released yet.
+
+A game with playtime shows the hours played in a dark circle in the card's top left corner, rounded to the nearest hour
+and at least `1`. From a thousand hours it is rounded to the nearest thousand and written with a `k`, so 2058 hours
+shows `2k`. Point at it to see the exact playtime and last played date. It also shows with `Details` off.
 
 | Appraisal | Icon |
 | --- | --- |

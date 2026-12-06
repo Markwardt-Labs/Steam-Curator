@@ -123,6 +123,7 @@
                         <Image Name="Poster" Source="{Binding Banner}" Stretch="Uniform" />
                         <Border Classes="posterEdge" />
                         <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                        <app:PlaytimeMark DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" />
                       </Panel>
                     </Border>
                   </app:RatioBox>
@@ -144,6 +145,7 @@
                           <Panel>
                             <Image Source="{Binding Banner}" Stretch="Uniform" />
                             <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                            <app:PlaytimeMark DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" />
                           </Panel>
                         </Border>
                       </app:RatioBox>
