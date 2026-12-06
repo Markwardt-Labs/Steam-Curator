@@ -32,7 +32,7 @@
 - Each score then moves by up to 10% either way by chance: close games change places between runs, while clearly
   better matches stay ahead.
 - Dislike and Hate keep a game from being suggested but do not count against games similar to it.
-- Owned games can be suggested, being no less worth recommending for it; appraised, dismissed and wishlisted ones never
+- Owned games can be suggested, being no less worth recommending for it; appraised, dismissed and tracked ones never
   are, since the user has already said what they think of them or means to play them.
 
 ## Failures

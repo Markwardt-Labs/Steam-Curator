@@ -8,7 +8,7 @@ its own file, since signing out deletes it and nothing else.
 | Kept | Written | Read |
 | --- | --- | --- |
 | Appraisals, a row each | When changed | When the account is opened |
-| Custom tags and views, each whole as JSON | When changed | When the account is opened |
+| Custom tags, tracked games and views, each whole as JSON | When changed | When the account is opened |
 | Owned games, store information about games, wishlist and ignored games, a row each | As a refresh goes, and after a change | When the account is opened |
 | Store tag names, whole | With the lists | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |

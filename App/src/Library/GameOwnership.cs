@@ -13,8 +13,8 @@ internal enum GameOwnership
     /// <summary>In the library only because it is shared with the account.</summary>
     Shared = 2,
 
-    /// <summary>On the wishlist.</summary>
-    Wishlisted = 4,
+    /// <summary>Tracked by the user, which for a game that is not owned means it is on the wishlist.</summary>
+    Tracked = 4,
 
     /// <summary>Ignored on Steam without an appraisal, which is how the user says it holds no interest.</summary>
     Dismissed = 8

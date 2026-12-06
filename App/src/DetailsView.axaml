@@ -16,8 +16,8 @@
 
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
-        <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
-                Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
+        <Button Name="DetailsTrackButton" Classes="action track" Classes.active="{Binding Entry.IsTracked}"
+                Content="{Binding Entry.TrackText}" Command="{Binding Entry.ToggleTrackedCommand}" />
         <Button Name="DetailsDismissButton" Classes="action dismiss" Classes.active="{Binding Entry.IsDismissed}"
                 Content="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}"
                 IsVisible="{Binding Entry.CanDismiss}" />

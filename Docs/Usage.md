@@ -44,9 +44,9 @@ Steam account's security settings.
 
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
-the game's full information. To appraise, wishlist, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Wishlist` or `Unwishlist`, `Dismiss` or `Undismiss` for a game without an
-appraisal, and `Tag`. The information screen has buttons to appraise, wishlist and dismiss.
+the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
+press the Menu key: the menu has `Appraise`, `Track` or `Untrack`, `Dismiss` or `Undismiss` for a game without an
+appraisal, and `Tag`. The information screen has buttons to appraise, track and dismiss.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
@@ -58,7 +58,7 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 | --- | --- | --- |
 | No `+` status or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
-| `+` on `Wishlisted` or `Dismissed`, alone or with others | Your wishlist or dismissed games, and those of your library | Highest rated first |
+| `+` on `Tracked` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
 | A `+` custom tag, without `+` status | The games you have tagged | Highest rated first |
 
@@ -75,7 +75,7 @@ ranking.
 Your library contains the games your account holds a license for, including free games you have added to it,
 played or not, and the games your Steam Family shares with you. `Owned` is the former and `Shared` the latter,
 leaving out those you also hold a license for. Shared games are marked `SHARED WITH YOU`, show your own playtime,
-and can be wishlisted since you do not own them. Games your family cannot share, DLC, demos and tools are not
+and are wishlisted when you track them, since you do not own them. Games your family cannot share, DLC, demos and tools are not
 listed.
 
 ## Sorting
@@ -146,7 +146,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned`, `Shared`, `Wishlisted` and `Dismissed` games to show or hide | |
+| `Status` | `Owned`, `Shared`, `Tracked` and `Dismissed` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
@@ -216,7 +216,7 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Wishlist`, `Dismiss` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
+`Appraise`, `Track`, `Dismiss` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
 and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
 and under them the user reviews, so that neither column leaves the other's side empty.
 
@@ -346,22 +346,27 @@ to return to the games.
   ones, and `Love` for more than `Like`. Less than 70% positive reviews counts against it, the more the lower; 70% or
   more, or no reviews, makes no difference.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
-- Only released games are suggested, and never ones you have appraised, dismissed or wishlisted. Others in your library
+- Only released games are suggested, and never ones you have appraised, dismissed or tracked. Others in your library
   can be.
 - Results stay as they are until you press `Run` again, which takes in changed filters and appraisals.
 
-## Wishlist
+## Tracking
 
-The wishlist choice in a card's menu, and the `Wishlist` button on the information screen, change your Steam
-account right away. Choose again to undo. A game you take off the wishlist, or whose appraisal no longer passes
-the filter, stays on screen until you change filters or leave the list. Games you own cannot be added to the
-wishlist.
+`Track` in a card's menu, or the `Track` button on the information screen, says a game is one you are interested in.
+`Untrack`, or the button again, undoes it. `+` on `Tracked` under `Status` lists your tracked games.
 
-Cards do not show whether a game is wishlisted. Its menu does, offering `Unwishlist` for a wishlisted game and
-`Wishlist` otherwise. The `Appraise` and `Tag` submenus tick what the game has.
+A game you do not own is also put on your Steam wishlist when you track it, and taken off it when you untrack it,
+right away. Games you own, which Steam does not wishlist, are only tracked in this app. Games already on your
+wishlist count as tracked, so untracking one takes it off the wishlist. There is no other way to change the
+wishlist from the app. A game you untrack, or whose appraisal no longer passes the filter, stays on screen until
+you change filters or leave the list.
 
-The wishlist choice and button are disabled until Steam has accepted the sign in, and when your wishlist and
-ignored games have never been read.
+Cards do not show whether a game is tracked. Its menu does, offering `Untrack` for a tracked game and `Track`
+otherwise. The `Appraise` and `Tag` submenus tick what the game has.
+
+If Steam refuses the wishlist change, the game keeps the tracking it had and a message says so. The choice and
+button are disabled until Steam has accepted the sign in, and when your wishlist and ignored games or your tracked
+games have never been read.
 
 ## Refreshing
 
@@ -378,7 +383,7 @@ which country your account is in.
 
 ## Saved data
 
-The app keeps one database for each account, holding your appraisals, custom tags and views, your games, wishlist and
+The app keeps one database for each account, holding your appraisals, tracked games, custom tags and views, your games, wishlist and
 ignored games as last read, and what cards you have seen showed, pictures included. It holds no password or token.
 
 - Linux: `~/.local/share/SteamCurator/accounts/account-<name>.db`, readable only by your user

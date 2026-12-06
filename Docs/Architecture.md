@@ -29,7 +29,7 @@ as above. The trade-off is reliance on requests Valve does not document.
 
 ## One list, filtered
 
-The library, the wishlist and the store are not separate screens: status is a filter like the others, so that
+The library, the tracked games and the store are not separate screens: status is a filter like the others, so that
 they can be combined and narrowed the same way. Where the games come from follows from the filters. Only this
 machine knows what belongs to the account and what is appraised, so asking for either lists the games it has, and
 anything else searches the store. Excluding a status does not ask for games of this machine, so it
@@ -50,7 +50,7 @@ until that is known from what was saved or from Steam.
 
 ## One entry per game
 
-Lists are views over a single set of entries rather than copies, so wishlisting or appraising a game in one place
+Lists are views over a single set of entries rather than copies, so tracking or appraising a game in one place
 needs no synchronizing. The names, ratings, tags, prices and release dates of owned, wishlisted and ignored games
 are read whole, since sorting and filtering them needs all of it. The store's games number in the tens of
 thousands, so the store filters and sorts them as far as it can.
@@ -177,6 +177,18 @@ This happens as part of the user's own choice, never to what is merely read: app
 Steam's list would change the account or the appraisals in bulk without being asked, and a game can be ignored on
 Steam for having been played elsewhere, which is no dislike.
 
+## Tracking over the wishlist
+
+Steam's wishlist cannot hold a game the account owns, so it cannot be what the user means by being interested in a
+game. Tracking is the user's own record, kept on this machine, and the wishlist follows it for games that are not
+owned, so that Steam's own pages show them too. A game on the wishlist counts as tracked even without the record, so
+the existing wishlist is not lost to the change and untracking it takes it off. The wishlist is never changed by
+anything but tracking, so the app has no wishlist control of its own.
+
+Tracking does the wishlist change first, since Steam may refuse it, and only then saves the record, so a refusal
+leaves the game as it was. A record that cannot be saved after the wishlist was changed is reported, and trying
+again finishes it.
+
 ## Recommendations run on request
 
 Unlike the list of games, recommendations do not follow every filter change: one search asks the store about up to 14
@@ -185,8 +197,8 @@ games, so it runs when the user asks and earlier results are marked as out of da
 ## Card actions in a menu
 
 Cards carry no buttons, only what describes the game and the icon of its appraisal, and their actions are in a
-context menu. The trade-off is that the menu has to be discovered, and that a card does not show the game's wishlist
-state.
+context menu. The trade-off is that the menu has to be discovered, and that a card does not show whether the game is
+tracked.
 
 ## Views
 

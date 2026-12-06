@@ -7,7 +7,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void OffersEveryKind()
     {
-        Assert.Equal(["Owned", "Shared", "Wishlisted", "Dismissed"], filter.Choices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Tracked", "Dismissed"], filter.Choices.Select(x => x.Name));
         Assert.True(filter.Matches(GameOwnership.None));
         Assert.Empty(filter.Summary);
     }
@@ -15,14 +15,14 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void MatchesAnyIncludedKindAndNoExcludedOne()
     {
-        filter.Choose(GameOwnership.Owned | GameOwnership.Shared, GameOwnership.Wishlisted);
+        filter.Choose(GameOwnership.Owned | GameOwnership.Shared, GameOwnership.Tracked);
 
         Assert.True(filter.Matches(GameOwnership.Owned));
         Assert.True(filter.Matches(GameOwnership.Shared));
-        Assert.False(filter.Matches(GameOwnership.Shared | GameOwnership.Wishlisted));
+        Assert.False(filter.Matches(GameOwnership.Shared | GameOwnership.Tracked));
         Assert.False(filter.Matches(GameOwnership.None));
         Assert.Equal(3, filter.ChosenCount);
-        Assert.Equal("Owned, Shared, no Wishlisted", filter.Summary);
+        Assert.Equal("Owned, Shared, no Tracked", filter.Summary);
     }
 
     [Fact]

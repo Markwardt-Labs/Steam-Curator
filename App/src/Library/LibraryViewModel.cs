@@ -109,6 +109,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly ISteamAccount account;
     private readonly IImageLoader images;
     private readonly IAppraisalStore appraisalStore;
+    private readonly ITrackedStore trackedStore;
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
 
@@ -138,6 +139,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly HashSet<IGameEntry> following = [];
     private readonly Dictionary<IGameEntry, (bool IsIgnored, string Failure)> wanted = [];
     private bool areAppraisalsLoaded;
+    private bool areTrackedLoaded;
+    private readonly HashSet<uint> tracked = [];
     private bool isCountryKnown;
     private bool isCacheRead;
     private bool isRefreshing;
@@ -164,17 +167,19 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="videos">Plays the videos of an information screen.</param>
     /// <param name="viewStore">Keeps the user's views.</param>
     /// <param name="customTagStore">Keeps the user's custom tags.</param>
+    /// <param name="trackedStore">Keeps the games the user tracks.</param>
     /// <param name="databases">The accounts' databases, told which one is in use.</param>
     /// <param name="cardCache">Keeps what cards show between runs.</param>
     /// <param name="cardImages">Downloads the pictures of cards.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
         this.account = account;
         this.images = images;
         this.appraisalStore = appraisalStore;
+        this.trackedStore = trackedStore;
         this.cache = cache;
         this.databases = databases;
         this.videos = videos;
@@ -383,8 +388,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
-    // Only a game in the library has been played, so wishlisted games would all end up last.
-    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Wishlisted | GameOwnership.Dismissed)) == GameOwnership.None;
+    // Only a game in the library has been played, so tracked games would all end up last.
+    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Tracked | GameOwnership.Dismissed)) == GameOwnership.None;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
@@ -420,6 +425,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         entries.Clear();
         appraisals.Clear();
         areAppraisalsLoaded = false;
+        areTrackedLoaded = false;
+        tracked.Clear();
         kept.Clear();
         described.Clear();
         wishlistChanges.Clear();
@@ -458,18 +465,58 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Tags.Name(tagId);
 
     /// <inheritdoc />
-    public Task ToggleWishlist(IGameEntry entry)
+    public async Task ToggleTracked(IGameEntry entry)
     {
-        bool target = !entry.IsWishlisted;
-        return Change(
+        if (session is not SteamSession current || !areTrackedLoaded || !IsEditable)
+        {
+            return;
+        }
+
+        bool target = !entry.IsTracked;
+        bool wishlisted = target && (entry.WishlistsWhenTracked || entry.IsWishlisted);
+        string failure = target ? "Not tracked. " : "Still tracked. ";
+        if (wishlisted != entry.IsWishlisted && (!await SetWishlisted(entry, wishlisted, failure) || entry.IsWishlisted != wishlisted))
+        {
+            return;
+        }
+
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            await trackedStore.Set(current.AccountName, entry.AppId, target, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            kept.Add(entry.AppId);
+            if (target)
+            {
+                tracked.Add(entry.AppId);
+            }
+            else
+            {
+                tracked.Remove(entry.AppId);
+            }
+
+            entry.IsTrackedByUser = target;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"{entry.Name}: {failure}{exception.Message}";
+        }
+    }
+
+    // Has the store put a game on the wishlist or take it off, which is only done as part of tracking it.
+    private Task<bool> SetWishlisted(IGameEntry entry, bool isWishlisted, string failure)
+        => Change(
             entry,
-            (signIn, cancellation) => account.SetWishlisted(signIn, entry.AppId, target, cancellation),
+            (signIn, cancellation) => account.SetWishlisted(signIn, entry.AppId, isWishlisted, cancellation),
             () =>
             {
-                wishlistChanges[entry.AppId] = target;
-                entry.IsWishlisted = target;
-            });
-    }
+                wishlistChanges[entry.AppId] = isWishlisted;
+                entry.IsWishlisted = isWishlisted;
+            },
+            failure);
 
     /// <inheritdoc />
     public IReadOnlyList<ICustomTagToggle> CustomTagToggles(IGameEntry entry)
@@ -677,7 +724,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     bool IRecommendationHost.IsExcluded(uint appId)
-        => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && (entry.IsIgnored || entry.IsWishlisted));
+        => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && (entry.IsIgnored || entry.IsTracked));
 
     /// <inheritdoc />
     IGameEntry IRecommendationHost.Entry(uint appId)
@@ -758,6 +805,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             await ReadCustomTags(current, problems, cancellation);
             await ReadViews(current, problems, cancellation);
             await ReadAppraisals(current, problems, cancellation);
+            await ReadTracked(current, problems, cancellation);
             await ReadCache(current, cancellation);
             await ReadSteam(current, problems, cancellation);
             await Save(current, cancellation);
@@ -823,6 +871,37 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             problems.Add($"Your views could not be read. {exception.Message}");
+        }
+    }
+
+    // Read once per account: only this app changes them.
+    private async Task ReadTracked(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        if (areTrackedLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            IReadOnlySet<uint> saved = await trackedStore.Load(current.AccountName, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            areTrackedLoaded = true;
+            tracked.Clear();
+            tracked.UnionWith(saved);
+            foreach (uint appId in tracked)
+            {
+                Entry(appId).IsTrackedByUser = true;
+            }
+
+            foreach (IGameEntry entry in entries.Values)
+            {
+                entry.CanTrack = true;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            problems.Add($"Your tracked games could not be read. {exception.Message}");
         }
     }
 
@@ -923,7 +1002,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                         Ignored = entries.Values.Where(x => x.IsIgnored).Select(x => x.AppId).ToList()
                     }
                     : null,
-                Info = entries.Values.Where(IsTracked).Select(x => x.Info).OfType<StoreGame>().ToList(),
+                Info = entries.Values.Where(IsCached).Select(x => x.Info).OfType<StoreGame>().ToList(),
                 Tags = storeTags
             };
             await cache.Save(snapshot, cancellation);
@@ -1106,7 +1185,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         // Games without even a name go first, since lists leave them out until they have been asked about.
         uint[] appIds = entries.Values
-            .Where(x => IsTracked(x) && !described.Contains(x.AppId))
+            .Where(x => IsCached(x) && !described.Contains(x.AppId))
             .OrderBy(x => x.Info is not null || x.Owned is not null)
             .Select(x => x.AppId)
             .ToArray();
@@ -1147,8 +1226,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private Task SaveProgress(CancellationToken cancellation = default)
         => session is SteamSession current ? Save(current, cancellation) : Task.CompletedTask;
 
-    private bool IsTracked(IGameEntry entry)
-        => entry.IsOwned || entry.IsWishlisted || entry.IsIgnored || entry.Appraisal is not null || entry.CustomTags.Count > 0;
+    private bool IsCached(IGameEntry entry)
+        => entry.IsOwned || entry.IsTracked || entry.IsIgnored || entry.Appraisal is not null || entry.CustomTags.Count > 0;
 
     private IGameEntry Entry(uint appId)
     {
@@ -1158,6 +1237,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             {
                 CanEdit = IsEditable,
                 CanAppraise = areAppraisalsLoaded,
+                CanTrack = areTrackedLoaded,
+                IsTrackedByUser = tracked.Contains(appId),
                 CanTag = TagEditor.IsLoaded,
                 CustomTags = TagEditor.Of(appId),
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null

@@ -37,6 +37,15 @@ internal sealed class TestLibrary
                 return Task.CompletedTask;
             });
 
+        TrackedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new HashSet<uint>(Tracked));
+        TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, uint appId, bool isTracked, CancellationToken _) =>
+            {
+                _ = isTracked ? Tracked.Add(appId) : Tracked.Remove(appId);
+                return Task.CompletedTask;
+            });
+
         CardCache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
 
@@ -89,6 +98,12 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked custom tags file.</summary>
     public Mock<ICustomTagStore> CustomTagStore { get; } = new();
 
+    /// <summary>Gets the mocked tracked games file.</summary>
+    public Mock<ITrackedStore> TrackedStore { get; } = new();
+
+    /// <summary>Gets the application ids of the games saved as tracked.</summary>
+    public HashSet<uint> Tracked { get; } = [];
+
     /// <summary>Gets or sets the saved custom tags.</summary>
     public CustomTagSet CustomTags { get; set; } = new();
 
@@ -117,7 +132,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

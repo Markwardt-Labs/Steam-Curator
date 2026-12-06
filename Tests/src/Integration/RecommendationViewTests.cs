@@ -108,7 +108,7 @@ public sealed class RecommendationViewTests
         MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
         favorite.Command!.Execute(favorite.CommandParameter);
         menu.Hide();
-        Click(details.FindControl<Button>("DetailsWishlistButton")!);
+        Click(details.FindControl<Button>("DetailsTrackButton")!);
 
         Assert.Equal("Favorite", appraise.Content);
         Assert.Contains("liked", appraise.Classes);

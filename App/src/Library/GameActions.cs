@@ -8,10 +8,13 @@ internal interface IGameActions
     /// <returns>The name, or null if it is not known.</returns>
     string? TagName(int tagId);
 
-    /// <summary>Adds the game to the wishlist, or removes it if it is there.</summary>
+    /// <summary>
+    /// Tracks the game, or stops tracking it if it is tracked. A game that is not owned is also added to the wishlist, or
+    /// taken off it.
+    /// </summary>
     /// <param name="entry">The game.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
-    Task ToggleWishlist(IGameEntry entry);
+    Task ToggleTracked(IGameEntry entry);
 
     /// <summary>
     /// Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it, and appraising it

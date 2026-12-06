@@ -55,7 +55,7 @@ public sealed class RangeFilteringTests
 
         library.ClearFilters();
         Assert.Equal(0, library.ChosenFilterCount);
-        library.Show(GameOwnership.Wishlisted);
+        library.Show(GameOwnership.Tracked);
         Assert.Equal(4, library.Games.Count);
 
         Press(library.Release, "This week");
@@ -206,7 +206,7 @@ public sealed class RangeFilteringTests
     private async Task OpenWishlist()
     {
         await Open();
-        library.Show(GameOwnership.Wishlisted);
+        library.Show(GameOwnership.Tracked);
     }
 
     private void Press<TValue>(IChoiceFilter<TValue> filter, string label)

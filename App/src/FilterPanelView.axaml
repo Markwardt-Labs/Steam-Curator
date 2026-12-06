@@ -35,7 +35,7 @@
                       ItemsPanel="{StaticResource Shortcuts}" />
       </Expander>
 
-      <!-- Open to begin with, being the way to the library and the wishlist. -->
+      <!-- Open to begin with, being the way to the library and the tracked games. -->
       <Expander Name="StatusSection" Classes="filter" IsExpanded="True">
         <Expander.Header>
           <StackPanel Margin="0,4">

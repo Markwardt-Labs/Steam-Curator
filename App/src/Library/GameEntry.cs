@@ -18,8 +18,14 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the game is ignored.</summary>
     bool IsIgnored { get; set; }
 
-    /// <summary>Gets or sets whether the wishlist can be changed.</summary>
+    /// <summary>Gets or sets whether the user tracks the game by their own record, whatever the wishlist says.</summary>
+    bool IsTrackedByUser { get; set; }
+
+    /// <summary>Gets or sets whether Steam can be changed.</summary>
     bool CanEdit { get; set; }
+
+    /// <summary>Gets or sets whether the tracked games were read, so that tracking can be changed.</summary>
+    bool CanTrack { get; set; }
 
     /// <summary>Gets or sets the user's appraisal, or null if there is none.</summary>
     Appraisal? Appraisal { get; set; }
@@ -48,8 +54,11 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets how the game is in the library, for a game that is.</summary>
     string OwnershipText { get; }
 
-    /// <summary>Gets whether a wishlist button applies: Steam does not wishlist owned games, but does shared ones.</summary>
-    bool CanWishlist { get; }
+    /// <summary>Gets whether the game is tracked: the user tracks it, or it is on the wishlist.</summary>
+    bool IsTracked { get; }
+
+    /// <summary>Gets whether tracking the game also wishlists it: Steam does not wishlist owned games, but does shared ones.</summary>
+    bool WishlistsWhenTracked { get; }
 
     /// <summary>Gets whether the store says the game can be played alone.</summary>
     bool IsSinglePlayer { get; }
@@ -81,11 +90,11 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets how long the account has played the game, and when it last did if that is known.</summary>
     string PlayedText { get; }
 
-    /// <summary>Gets the label of the wishlist button.</summary>
-    string WishlistText { get; }
+    /// <summary>Gets the label of the track button.</summary>
+    string TrackText { get; }
 
-    /// <summary>Gets what choosing to change the wishlist from a menu does.</summary>
-    string WishlistActionText { get; }
+    /// <summary>Gets what choosing to track the game from a menu does.</summary>
+    string TrackActionText { get; }
 
     /// <summary>Gets whether the game is dismissed: ignored on Steam, and without an appraisal.</summary>
     bool IsDismissed { get; }
@@ -108,8 +117,8 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the command that appraises the game, or removes the appraisal when given null.</summary>
     IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
 
-    /// <summary>Gets the command that changes whether the game is wishlisted.</summary>
-    IAsyncRelayCommand ToggleWishlistCommand { get; }
+    /// <summary>Gets the command that tracks the game, or stops tracking it if it is tracked.</summary>
+    IAsyncRelayCommand ToggleTrackedCommand { get; }
 
     /// <summary>Gets the command that dismisses the game, or brings it back if it is dismissed.</summary>
     IAsyncRelayCommand ToggleDismissCommand { get; }
@@ -136,7 +145,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     {
         AppId = appId;
         this.actions = actions;
-        ToggleWishlistCommand = new AsyncRelayCommand(() => actions.ToggleWishlist(this), () => CanEdit);
+        ToggleTrackedCommand = new AsyncRelayCommand(() => actions.ToggleTracked(this), () => CanEdit && CanTrack);
         ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanDismiss);
         OpenCommand = new RelayCommand(() => actions.Open(this));
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
@@ -163,7 +172,15 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial bool IsTrackedByUser { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial bool CanEdit { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool CanTrack { get; set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -193,13 +210,16 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
-        | (IsWishlisted ? GameOwnership.Wishlisted : GameOwnership.None) | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
+        | (IsTracked ? GameOwnership.Tracked : GameOwnership.None) | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";
 
     /// <inheritdoc />
-    public bool CanWishlist => !IsOwned || IsShared || IsWishlisted;
+    public bool IsTracked => IsTrackedByUser || IsWishlisted;
+
+    /// <inheritdoc />
+    public bool WishlistsWhenTracked => !IsOwned || IsShared;
 
     /// <inheritdoc />
     public bool IsSinglePlayer => Has(GameTraits.SinglePlayer);
@@ -237,10 +257,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     };
 
     /// <inheritdoc />
-    public string WishlistText => IsWishlisted ? "♥ Wishlisted" : "♡ Wishlist";
+    public string TrackText => IsTracked ? "♥ Tracked" : "♡ Track";
 
     /// <inheritdoc />
-    public string WishlistActionText => IsWishlisted ? "Unwishlist" : "Wishlist";
+    public string TrackActionText => IsTracked ? "Untrack" : "Track";
 
     /// <inheritdoc />
     public bool IsDismissed => IsIgnored && Appraisal is null;
@@ -264,7 +284,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public IAsyncRelayCommand<Appraisal?> AppraiseCommand { get; }
 
     /// <inheritdoc />
-    public IAsyncRelayCommand ToggleWishlistCommand { get; }
+    public IAsyncRelayCommand ToggleTrackedCommand { get; }
 
     /// <inheritdoc />
     public IAsyncRelayCommand ToggleDismissCommand { get; }
@@ -279,6 +299,14 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public void RefreshCustomTags()
         => OnPropertyChanged(nameof(CustomTagToggles));
+
+    private void NotifyTracking()
+    {
+        OnPropertyChanged(nameof(IsTracked));
+        OnPropertyChanged(nameof(TrackText));
+        OnPropertyChanged(nameof(TrackActionText));
+        OnPropertyChanged(nameof(Ownership));
+    }
 
     private void NotifyDismissal()
     {
@@ -299,11 +327,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         => OnPropertyChanged(string.Empty);
 
     partial void OnIsWishlistedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(WishlistText));
-        OnPropertyChanged(nameof(WishlistActionText));
-        OnPropertyChanged(nameof(CanWishlist));
-    }
+        => NotifyTracking();
+
+    partial void OnIsTrackedByUserChanged(bool value)
+        => NotifyTracking();
 
     partial void OnIsIgnoredChanged(bool value)
         => NotifyDismissal();
@@ -321,7 +348,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     partial void OnCanEditChanged(bool value)
     {
-        ToggleWishlistCommand.NotifyCanExecuteChanged();
+        ToggleTrackedCommand.NotifyCanExecuteChanged();
         ToggleDismissCommand.NotifyCanExecuteChanged();
     }
+
+    partial void OnCanTrackChanged(bool value)
+        => ToggleTrackedCommand.NotifyCanExecuteChanged();
 }

@@ -35,6 +35,7 @@ internal sealed partial class App : Application
                 new VideoPlayer(),
                 new ViewStore(databases, earlier),
                 new CustomTagStore(databases, earlier),
+                new TrackedStore(databases),
                 databases,
                 new CardCache(databases),
                 new ImageLoader(web, decoder, new PictureCache(databases)),

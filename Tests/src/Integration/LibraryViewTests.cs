@@ -36,17 +36,17 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Wishlisted", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Tracked", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
-        Click(Ownership("include", "Wishlisted"));
-        Assert.Equal(GameOwnership.Wishlisted, library.Ownership.Included);
+        Click(Ownership("include", "Tracked"));
+        Assert.Equal(GameOwnership.Tracked, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Beta");
 
         Click(Ownership("include", "Owned"));
-        Assert.Equal(GameOwnership.Owned | GameOwnership.Wishlisted, library.Ownership.Included);
+        Assert.Equal(GameOwnership.Owned | GameOwnership.Tracked, library.Ownership.Included);
         Assert.Equal(82, library.Games.Count);
 
-        Click(Ownership("include", "Wishlisted"));
+        Click(Ownership("include", "Tracked"));
         Assert.Equal(GameOwnership.Owned, library.Ownership.Included);
         Assert.Contains(Texts(Games()), x => x == "Alpha");
 
@@ -213,7 +213,7 @@ public sealed class LibraryViewTests
     {
         Open();
 
-        foreach (GameOwnership ownership in new[] { GameOwnership.Owned, GameOwnership.Wishlisted })
+        foreach (GameOwnership ownership in new[] { GameOwnership.Owned, GameOwnership.Tracked })
         {
             Show(ownership);
             List<Button> buttons = Games().GetVisualDescendants().OfType<CardGrid>().Single().GetVisualDescendants().OfType<Button>().ToList();
@@ -246,7 +246,7 @@ public sealed class LibraryViewTests
         test.Trait(2, GameTraits.SinglePlayer | GameTraits.CoOp);
         Open();
 
-        Show(GameOwnership.Wishlisted);
+        Show(GameOwnership.Tracked);
         Assert.Equal(["SINGLEPLAYER", "COOPERATIVE"], Badges());
 
         test.Trait(2, GameTraits.Multiplayer | GameTraits.Adult);
@@ -305,7 +305,7 @@ public sealed class LibraryViewTests
     public void TheSortSectionOrdersTheListAndIsLeftOutOfTheRecommendationScreen()
     {
         Open();
-        Show(GameOwnership.Wishlisted);
+        Show(GameOwnership.Tracked);
         Click(Ownership("include", "Owned"));
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "SortSection");
@@ -328,7 +328,7 @@ public sealed class LibraryViewTests
     public void RatingShortcutsAndTypedBoundsFilterTheList()
     {
         Open();
-        Show(GameOwnership.Wishlisted);
+        Show(GameOwnership.Tracked);
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         Expand(filters, "RatingSection");
         List<Button> chips = filters.FindControl<ItemsControl>("RatingShortcuts")!.GetVisualDescendants().OfType<Button>().ToList();
@@ -692,7 +692,7 @@ public sealed class LibraryViewTests
         Assert.Contains(Texts(Games()), x => x == "Filler 79");
 
         // Another list is read from its start.
-        Show(GameOwnership.Wishlisted);
+        Show(GameOwnership.Tracked);
         Show(GameOwnership.Owned);
         Assert.Equal(0, Scroller().Offset.Y);
         Assert.Equal(columns * 4, Grid().Children.Count);
@@ -796,7 +796,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void ASharedGameIsMarkedAndCanStillBeWishlisted()
+    public void ASharedGameIsMarkedAndCanStillBeTracked()
     {
         Open();
         Show(TestOwnership.InLibrary);
@@ -809,7 +809,7 @@ public sealed class LibraryViewTests
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(mark.Bounds.Width > 0);
         MenuFlyout menu = RightClick(Cards().Single());
-        Assert.True(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Wishlist")).IsVisible);
+        Assert.True(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Track")).IsVisible);
         menu.Hide();
         window.Close();
     }
@@ -862,7 +862,7 @@ public sealed class LibraryViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(Find<TextBlock>("StatusText").IsEffectivelyVisible);
-        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleWishlistCommand.CanExecute(null)));
+        Assert.All(library.Page.Cards, x => Assert.True(x.Entry.ToggleTrackedCommand.CanExecute(null)));
 
         // The last loaded game is gone, so the one after it moves up into its place.
         string last = cards[^1].Entry.Name;
@@ -879,17 +879,17 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersToAppraiseWishlistDismissAndTag()
+    public void RightClickingACardOffersToAppraiseTrackDismissAndTag()
     {
         Open();
-        Show(GameOwnership.Wishlisted);
+        Show(GameOwnership.Tracked);
 
         MenuFlyout menu = RightClick(Cards().Single());
 
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Appraise", "Unwishlist", "Dismiss", "Tag"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Untrack", "Dismiss", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
@@ -900,7 +900,7 @@ public sealed class LibraryViewTests
 
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        Assert.Equal("Wishlist", items[1].Header);
+        Assert.Equal("Track", items[1].Header);
 
         // Only the appraisal the game has is ticked, and an appraised game cannot be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
@@ -935,14 +935,18 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TheMenuOffersNoWishlistForAnOwnedGame()
+    public void TrackingAnOwnedGameFromTheMenuDoesNotWishlistIt()
     {
         Open();
 
         MenuFlyout menu = RightClick(Cards().First());
 
         Assert.True(menu.IsOpen);
-        Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Wishlist")).IsVisible);
+        MenuItem track = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Track"));
+        Choose(track);
+        Assert.Equal("Untrack", track.Header);
+        test.TrackedStore.Verify(x => x.Set("user", It.IsAny<uint>(), true, It.IsAny<CancellationToken>()), Times.Once);
+        test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         menu.Hide();
         window.Close();

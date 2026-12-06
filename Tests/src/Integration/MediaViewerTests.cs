@@ -222,7 +222,7 @@ public sealed class MediaViewerTests
         [
             View<Button>(details, "BackButton"),
             View<AppraisalButton>(details, "DetailsAppraisal").FindControl<Button>("Choose")!,
-            View<Button>(details, "DetailsWishlistButton"),
+            View<Button>(details, "DetailsTrackButton"),
             View<Button>(details, "DetailsDismissButton"),
             View<Button>(details, "StorePageButton")
         ];

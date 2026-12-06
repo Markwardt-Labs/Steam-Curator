@@ -84,7 +84,7 @@ change of choice or a turn back cancels the page still on its way.
 Every Steam network failure surfaces as `SteamLibraryException`, and every store failure as
 `SteamStoreException`; both messages are shown as is. A video that cannot be started throws `VideoException`, and one
 that fails later says so through `IVideoPlayback.Error`; both are shown over the viewer. While loading, a failed part is reported without
-stopping the others or discarding what was loaded before. A wishlist or ignore change shows only once the
+stopping the others or discarding what was loaded before. A wishlist or ignore change, including the one tracking makes, shows only once the
 store has accepted it, and an appraisal only once it is saved. Whether a game is ignored follows its appraisal, or the user dismissing it:
 Steam is only asked once that is saved, its refusal leaves the appraisal, and one game is changed one request at a
 time, looking at the appraisal again after each.

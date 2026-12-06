@@ -41,7 +41,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        Choices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Wishlisted, "Wishlisted"), Choice(GameOwnership.Dismissed, "Dismissed")];
+        Choices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Dismissed, "Dismissed")];
     }
 
     /// <inheritdoc />

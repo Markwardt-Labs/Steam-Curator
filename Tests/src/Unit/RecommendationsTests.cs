@@ -172,7 +172,7 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task WishlistedGamesAreNotSuggested()
+    public async Task GamesOnTheWishlistAreNotSuggested()
     {
         test.Wishlist.Add(100);
         await Open();
@@ -185,13 +185,26 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task GamesWishlistedSinceTheSearchAreNotAmongThoseLoadedLater()
+    public async Task TrackedGamesAreNotSuggested()
+    {
+        test.Tracked.Add(100);
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        Assert.Equal(30, recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
+    }
+
+    [Fact]
+    public async Task GamesTrackedSinceTheSearchAreNotAmongThoseLoadedLater()
     {
         await Open();
         await recommendations.FindCommand.ExecuteAsync(null);
         Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 129);
 
-        await ((IRecommendationHost)library).Entry(129).ToggleWishlistCommand.ExecuteAsync(null);
+        await ((IRecommendationHost)library).Entry(129).ToggleTrackedCommand.ExecuteAsync(null);
         recommendations.Page.Rows.ReachEnd();
 
         Assert.Equal(30, recommendations.Page.Cards.Count);

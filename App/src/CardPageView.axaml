@@ -64,8 +64,7 @@
                     </MenuItem>
                     <MenuItem Header="No appraisal" Command="{Binding Entry.AppraiseCommand}" />
                   </MenuItem>
-                  <MenuItem Header="{Binding Entry.WishlistActionText}" Command="{Binding Entry.ToggleWishlistCommand}"
-                            IsVisible="{Binding Entry.CanWishlist}" />
+                  <MenuItem Header="{Binding Entry.TrackActionText}" Command="{Binding Entry.ToggleTrackedCommand}" />
                   <MenuItem Header="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}"
                             IsVisible="{Binding Entry.CanDismiss}" />
                   <MenuItem Header="Tag" ItemsSource="{Binding Entry.CustomTagToggles}" IsEnabled="{Binding Entry.CanTag}">
