@@ -45,8 +45,7 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Track`, which also holds `Dismiss` or `Undismiss` for a game without an
-appraisal, and `Tag`. The information screen has buttons to appraise and track, the tracking one holding `Dismiss` too.
+press the Menu key: the menu has `Appraise`, `Track`, which also holds `Dismiss` or `Undismiss`, and `Tag`. The information screen has buttons to appraise and track, the tracking one holding `Dismiss` too.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
@@ -66,8 +65,8 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
 
-Games you have dismissed are not listed with your appraised games, only under `+` on `Dismissed` in `Tracking`. Appraised games
-you have ignored on Steam are, like any appraised game.
+Games you have dismissed without appraising them are not listed with your appraised games, only under `+` on `Dismissed` in
+`Tracking`. Appraised games are, dismissed or not, like any appraised game.
 
 Ratings are the share of positive user reviews. Your own games rank them with the number of reviews taken into
 account, so a few perfect reviews do not outrank thousands of nearly perfect ones. The store uses its own review
@@ -301,7 +300,8 @@ Your appraisal decides whether a game is ignored on your Steam account:
 
 - Appraising it `Dislike` or `Hate` ignores it.
 - Appraising it `Like` or higher, or removing a `Dislike` or `Hate` with `No appraisal`, stops ignoring it.
-- `No appraisal` on a game without an appraisal changes nothing, so a game you dismissed stays dismissed.
+- A game you dismissed stays dismissed and ignored whatever you appraise it, `No appraisal` included. `No appraisal` on
+  a game without an appraisal changes nothing.
 - If Steam cannot be changed at that moment, the appraisal is kept and a message says so. Choose it again later.
 - Only what you do in the app counts. Appraisals already saved, and games ignored elsewhere, are left as they are
   until you choose an appraisal for them.
@@ -309,17 +309,17 @@ Your appraisal decides whether a game is ignored on your Steam account:
 ## Dismissing
 
 `Dismiss`, in the `Track` submenu of a game's card menu and in the menu of the tracking button on its information
-screen, says a game does not interest you without appraising it. It ignores the game on your Steam account, and stops
-tracking it, taking it off the wishlist if you do not own it. A game that is ignored on Steam and has no appraisal
-counts as dismissed, wherever it was ignored, and `+` on `Dismissed` under `Tracking` lists those games. `Undismiss` in
-the same places, shown while a game is dismissed, stops ignoring it. The tracking button reads `Dismissed` and is
+screen, says a game does not interest you, whether or not you have appraised it. It is saved on this machine as dismissed, the game
+is ignored on your Steam account, and tracking stops, taking it off the wishlist if you do not own it. A game that is
+ignored on Steam and has no appraisal also counts as dismissed, wherever it was ignored. `+` on `Dismissed` under `Tracking`
+lists these games. `Undismiss` in the same places, shown while a game is dismissed, forgets the dismissal and stops
+ignoring the game, except one with a `Dislike` or `Hate` appraisal, which that appraisal keeps ignored. The tracking button reads `Dismissed` and is
 highlighted while a game is dismissed.
 
-Tracking a dismissed game, at any level, brings it back: it stops being ignored. A game ignored for its `Dislike` or `Hate`
-appraisal is not dismissed, and tracking it leaves it ignored.
+Tracking a dismissed game, at any level, brings it back, as `Undismiss` does. A game ignored for its `Dislike` or `Hate`
+appraisal alone is not dismissed, and tracking it leaves it ignored.
 
-Appraising a dismissed game `Like` or higher stops ignoring it, and `Dislike` or `Hate` keeps it ignored, now as an
-appraised game. An appraised game cannot be dismissed, so it has no `Dismiss`. Dismissed games are never recommended.
+Appraising a dismissed game keeps it dismissed, with the appraisal. Dismissed games are never recommended.
 If Steam cannot be changed, a message says so and the game stays as it was. A tracked game whose wishlist entry
 cannot be removed is not dismissed.
 

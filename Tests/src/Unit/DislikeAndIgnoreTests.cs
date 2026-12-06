@@ -47,17 +47,91 @@ public sealed class DislikeAndIgnoreTests
     [InlineData("Favorite")]
     [InlineData("Love")]
     [InlineData("Like")]
-    public async Task AppraisingAnIgnoredGameLikeOrHigherUnignoresIt(string? appraisal)
+    public async Task AppraisingAGameIgnoredForBeingDislikedLikeOrHigherUnignoresIt(string appraisal)
     {
         test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Dislike;
         IGameEntry game = await Open();
 
         await Appraise(game, appraisal);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsIgnored);
+        Assert.False(game.IsDismissed);
         Assert.Equal(appraisal, game.Appraisal?.ToString());
         Assert.Null(library.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("Favorite")]
+    [InlineData("Love")]
+    [InlineData("Like")]
+    [InlineData("Dislike")]
+    [InlineData("Hate")]
+    public async Task AppraisingAGameThatWasOnlyIgnoredLeavesItDismissedAndSavesIt(string appraisal)
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+
+        await Appraise(game, appraisal);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsIgnored);
+        Assert.True(game.IsDismissed);
+        Assert.Equal(appraisal, game.Appraisal?.ToString());
+        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("Like")]
+    [InlineData("Dislike")]
+    [InlineData(null)]
+    public async Task AppraisingADismissedGameLeavesItDismissedAndIgnored(string? appraisal)
+    {
+        test.Ignored.Add(1);
+        test.Dismissed.Add(1);
+        test.Appraisals[1] = Appraisal.Hate;
+        IGameEntry game = await Open();
+
+        await Appraise(game, appraisal);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsIgnored);
+        Assert.True(game.IsDismissed);
+        Assert.Equal([1u], test.Dismissed);
+    }
+
+    [Fact]
+    public async Task AGameThatIsNotAppraisedBecauseItsDismissalCouldNotBeSavedStaysAsItWas()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+        test.DismissalStore.Setup(x => x.Set("user", 1, true, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+
+        await Appraise(game, "Like");
+
+        Assert.Null(game.Appraisal);
+        Assert.True(game.IsDismissed);
+        Assert.Equal("Alpha: Not appraised. Disk full.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AGameSavedAsDismissedIsDismissedWhetherOrNotSteamIgnoresIt()
+    {
+        test.Dismissed.Add(1);
+        IGameEntry game = await Open();
+
+        Assert.True(game.IsDismissed);
+        Assert.False(game.IsIgnored);
+        Assert.Equal("Undismiss", game.DismissActionText);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
+        Assert.False(game.IsDismissed);
+        Assert.Empty(test.Dismissed);
     }
 
     [Fact]
@@ -97,7 +171,105 @@ public sealed class DislikeAndIgnoreTests
         Assert.True(game.IsDismissed);
         Assert.Equal("Undismiss", game.DismissActionText);
         Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
+        Assert.Equal([1u], test.Dismissed);
+        Assert.True(game.ToggleDismissCommand.CanExecute(null));
         Assert.Null(library.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("Favorite")]
+    [InlineData("Like")]
+    public async Task AnAppraisedGameCanBeDismissedAndKeepsItsAppraisal(string appraisal)
+    {
+        test.Appraisals[1] = Enum.Parse<Appraisal>(appraisal);
+        IGameEntry game = await Open();
+        Assert.False(game.IsDismissed);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.True(game.IsDismissed);
+        Assert.Equal(appraisal, game.Appraisal?.ToString());
+        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal("Undismiss", game.DismissActionText);
+        Assert.Null(library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ADislikedGameIsDismissedWithoutAskingSteamAgain()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Hate;
+        IGameEntry game = await Open();
+        Assert.False(game.IsDismissed);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
+        Assert.True(game.IsDismissed);
+        Assert.Equal([1u], test.Dismissed);
+    }
+
+    [Fact]
+    public async Task ADismissalThatSteamRefusesIsNotSaved()
+    {
+        Refuse();
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        Assert.False(game.IsDismissed);
+        Assert.Empty(test.Dismissed);
+    }
+
+    [Fact]
+    public async Task BringingBackADismissedAppraisedGameUnignoresItAndKeepsItsAppraisal()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Love;
+        test.Dismissed.Add(1);
+        IGameEntry game = await Open();
+        Assert.True(game.IsDismissed);
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsDismissed);
+        Assert.False(game.IsIgnored);
+        Assert.Equal(Appraisal.Love, game.Appraisal);
+        Assert.Empty(test.Dismissed);
+    }
+
+    [Fact]
+    public async Task BringingBackADismissedDislikedGameLeavesItIgnoredByItsAppraisal()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Dislike;
+        test.Dismissed.Add(1);
+        IGameEntry game = await Open();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
+        Assert.False(game.IsDismissed);
+        Assert.True(game.IsIgnored);
+        Assert.Empty(test.Dismissed);
+    }
+
+    [Fact]
+    public async Task TrackingADismissedAppraisedGameBringsItBack()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Like;
+        test.Dismissed.Add(1);
+        IGameEntry game = await Open();
+
+        await game.TrackCommand.ExecuteAsync(Tracking.Priority);
+
+        test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(game.IsDismissed);
+        Assert.Equal(Appraisal.Like, game.Appraisal);
+        Assert.Empty(test.Dismissed);
     }
 
     [Fact]
@@ -111,19 +283,7 @@ public sealed class DislikeAndIgnoreTests
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsDismissed);
         Assert.Equal("Dismiss", game.DismissActionText);
-    }
-
-    [Fact]
-    public async Task AnAppraisedGameCannotBeDismissed()
-    {
-        test.Appraisals[1] = Appraisal.Like;
-        IGameEntry game = await Open();
-
-        await game.ToggleDismissCommand.ExecuteAsync(null);
-
-        VerifyNothingChanged();
-        Assert.False(game.CanDismiss);
-        Assert.False(game.ToggleDismissCommand.CanExecute(null));
+        Assert.Empty(test.Dismissed);
     }
 
     [Theory]
@@ -233,18 +393,6 @@ public sealed class DislikeAndIgnoreTests
     }
 
     [Fact]
-    public async Task AppraisingADismissedGameLikeBringsItBack()
-    {
-        test.Ignored.Add(1);
-        IGameEntry game = await Open();
-
-        await Appraise(game, "Like");
-
-        Assert.False(game.IsIgnored);
-        Assert.False(game.IsDismissed);
-    }
-
-    [Fact]
     public async Task ARefusedDismissLeavesTheGameAloneAndSaysSo()
     {
         Refuse();
@@ -301,6 +449,7 @@ public sealed class DislikeAndIgnoreTests
     {
         Refuse();
         test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Dislike;
         IGameEntry game = await Open();
 
         await Appraise(game, "Love");

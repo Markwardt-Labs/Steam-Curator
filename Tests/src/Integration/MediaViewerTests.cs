@@ -235,7 +235,7 @@ public sealed class MediaViewerTests
     }
 
     [AvaloniaFact]
-    public void TheTrackingButtonDismissesAGameAndBringsItBackAndOffersItOnlyUntilItIsAppraised()
+    public void TheTrackingButtonDismissesAGameAndBringsItBackAlsoWhenItIsAppraised()
     {
         Open();
         DetailsView details = Details();
@@ -264,7 +264,8 @@ public sealed class MediaViewerTests
 
         library.Games[0].AppraiseCommand.Execute(Appraisal.Like);
         Dispatcher.UIThread.RunJobs();
-        Assert.False(dismiss.IsVisible);
+        Assert.True(dismiss.IsVisible);
+        Assert.Equal("Dismiss", dismiss.Header);
         menu.Hide();
         window.Close();
     }

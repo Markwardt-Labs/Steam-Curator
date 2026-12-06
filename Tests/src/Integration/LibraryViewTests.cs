@@ -970,9 +970,10 @@ public sealed class LibraryViewTests
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
         Assert.DoesNotContain(levels, x => x.Icon is TextBlock { IsVisible: true });
 
-        // Only the appraisal the game has is ticked, and an appraised game cannot be dismissed.
+        // Only the appraisal the game has is ticked, and an appraised game can be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Assert.False(levels[4].IsVisible);
+        Assert.True(levels[4].IsVisible);
+        Assert.Equal("Dismiss", levels[4].Header);
         Choose(appraisals[5]);
         Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -110,6 +110,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IImageLoader images;
     private readonly IAppraisalStore appraisalStore;
     private readonly ITrackedStore trackedStore;
+    private readonly IDismissalStore dismissalStore;
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
 
@@ -131,6 +132,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly HashSet<uint> described = [];
     private readonly Dictionary<uint, bool> wishlistChanges = [];
     private readonly Dictionary<uint, bool> ignoreChanges = [];
+    private readonly HashSet<uint> dismissed = [];
 
     // The games of this machine that the shown search results are led by.
     private HashSet<IGameEntry> leading = [];
@@ -168,11 +170,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="viewStore">Keeps the user's views.</param>
     /// <param name="customTagStore">Keeps the user's custom tags.</param>
     /// <param name="trackedStore">Keeps the games the user tracks.</param>
+    /// <param name="dismissalStore">Keeps the games the user has dismissed.</param>
     /// <param name="databases">The accounts' databases, told which one is in use.</param>
     /// <param name="cardCache">Keeps what cards show between runs.</param>
     /// <param name="cardImages">Downloads the pictures of cards.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay)
     {
         this.library = library;
         this.store = store;
@@ -180,6 +183,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.images = images;
         this.appraisalStore = appraisalStore;
         this.trackedStore = trackedStore;
+        this.dismissalStore = dismissalStore;
         this.cache = cache;
         this.databases = databases;
         this.videos = videos;
@@ -431,6 +435,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         areAppraisalsLoaded = false;
         areTrackedLoaded = false;
         tracked.Clear();
+        dismissed.Clear();
         kept.Clear();
         described.Clear();
         wishlistChanges.Clear();
@@ -481,7 +486,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         // A game the user is interested in is no longer one they have dismissed.
         if (tracking is not null && entry.Tracking == tracking && entry.IsDismissed)
         {
-            await Settle(entry, false, "Tracked, but still dismissed. ");
+            await Undismiss(entry, "Tracked, but still dismissed. ");
         }
     }
 
@@ -618,11 +623,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public async Task Appraise(IGameEntry entry, Appraisal? appraisal)
     {
         Appraisal? previous = entry.Appraisal;
+        bool wasDismissed = entry.IsDismissed;
 
         // Only what the user does here changes what Steam ignores: appraisals that are merely read change nothing there. Dislike
         // and Hate ignore a game, and any other choice, the removal of one of those included, stops it. Removing no other
-        // appraisal changes it, since a game ignored without one is dismissed.
-        bool? isIgnored = appraisal is Appraisal.Dislike or Appraisal.Hate ? true : appraisal is not null || previous is Appraisal.Dislike or Appraisal.Hate ? false : null;
+        // appraisal changes it, since a game ignored without one is dismissed. A dismissed game stays ignored whatever it is
+        // appraised.
+        bool? isIgnored = appraisal is Appraisal.Dislike or Appraisal.Hate || wasDismissed ? true
+            : appraisal is not null || previous is Appraisal.Dislike or Appraisal.Hate ? false : null;
+
+        // A game that was only dismissed by being ignored is saved as dismissed, for the appraisal not to end that.
+        if (wasDismissed && appraisal is not null && !await SaveDismissal(entry, true, "Not appraised. "))
+        {
+            return;
+        }
+
         if (await Record(entry, appraisal) && isIgnored is bool wantsIgnored)
         {
             await FollowAppraisal(entry, wantsIgnored);
@@ -640,13 +655,19 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     public async Task ToggleDismissed(IGameEntry entry)
     {
-        if (!IsEditable || !areTrackedLoaded || entry.Appraisal is not null)
+        if (!IsEditable || !areTrackedLoaded)
         {
             return;
         }
 
+        if (entry.IsDismissed)
+        {
+            await Undismiss(entry, "Still dismissed. ");
+            return;
+        }
+
         // A game that is no interest is no longer one the user tracks.
-        if (!entry.IsIgnored && entry.IsTracked)
+        if (entry.IsTracked)
         {
             await SetTracked(entry, null, "Not dismissed. ");
             if (entry.IsTracked)
@@ -655,7 +676,68 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             }
         }
 
-        await Settle(entry, !entry.IsIgnored, entry.IsIgnored ? "Still dismissed. " : "Not dismissed. ");
+        if (!entry.IsIgnored)
+        {
+            await Settle(entry, true, "Not dismissed. ");
+        }
+
+        if (entry.IsIgnored)
+        {
+            await SaveDismissal(entry, true, "Ignored, but not saved as dismissed. ");
+        }
+    }
+
+    // Brings a dismissed game back. Steam is asked first, since it may refuse, unless the game's appraisal ignores it anyway.
+    private async Task Undismiss(IGameEntry entry, string failure)
+    {
+        if (entry.IsIgnored && entry.Appraisal is not (Appraisal.Dislike or Appraisal.Hate))
+        {
+            await Settle(entry, false, failure);
+            if (entry.IsIgnored)
+            {
+                return;
+            }
+        }
+
+        await SaveDismissal(entry, false, failure);
+    }
+
+    // Records that a game is dismissed or is not, telling whether that holds when it returns.
+    private async Task<bool> SaveDismissal(IGameEntry entry, bool isDismissed, string failure)
+    {
+        if (entry.IsDismissalSaved == isDismissed || session is not SteamSession current || !areTrackedLoaded)
+        {
+            return true;
+        }
+
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            await dismissalStore.Set(current.AccountName, entry.AppId, isDismissed, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            kept.Add(entry.AppId);
+            if (isDismissed)
+            {
+                dismissed.Add(entry.AppId);
+            }
+            else
+            {
+                dismissed.Remove(entry.AppId);
+            }
+
+            entry.IsDismissalSaved = isDismissed;
+            Sync();
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"{entry.Name}: {failure}{exception.Message}";
+            return false;
+        }
     }
 
     private async Task FollowAppraisal(IGameEntry entry, bool isIgnored)
@@ -936,8 +1018,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         try
         {
             IReadOnlyDictionary<uint, Tracking> saved = await trackedStore.Load(current.AccountName, cancellation);
+            IReadOnlySet<uint> savedDismissals = await dismissalStore.Load(current.AccountName, cancellation);
             cancellation.ThrowIfCancellationRequested();
             areTrackedLoaded = true;
+            dismissed.Clear();
+            foreach (uint appId in savedDismissals)
+            {
+                dismissed.Add(appId);
+                Entry(appId).IsDismissalSaved = true;
+            }
+
             tracked.Clear();
             foreach ((uint appId, Tracking level) in saved)
             {
@@ -1290,6 +1380,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 CanAppraise = areAppraisalsLoaded,
                 CanTrack = areTrackedLoaded,
                 SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
+                IsDismissalSaved = dismissed.Contains(appId),
                 CanTag = TagEditor.IsLoaded,
                 CustomTags = TagEditor.Of(appId),
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null

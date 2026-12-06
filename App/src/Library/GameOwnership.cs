@@ -16,7 +16,7 @@ internal enum GameOwnership
     /// <summary>Tracked on the backburner, which is also what a game only on the wishlist is.</summary>
     Backburner = 4,
 
-    /// <summary>Ignored on Steam without an appraisal, which is how the user says it holds no interest.</summary>
+    /// <summary>Saved as dismissed, or ignored on Steam without an appraisal, which is how the user says it holds no interest.</summary>
     Dismissed = 8,
 
     /// <summary>Tracked as a priority.</summary>

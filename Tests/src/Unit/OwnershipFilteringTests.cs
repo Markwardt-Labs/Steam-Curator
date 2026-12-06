@@ -261,7 +261,7 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
-    public async Task AGameIsNoLongerDismissedOnceItIsAppraised()
+    public async Task AnIgnoredGameThatTheUserDidNotDismissIsNotDismissedOnceItIsAppraised()
     {
         await Open();
         library.Show(GameOwnership.Dismissed);
@@ -271,7 +271,6 @@ public sealed class OwnershipFilteringTests
         game.Appraisal = Appraisal.Dislike;
 
         Assert.False(game.IsDismissed);
-        Assert.False(game.CanDismiss);
         Assert.Equal(GameOwnership.None, game.Ownership & GameOwnership.Dismissed);
     }
 

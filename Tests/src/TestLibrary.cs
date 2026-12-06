@@ -54,6 +54,23 @@ internal sealed class TestLibrary
                 return Task.CompletedTask;
             });
 
+        DismissalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new HashSet<uint>(Dismissed));
+        DismissalStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, uint appId, bool isDismissed, CancellationToken _) =>
+            {
+                if (isDismissed)
+                {
+                    Dismissed.Add(appId);
+                }
+                else
+                {
+                    Dismissed.Remove(appId);
+                }
+
+                return Task.CompletedTask;
+            });
+
         CardCache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
 
@@ -109,6 +126,12 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked tracked games file.</summary>
     public Mock<ITrackedStore> TrackedStore { get; } = new();
 
+    /// <summary>Gets the mocked dismissed games file.</summary>
+    public Mock<IDismissalStore> DismissalStore { get; } = new();
+
+    /// <summary>Gets the games saved as dismissed.</summary>
+    public HashSet<uint> Dismissed { get; } = [];
+
     /// <summary>Gets how the games saved as tracked are tracked, by application id.</summary>
     public Dictionary<uint, Tracking> Tracked { get; } = [];
 
@@ -140,7 +163,7 @@ internal sealed class TestLibrary
     /// <summary>Creates the view model under test.</summary>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create()
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero);
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

@@ -15,7 +15,7 @@
         <MenuItem Header="Backburner" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}" />
         <Separator />
         <MenuItem Header="No tracking" Command="{Binding TrackCommand}" />
-        <MenuItem Header="{Binding DismissActionText}" Command="{Binding ToggleDismissCommand}" IsVisible="{Binding CanDismiss}" />
+        <MenuItem Header="{Binding DismissActionText}" Command="{Binding ToggleDismissCommand}" />
       </MenuFlyout>
     </Button.Flyout>
   </Button>

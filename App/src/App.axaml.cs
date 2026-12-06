@@ -36,6 +36,7 @@ internal sealed partial class App : Application
                 new ViewStore(databases, earlier),
                 new CustomTagStore(databases, earlier),
                 new TrackedStore(databases),
+                new DismissalStore(databases),
                 databases,
                 new CardCache(databases),
                 new ImageLoader(web, decoder, new PictureCache(databases)),

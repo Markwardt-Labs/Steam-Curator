@@ -19,7 +19,8 @@ internal interface IGameActions
 
     /// <summary>
     /// Records or removes the user's appraisal of the game. Appraising it Dislike or Hate also ignores it, and appraising it
-    /// anything else, or removing a Dislike or Hate, stops ignoring it. Appraising a tracked game also stops tracking it.
+    /// anything else, or removing a Dislike or Hate, stops ignoring it, unless the game is dismissed, which an appraisal
+    /// leaves as it is. Appraising a tracked game also stops tracking it.
     /// </summary>
     /// <param name="entry">The game.</param>
     /// <param name="appraisal">The appraisal, or null to remove it.</param>
@@ -27,7 +28,8 @@ internal interface IGameActions
     Task Appraise(IGameEntry entry, Appraisal? appraisal);
 
     /// <summary>
-    /// Dismisses an unappraised game by ignoring it on Steam, which also stops tracking it, or brings it back if it is dismissed.
+    /// Dismisses a game, appraised or not, by saving it as dismissed and ignoring it on Steam, which also stops tracking it, or
+    /// brings it back if it is dismissed. A Dislike or Hate stays ignored when brought back, as the appraisal ignores it.
     /// </summary>
     /// <param name="entry">The game.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
