@@ -626,6 +626,33 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="FontSize" Value="12" />
   </Style>
+  <Style Selector="Border.discount">
+    <Setter Property="Background" Value="#4C6B22" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.tab">
+    <Setter Property="Padding" Value="18,10" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.tab.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
   <Style Selector="Button.chip">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="6,4" />

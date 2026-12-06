@@ -24,6 +24,12 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the formatted full description, or null while there is none to show.</summary>
     IDescription? About { get; }
 
+    /// <summary>Gets whether the tab of the description and reviews is shown rather than the overview.</summary>
+    bool IsDetailsShown { get; }
+
+    /// <summary>Gets whether the overview of videos, screenshots and facts is shown.</summary>
+    bool IsOverviewShown { get; }
+
     /// <summary>Gets the users' reviews.</summary>
     IGameReviews Reviews { get; }
 
@@ -42,14 +48,32 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the publishers.</summary>
     string PublisherText { get; }
 
-    /// <summary>Gets the price.</summary>
+    /// <summary>Gets the price, with any discount taken off.</summary>
     string PriceText { get; }
+
+    /// <summary>Gets whether the price is discounted.</summary>
+    bool IsDiscounted { get; }
+
+    /// <summary>Gets the size of the discount, such as <c>-25%</c>, or nothing without one.</summary>
+    string DiscountText { get; }
+
+    /// <summary>Gets the price before the discount, or nothing without one.</summary>
+    string OriginalPriceText { get; }
+
+    /// <summary>Gets when the discount ends, in words, or nothing if there is no discount or the store does not say.</summary>
+    string DiscountEndText { get; }
 
     /// <summary>Gets the address of the game's store page.</summary>
     Uri StoreUrl { get; }
 
     /// <summary>Gets the command that leaves the screen for the list it was opened from.</summary>
     IRelayCommand BackCommand { get; }
+
+    /// <summary>Gets the command that shows the overview.</summary>
+    IRelayCommand ShowOverviewCommand { get; }
+
+    /// <summary>Gets the command that shows the description and the reviews.</summary>
+    IRelayCommand ShowDetailsCommand { get; }
 
     /// <summary>Reads the information and then the pictures, and beside them the reviews.</summary>
     /// <param name="cancellation">Abandons the reading.</param>
@@ -70,11 +94,28 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="back">Leaves the screen.</param>
 internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back) : ObservableObject, IGameDetails
 {
+    private IRelayCommand? showOverview;
+    private IRelayCommand? showDetails;
+
     /// <inheritdoc />
     public IGameEntry Entry => entry;
 
     /// <inheritdoc />
     public IRelayCommand BackCommand { get; } = new RelayCommand(back);
+
+    /// <inheritdoc />
+    public IRelayCommand ShowOverviewCommand => showOverview ??= new RelayCommand(() => IsDetailsShown = false);
+
+    /// <inheritdoc />
+    public IRelayCommand ShowDetailsCommand => showDetails ??= new RelayCommand(() => IsDetailsShown = true);
+
+    /// <inheritdoc />
+    public bool IsOverviewShown => !IsDetailsShown;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOverviewShown))]
+    public partial bool IsDetailsShown { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -125,6 +166,20 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
 
     /// <inheritdoc />
     public string PriceText => Details?.Price ?? "-";
+
+    /// <inheritdoc />
+    public bool IsDiscounted => Details is { DiscountPercent: > 0, OriginalPrice: not null };
+
+    /// <inheritdoc />
+    public string DiscountText => IsDiscounted ? string.Create(CultureInfo.InvariantCulture, $"-{Details!.DiscountPercent}%") : string.Empty;
+
+    /// <inheritdoc />
+    public string OriginalPriceText => IsDiscounted ? Details!.OriginalPrice! : string.Empty;
+
+    /// <inheritdoc />
+    public string DiscountEndText => IsDiscounted && Details!.DiscountEnds is DateTimeOffset ends
+        ? $"Sale ends {ends.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"
+        : string.Empty;
 
     /// <inheritdoc />
     public Uri StoreUrl => new($"https://store.steampowered.com/app/{entry.AppId}/");

@@ -143,8 +143,8 @@ ones. Each pages on its own. Steam reaches a page only through the one before, s
 between. Those already passed are kept, which makes going back free. An endless list was rejected for the same
 reason as for cards.
 
-The reviews have the whole width under the description and the facts, since two columns of text do not fit in the
-narrow column of facts.
+They sit with the description in a tab of their own, three columns across the whole width, since that much text
+does not fit beside the videos and the facts.
 
 Any user may have written a review, so its links are only followed to Steam's own sites, lest it lead somewhere
 that poses as them.

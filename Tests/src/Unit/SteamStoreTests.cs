@@ -39,6 +39,22 @@ public sealed class SteamStoreTests
         Assert.Equal("Overwhelmingly Positive", game.ReviewLabel);
     }
 
+    [Theory]
+    [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50,"active_discounts":[{"discount_end_date":1796666400}]}""", "$14.99", 50, 1796666400L)]
+    [InlineData("""{"formatted_final_price":"$14.99","formatted_original_price":"$14.99","discount_pct":0}""", null, 0, null)]
+    [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50,"hide_discount_pct_for_compliance":true}""", null, 0, null)]
+    [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50}""", "$14.99", 50, null)]
+    public async Task ReadsTheDiscountOfADetailedGame(string option, string? original, int percent, long? ends)
+    {
+        SteamStore store = Create("""{"response":{"store_items":[{"success":1,"appid":620,"name":"Portal 2","best_purchase_option":""" + option + "}]}}", out _);
+
+        StoreGameDetails details = (await store.GetDetails(620, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(original, details.OriginalPrice);
+        Assert.Equal(percent, details.DiscountPercent);
+        Assert.Equal(ends is long end ? DateTimeOffset.FromUnixTimeSeconds(end) : null, details.DiscountEnds);
+    }
+
     [Fact]
     public async Task AsksForNoMoreThanAHundredGamesAtATime()
     {

@@ -12,7 +12,7 @@ public sealed class DetailsViewTests
         {
             test.Add(id, name);
             test.Store.Setup(x => x.GetDetails(id, "CA", It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = id, Name = name }, DescriptionMarkup = string.Concat(Enumerable.Repeat("About.\n\n", 80)) });
+                .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = id, Name = name }, Price = "$7.49", OriginalPrice = id == 1 ? "$14.99" : null, DiscountPercent = id == 1 ? 50 : 0, DescriptionMarkup = string.Concat(Enumerable.Repeat("About.\n\n", 80)) });
         }
 
         test.Library
@@ -39,6 +39,8 @@ public sealed class DetailsViewTests
         IGameEntry second = library.Games.First(x => x.AppId == 2);
         first.OpenCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
+        library.Details!.ShowDetailsCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
         ScrollViewer scroller = window.FindControl<LibraryView>("Lists")!.FindControl<DetailsView>("DetailsPage")!.FindControl<ScrollViewer>("Scroller")!;
         scroller.ScrollToEnd();
         Dispatcher.UIThread.RunJobs();
@@ -51,6 +53,32 @@ public sealed class DetailsViewTests
 
         Assert.Equal("Beta", library.Details!.Entry.Name);
         Assert.Equal(0, scroller.Offset.Y);
+        Assert.True(library.Details.IsOverviewShown);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheOverviewShowsTheDiscountAndBothPricesOnlyForADiscountedGame()
+    {
+        window.Show();
+        ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        DetailsView details = window.FindControl<LibraryView>("Lists")!.FindControl<DetailsView>("DetailsPage")!;
+
+        library.Games.First(x => x.AppId == 1).OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(details.FindControl<Border>("DiscountBadge")!.IsEffectivelyVisible);
+        Assert.Equal("-50%", details.FindControl<Border>("DiscountBadge")!.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+        Assert.Equal("$14.99", details.FindControl<TextBlock>("OriginalPrice")!.Text);
+        Assert.Equal("$7.49", details.FindControl<TextBlock>("DetailsPrice")!.Text);
+
+        library.Games.First(x => x.AppId == 2).OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(details.FindControl<Border>("DiscountBadge")!.IsVisible);
+        Assert.False(details.FindControl<TextBlock>("OriginalPrice")!.IsVisible);
+        Assert.Equal("$7.49", details.FindControl<TextBlock>("DetailsPrice")!.Text);
         window.Close();
     }
 }

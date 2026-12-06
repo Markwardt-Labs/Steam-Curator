@@ -39,6 +39,15 @@ internal sealed record StoreGameDetails
     /// <summary>Gets when the game was or will be released, if the store says.</summary>
     public DateTimeOffset? ReleaseDate { get; init; }
 
-    /// <summary>Gets the price as the store words it, if it has one.</summary>
+    /// <summary>Gets the price as the store words it, with any discount taken off, if it has one.</summary>
     public string? Price { get; init; }
+
+    /// <summary>Gets the price as the store words it before any discount, only while there is one.</summary>
+    public string? OriginalPrice { get; init; }
+
+    /// <summary>Gets how many percent the price is discounted by, or 0 for none.</summary>
+    public int DiscountPercent { get; init; }
+
+    /// <summary>Gets when the discount ends, if there is one and the store says.</summary>
+    public DateTimeOffset? DiscountEnds { get; init; }
 }

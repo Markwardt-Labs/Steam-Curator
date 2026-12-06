@@ -45,6 +45,56 @@ public sealed class GameDetailsTests
     }
 
     [Fact]
+    public async Task ShowsTheDiscountAndThePriceBeforeIt()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails
+        {
+            Game = new() { AppId = 620, Name = "Portal 2" },
+            Price = "$7.49",
+            OriginalPrice = "$14.99",
+            DiscountPercent = 50,
+            DiscountEnds = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)
+        });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.True(details.IsDiscounted);
+        Assert.Equal("-50%", details.DiscountText);
+        Assert.Equal("$7.49", details.PriceText);
+        Assert.Equal("$14.99", details.OriginalPriceText);
+        Assert.StartsWith("Sale ends ", details.DiscountEndText);
+    }
+
+    [Fact]
+    public async Task ShowsNoDiscountForAFullPrice()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 620, Name = "Portal 2" }, Price = "$14.99" });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.False(details.IsDiscounted);
+        Assert.Empty(details.DiscountText);
+        Assert.Empty(details.OriginalPriceText);
+        Assert.Empty(details.DiscountEndText);
+    }
+
+    [Fact]
+    public void OpensOnTheOverviewAndSwitchesBetweenTheTabs()
+    {
+        Assert.True(details.IsOverviewShown);
+        Assert.False(details.IsDetailsShown);
+
+        details.ShowDetailsCommand.Execute(null);
+
+        Assert.True(details.IsDetailsShown);
+        Assert.False(details.IsOverviewShown);
+
+        details.ShowOverviewCommand.Execute(null);
+
+        Assert.True(details.IsOverviewShown);
+    }
+
+    [Fact]
     public async Task SaysWhenTheGameHasNoStorePage()
     {
         await details.Load(TestContext.Current.CancellationToken);

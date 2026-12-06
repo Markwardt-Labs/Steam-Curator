@@ -222,9 +222,14 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Track` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
-and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
-and under both of them, across the whole width, the user reviews. Every game's screen opens at the top.
+`Appraise`, `Track` and `Open store page`. Under the bar are two tabs, and every game's screen opens on the first,
+at the top; switching tabs also returns to the top.
+
+- `Overview` has the videos and screenshots on the left, and the banner, summary, release date, developer, publisher,
+  price and tags on the right. A discounted game shows the percentage off, its price before the discount struck
+  through, the price now and when the sale ends.
+- `Details` has three columns across the window's width: the description, the positive reviews and the negative
+  reviews.
 
 ## Videos and screenshots
 
@@ -242,15 +247,15 @@ message over the video says what to install. Screenshots work without it.
 
 ## Description
 
-The description under the viewer is formatted as on the game's store page, in the same column: its
+The description, the first column of the `Details` tab, is formatted as on the game's store page: its
 headings, paragraphs, text styles, lists, tables, links and pictures. Its short animations play silently, over and
 over, while they are on screen. Without GStreamer they show as still pictures. Text can be selected and copied a
 paragraph at a time.
 
 ## User reviews
 
-The reviews users wrote on Steam are under the description and the facts, across the window's width: the positive
-ones in the left column and the negative ones in the right, each the most helpful first and 10 to a page. Each
+The reviews users wrote on Steam are the second and third columns of the `Details` tab: the positive ones, then the
+negative ones, each the most helpful first and 10 to a page. Each
 heading shows how many reviews there are of its kind. Only English reviews of Steam purchases are shown, over
 all time.
 

@@ -420,6 +420,9 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     {
         JsonElement info = Child(item, "basic_info");
         JsonElement assets = Child(item, "assets");
+        JsonElement option = Child(item, "best_purchase_option");
+        int percent = Number(option, "discount_pct") ?? 0;
+        bool discounted = percent > 0 && !Flag(option, "hide_discount_pct_for_compliance") && !Flag(option, "price_cannot_be_displayed_as_discount");
         string? format = Text(assets, "asset_url_format");
         string? banner = Text(assets, "library_hero") ?? Text(assets, "header");
         return new()
@@ -440,7 +443,12 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             Developers = Names(info, "developers"),
             Publishers = Names(info, "publishers"),
             ReleaseDate = ReadReleaseDate(Child(item, "release")),
-            Price = Flag(item, "is_free") ? "Free" : Text(Child(item, "best_purchase_option"), "formatted_final_price")
+            Price = Flag(item, "is_free") ? "Free" : Text(option, "formatted_final_price"),
+            OriginalPrice = discounted ? Text(option, "formatted_original_price") : null,
+            DiscountPercent = discounted ? percent : 0,
+            DiscountEnds = discounted && Items(option, "active_discounts").Select(x => Number(x, "discount_end_date")).FirstOrDefault(x => x > 0) is int ends
+                ? DateTimeOffset.FromUnixTimeSeconds(ends)
+                : null
         };
     }
 

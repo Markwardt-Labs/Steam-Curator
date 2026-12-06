@@ -22,14 +22,20 @@
     </Grid>
     <Border DockPanel.Dock="Top" Classes="rule" />
 
+    <StackPanel Name="Tabs" DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,0">
+      <Button Name="OverviewTab" Classes="tab" Classes.active="{Binding IsOverviewShown}" Content="Overview" Command="{Binding ShowOverviewCommand}" />
+      <Button Name="DetailsTab" Classes="tab" Classes.active="{Binding IsDetailsShown}" Content="Details" Command="{Binding ShowDetailsCommand}" />
+    </StackPanel>
+    <Border DockPanel.Dock="Top" Classes="rule" />
+
     <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="16,12,16,24" Spacing="12">
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
         <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <!-- What there is to look at and read on the left, and the facts and the facts in a column beside it. -->
-        <Grid Name="Columns" ColumnSpacing="20">
+        <!-- What there is to look at on the left, and the facts in a column beside it. -->
+        <Grid Name="Columns" ColumnSpacing="20" IsVisible="{Binding IsOverviewShown}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="1.5*" />
             <ColumnDefinition Width="*" MinWidth="340" MaxWidth="520" />
@@ -39,11 +45,6 @@
             <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
               <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
             </Panel>
-
-            <StackPanel Spacing="8" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
-              <app:DescriptionView x:Name="DetailsDescription" DataContext="{Binding About}" />
-            </StackPanel>
           </StackPanel>
 
           <StackPanel Name="SideColumn" Grid.Column="1" Spacing="16">
@@ -65,7 +66,18 @@
                   <TextBlock Classes="label" Grid.Row="2" Text="PUBLISHER" />
                   <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PublisherText}" TextWrapping="Wrap" />
                   <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" TextWrapping="Wrap" />
+                  <StackPanel Grid.Row="3" Grid.Column="1" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Border Name="DiscountBadge" Classes="discount" IsVisible="{Binding IsDiscounted}">
+                        <TextBlock Text="{Binding DiscountText}" FontWeight="Bold" Foreground="White" />
+                      </Border>
+                      <TextBlock Name="OriginalPrice" Text="{Binding OriginalPriceText}" TextDecorations="Strikethrough" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource MutedBrush}" IsVisible="{Binding IsDiscounted}" />
+                      <TextBlock Name="DetailsPrice" Text="{Binding PriceText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Name="DiscountEnd" Classes="bound" Text="{Binding DiscountEndText}"
+                               IsVisible="{Binding DiscountEndText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
                 </Grid>
                 <Border Classes="rule" />
 
@@ -105,9 +117,15 @@
           </StackPanel>
         </Grid>
 
-        <!-- Under both columns, whole width, for the two columns of reviews to stand side by side. -->
-        <Border Classes="rule" />
-        <app:ReviewsView x:Name="DetailsReviews" DataContext="{Binding Reviews}" />
+        <!-- What is read: the description, then what players think of the game, the good beside the bad. -->
+        <Grid Name="DetailColumns" ColumnDefinitions="1.2*,*,*" ColumnSpacing="20" IsVisible="{Binding IsDetailsShown}">
+          <StackPanel Name="AboutColumn" Spacing="10">
+            <TextBlock Classes="verdict" Foreground="White" Text="ABOUT THIS GAME" />
+            <app:DescriptionView x:Name="DetailsDescription" DataContext="{Binding About}" />
+          </StackPanel>
+          <app:ReviewColumnView Name="PositiveColumn" Grid.Column="1" DataContext="{Binding Reviews.Positive}" />
+          <app:ReviewColumnView Name="NegativeColumn" Grid.Column="2" DataContext="{Binding Reviews.Negative}" />
+        </Grid>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>
