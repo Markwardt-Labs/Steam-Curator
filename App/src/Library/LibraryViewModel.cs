@@ -698,24 +698,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             }
         }
 
-        if (!entry.IsIgnored)
+        // Saved first and Steam asked after: a game the store has no page for, which it will not ignore, can still be dismissed.
+        if (await SaveDismissal(entry, true, "Not dismissed. ") && !entry.IsIgnored)
         {
-            await Settle(entry, true, "Not dismissed. ");
-        }
-
-        if (entry.IsIgnored)
-        {
-            await SaveDismissal(entry, true, "Ignored, but not saved as dismissed. ");
+            await Settle(entry, true, "Dismissed here, but Steam did not ignore it. ");
         }
     }
 
-    // Brings a dismissed game back. Steam is asked first, since it may refuse, unless the game's appraisal ignores it anyway.
+    // Brings a dismissed game back. Steam is asked first, unless the game's appraisal ignores it anyway. Without an appraisal,
+    // being ignored is what makes a game dismissed, so it stays so if Steam refuses. With one, it is brought back regardless.
     private async Task Undismiss(IGameEntry entry, string failure)
     {
         if (entry.IsIgnored && entry.Appraisal is not (Appraisal.Dislike or Appraisal.Hate))
         {
-            await Settle(entry, false, failure);
-            if (entry.IsIgnored)
+            await Settle(entry, false, entry.Appraisal is null ? failure : "No longer dismissed, but Steam still ignores it. ");
+            if (entry.IsIgnored && entry.Appraisal is null)
             {
                 return;
             }

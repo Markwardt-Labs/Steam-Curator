@@ -174,7 +174,7 @@ Steam has only one way to mark a game as not wanted, ignoring, which the curator
 with a Dislike or Hate is ignored for that, and one without an appraisal is dismissed, the user's way to say a game holds
 no interest. Dismissing is also a status of its own, saved on this machine for any game, appraised or not, and so independent of what
 Steam and the appraisal say: a game is dismissed when it is saved so, or else when it is ignored without an appraisal,
-which keeps what was ignored before the status existed or on Steam itself. Dismissing ignores the game on Steam as well. Dislike
+which keeps what was ignored before the status existed or on Steam itself. Dismissing ignores the game on Steam as well, after it is saved, so that a game Steam will not ignore can still be dismissed. Dislike
 and Hate ignore a game, and the other choices, removing a Dislike or Hate included, stop it, unless the game is
 dismissed. Dismissing is a choice of its own, kept with the tracking ones since it is their opposite, so that it is
 a filter choice like the others rather than a list. Tracking and dismissing undo each other, so no game is both. Dismissed games are not listed among the appraised ones and need not be:

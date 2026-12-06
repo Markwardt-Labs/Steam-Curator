@@ -211,18 +211,6 @@ public sealed class DislikeAndIgnoreTests
     }
 
     [Fact]
-    public async Task ADismissalThatSteamRefusesIsNotSaved()
-    {
-        Refuse();
-        IGameEntry game = await Open();
-
-        await game.ToggleDismissCommand.ExecuteAsync(null);
-
-        Assert.False(game.IsDismissed);
-        Assert.Empty(test.Dismissed);
-    }
-
-    [Fact]
     public async Task BringingBackADismissedAppraisedGameUnignoresItAndKeepsItsAppraisal()
     {
         test.Ignored.Add(1);
@@ -393,15 +381,59 @@ public sealed class DislikeAndIgnoreTests
     }
 
     [Fact]
-    public async Task ARefusedDismissLeavesTheGameAloneAndSaysSo()
+    public async Task ADismissalSteamWillNotIgnoreIsStillKeptAndSaysSo()
     {
         Refuse();
         IGameEntry game = await Open();
 
         await game.ToggleDismissCommand.ExecuteAsync(null);
 
+        Assert.True(game.IsDismissed);
+        Assert.False(game.IsIgnored);
+        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal("Alpha: Dismissed here, but Steam did not ignore it. Busy.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ADismissalThatCannotBeSavedDoesNotAskSteamToIgnoreTheGame()
+    {
+        IGameEntry game = await Open();
+        test.DismissalStore.Setup(x => x.Set("user", 1, true, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        VerifyNothingChanged();
         Assert.False(game.IsDismissed);
-        Assert.Equal("Alpha: Not dismissed. Busy.", library.ErrorMessage);
+        Assert.Equal("Alpha: Not dismissed. Disk full.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AnAppraisedGameIsBroughtBackEvenIfSteamWillNotUnignoreIt()
+    {
+        test.Ignored.Add(1);
+        test.Appraisals[1] = Appraisal.Like;
+        test.Dismissed.Add(1);
+        IGameEntry game = await Open();
+        Refuse();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        Assert.False(game.IsDismissed);
+        Assert.Empty(test.Dismissed);
+        Assert.Equal("Alpha: No longer dismissed, but Steam still ignores it. Busy.", library.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task AnUnappraisedGameStaysDismissedWhileSteamWillNotUnignoreIt()
+    {
+        test.Ignored.Add(1);
+        IGameEntry game = await Open();
+        Refuse();
+
+        await game.ToggleDismissCommand.ExecuteAsync(null);
+
+        Assert.True(game.IsDismissed);
+        Assert.Equal("Alpha: Still dismissed. Busy.", library.ErrorMessage);
     }
 
     [Fact]

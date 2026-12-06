@@ -322,8 +322,10 @@ Tracking a dismissed game, at any level, brings it back, as `Undismiss` does. A 
 appraisal alone is not dismissed, and tracking it leaves it ignored.
 
 Appraising a dismissed game keeps it dismissed, with the appraisal. Dismissed games are never recommended.
-If Steam cannot be changed, a message says so and the game stays as it was. A tracked game whose wishlist entry
-cannot be removed is not dismissed.
+A tracked game whose wishlist entry cannot be removed is not dismissed. Dismissing is saved before Steam is asked to
+ignore the game, so a game Steam will not ignore, such as one that has left the store, is still dismissed, and a message says
+that Steam did not ignore it. `Undismiss` of a game with no appraisal is refused while Steam still ignores it, since
+that is what makes it dismissed; with an appraisal, the game is brought back and a message says that Steam still ignores it.
 
 Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
 and signing out leaves them in place. If they cannot be read, the app says why and disables appraising.
