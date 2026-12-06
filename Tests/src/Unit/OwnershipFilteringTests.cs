@@ -203,6 +203,37 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
+    public async Task UnreleasedGamesAreLeftOutOfTheStoreByExcludingThem()
+    {
+        test.Sell(5, null, -30, true);
+        test.Sell(3, null, -30, true);
+        Find(6, 1, 2, 3, 4, 5, 6);
+        await Open();
+        Assert.Contains("Stranger", Names());
+
+        library.Hide(GameOwnership.Unreleased);
+        await library.Searching;
+
+        Assert.Equal(["Mine", "Borrowed", "Borrowed and wanted", "Dismissed"], Names());
+    }
+
+    [Fact]
+    public async Task IncludingUnreleasedGamesListsOnlyThoseYouKnowThatAreNotReleasedYet()
+    {
+        test.Sell(3, null, -30, true);
+        test.Sell(4, null, -30, true);
+        test.Sell(5, null, -30, true);
+        await Open();
+
+        library.Show(GameOwnership.Unreleased);
+
+        Assert.Equal(["Wanted", "Borrowed and wanted"], Names());
+        library.Show(GameOwnership.Unreleased | GameOwnership.Shared);
+        Assert.Equal(["Borrowed and wanted"], Names());
+        Assert.Equal("Shared, Unreleased", library.Ownership.StatusSummary);
+    }
+
+    [Fact]
     public async Task DismissedGamesAreLeftOutByExcludingThem()
     {
         test.Ignored.Add(1);

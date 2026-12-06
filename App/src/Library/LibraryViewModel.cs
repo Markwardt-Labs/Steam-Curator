@@ -389,7 +389,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
-    private bool IsByLastPlayed => Ownership.Included != GameOwnership.None && (Ownership.Included & (GameOwnership.Backburner | GameOwnership.Tracked | GameOwnership.Priority | GameOwnership.Dismissed)) == GameOwnership.None;
+    private bool IsByLastPlayed => IncludedKinds != GameOwnership.None
+        && (IncludedKinds & (GameOwnership.Backburner | GameOwnership.Tracked | GameOwnership.Priority | GameOwnership.Dismissed)) == GameOwnership.None;
+
+    // What is included but whether it is released, which does not say where a game stands with the account.
+    private GameOwnership IncludedKinds => Ownership.Included & ~GameOwnership.Unreleased;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
     private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;

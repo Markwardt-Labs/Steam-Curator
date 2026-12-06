@@ -18,7 +18,7 @@ internal interface IOwnershipFilter : INotifyPropertyChanged
     /// <summary>Gets those choices that are about how a game is tracked, or that it is dismissed instead.</summary>
     IReadOnlyList<ITagChoice> TrackingChoices { get; }
 
-    /// <summary>Gets what games must have at least one of, or none for any game.</summary>
+    /// <summary>Gets what games must have at least one of, or none for any game, and also all of those that are not released yet.</summary>
     GameOwnership Included { get; }
 
     /// <summary>Gets what games must not have any of.</summary>
@@ -56,7 +56,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared")];
+        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Unreleased, "Unreleased")];
         TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Backburner, "Backburner"), Choice(GameOwnership.Dismissed, "Dismissed")];
         Choices = [.. StatusChoices, .. TrackingChoices];
     }
@@ -105,7 +105,13 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
 
     /// <inheritdoc />
     public bool Matches(GameOwnership ownership)
-        => (Included == GameOwnership.None || (ownership & Included) != GameOwnership.None) && (ownership & Excluded) == GameOwnership.None;
+    {
+        // Being unreleased narrows what else is chosen, where all the others widen it.
+        GameOwnership included = Included & ~GameOwnership.Unreleased;
+        return (included == GameOwnership.None || (ownership & included) != GameOwnership.None)
+            && (!Included.HasFlag(GameOwnership.Unreleased) || ownership.HasFlag(GameOwnership.Unreleased))
+            && (ownership & Excluded) == GameOwnership.None;
+    }
 
     /// <inheritdoc />
     public void Reset()

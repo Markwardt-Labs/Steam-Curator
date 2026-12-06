@@ -23,5 +23,8 @@ internal enum GameOwnership
     Priority = 16,
 
     /// <summary>Tracked between the backburner and a priority.</summary>
-    Tracked = 32
+    Tracked = 32,
+
+    /// <summary>Not released yet, according to the store.</summary>
+    Unreleased = 64
 }

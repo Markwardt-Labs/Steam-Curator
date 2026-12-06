@@ -36,7 +36,7 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Unreleased"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Expand(Find<FilterPanelView>("Filters"), "TrackingSection");
         Click(Ownership("include", "Backburner", "TrackingList"));

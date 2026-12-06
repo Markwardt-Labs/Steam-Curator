@@ -44,7 +44,10 @@ not one: it hides nothing, so it is neither counted nor cleared with them.
 
 Included statuses and tracking levels are alternatives, unlike included types and tags: a game is seldom more than one of
 them, so requiring all would show next to nothing. Statuses and tracking levels are one filter and one saved choice,
-shown in two sections, since both only ask how a game stands with the account.
+shown in two sections, since both only ask how a game stands with the account. Unreleased is the one choice that
+narrows instead: together with others, a game must be released-not-yet and one of them. Since only this machine knows
+which games it has information about, including it lists those, and the store's unreleased games are found with the
+release date's `Upcoming` instead.
 
 The store is viewed from the account's country, which decides prices and what is sold, so its first search waits
 until that is known from what was saved or from Steam.

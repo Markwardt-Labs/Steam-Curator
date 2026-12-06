@@ -7,7 +7,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void OffersEveryKind()
     {
-        Assert.Equal(["Owned", "Shared", "Priority", "Tracked", "Backburner", "Dismissed"], filter.Choices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Unreleased", "Priority", "Tracked", "Backburner", "Dismissed"], filter.Choices.Select(x => x.Name));
         Assert.True(filter.Matches(GameOwnership.None));
         Assert.Empty(filter.Summary);
     }
@@ -15,7 +15,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void SplitsItsChoicesIntoStatusAndTrackingLevels()
     {
-        Assert.Equal(["Owned", "Shared"], filter.StatusChoices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Unreleased"], filter.StatusChoices.Select(x => x.Name));
         Assert.Equal(["Priority", "Tracked", "Backburner", "Dismissed"], filter.TrackingChoices.Select(x => x.Name));
     }
 
@@ -32,6 +32,27 @@ public sealed class OwnershipFilterTests
         Assert.Equal("Owned, Shared, no Backburner", filter.Summary);
         Assert.Equal("Owned, Shared", filter.StatusSummary);
         Assert.Equal("no Backburner", filter.TrackingSummary);
+    }
+
+    [Fact]
+    public void IncludingUnreleasedNarrowsWhatIsIncludedInsteadOfWideningIt()
+    {
+        filter.Choose(GameOwnership.Unreleased, GameOwnership.None);
+        Assert.True(filter.Matches(GameOwnership.Unreleased));
+        Assert.True(filter.Matches(GameOwnership.Owned | GameOwnership.Unreleased));
+        Assert.False(filter.Matches(GameOwnership.Owned));
+        Assert.False(filter.Matches(GameOwnership.None));
+
+        filter.Choose(GameOwnership.Unreleased | GameOwnership.Owned | GameOwnership.Shared, GameOwnership.None);
+        Assert.True(filter.Matches(GameOwnership.Owned | GameOwnership.Unreleased));
+        Assert.True(filter.Matches(GameOwnership.Shared | GameOwnership.Unreleased));
+        Assert.False(filter.Matches(GameOwnership.Owned));
+        Assert.False(filter.Matches(GameOwnership.Unreleased));
+
+        filter.Choose(GameOwnership.None, GameOwnership.Unreleased);
+        Assert.False(filter.Matches(GameOwnership.Unreleased | GameOwnership.Owned));
+        Assert.True(filter.Matches(GameOwnership.Owned));
+        Assert.True(filter.Matches(GameOwnership.None));
     }
 
     [Fact]

@@ -57,6 +57,7 @@ The filters decide which games it holds and, unless you choose a sort, how they 
 | `Status`, `Tracking`, `Appraisal` and custom tags | Shows | Order |
 | --- | --- | --- |
 | No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
+| `+` on `Unreleased` alone | The games of yours, tracked or otherwise known to the app, that are not released yet | Highest rated first |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
 | `+` on a `Tracking` choice, `Priority`, `Tracked`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
@@ -147,7 +148,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned` and `Shared` games to show or hide | |
+| `Status` | `Owned`, `Shared` and `Unreleased` games to show or hide | |
 | `Tracking` | `Priority`, `Tracked`, `Backburner` and `Dismissed` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
@@ -159,8 +160,9 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 - Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
   game must have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
-- Under `Status` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
-  library. It must still be none of the `−` ones.
+- Under `Status` and `Tracking` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
+  library. It must still be none of the `−` ones. `Unreleased` is the exception: `+` on it keeps only games not yet
+  released, among those the other `+` ones allow. `−` on it hides them, on the store too.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
   `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release date` or `Price`.
