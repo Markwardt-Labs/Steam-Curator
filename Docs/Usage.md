@@ -362,7 +362,7 @@ to return to the games.
   them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
 - The set is 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one appraisal cannot fill is made up from higher
   appraisals, the nearest first, and failing those from lower ones. With fewer than 22 games to choose from, all are
-  used. Games not in the last run's set are taken first, and the ones taken are chosen to differ from each other in their tags.
+  used. The ones taken are drawn at random, with a preference for games that differ from those already taken in their tags.
 - A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
   ones, and `Love` for more than `Like`. A game found by the tags you like best, which at least two of your liked games
   share, counts as one similar to a `Like`, and says `Has tags you like`.

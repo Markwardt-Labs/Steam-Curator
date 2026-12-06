@@ -7,8 +7,8 @@
 2. Build a taste profile from their tags: what the liked games have in common, and what the disliked and dismissed ones do.
 3. Pick the seeds at random from the games appraised Like or higher that pass the tag and type filters: 12 Favorite,
    6 Love and 4 Like. A shortfall is filled from the nearest higher appraisals and then the nearest lower, once every
-   appraisal has had its own share. Games not drawn last time come first, and each is chosen from the next few for
-   being least like those already chosen.
+   appraisal has had its own share. Games are drawn in a random order, and each is chosen from the next few for
+   being least like those already chosen. Nothing is remembered of earlier runs.
 4. Ask the store for the released games similar to each seed, requiring the included tags, unless the same was read
    in the last three days. It cannot filter by type, so more are asked for when a type is chosen.
 5. Search the store for games with the user's two or four most telling liked tags, two at a time, together with the
@@ -30,8 +30,8 @@
   The user's tags are used on top of it, as a nudge and as one more place to look.
 - Seeds are shared out by appraisal so that a long list of favorites does not shut out what else the user enjoys,
   and drawn at random so that a library with more than fit is covered over several runs. A bigger set than before
-  makes a ranking steadier, and the cache of similar games is what pays for it. Preferring games not drawn last time
-  and unlike the others drawn spreads a run over the user's tastes rather than one of them.
+  makes a ranking steadier, and the cache of similar games is what pays for it. Preferring games unlike the others
+  drawn spreads a run over the user's tastes rather than one of them.
 - A suggestion's similarity adds, for each seed that lists it, the seed's weight (Favorite 4, Love 2, Like 1). A
   quarter of that fades with its position in the list: enough to order games with the same matches, too little to
   outweigh having more of them. A game found by tags is worth one weight of 1, as a Like is.

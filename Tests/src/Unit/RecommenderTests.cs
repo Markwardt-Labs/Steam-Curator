@@ -308,24 +308,6 @@ public sealed class RecommenderTests
     }
 
     [Fact]
-    public async Task NextTimeDrawsFromGamesNotDrawnFromThisTime()
-    {
-        List<IGameEntry> appraised = Seeds(100, 40, Appraisal.Favorite);
-        Nothing();
-
-        await recommender.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
-        List<uint> first = Asked();
-        store.Invocations.Clear();
-        await recommender.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
-        List<uint> second = Asked();
-
-        Assert.Equal(22, first.Count);
-        Assert.Equal(22, second.Count);
-        Assert.Equal(18, second.Except(first).Count());
-        Assert.Equal(Enumerable.Range(100, 40).Select(x => (uint)x).Order(), first.Union(second).Order());
-    }
-
-    [Fact]
     public async Task GamesFoundBySearchingTheTagsTheUserLikesAreSuggestedToo()
     {
         Nothing();

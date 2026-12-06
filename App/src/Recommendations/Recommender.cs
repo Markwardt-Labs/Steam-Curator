@@ -38,7 +38,6 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
 
     // Of the next games of an appraisal to draw from, the one least like those already drawn is taken.
     private readonly int seedWindow = 6;
-    private readonly HashSet<uint> lastSeeds = [];
     private readonly int similarCount = 200;
 
     // The store can only narrow similar games by tag, so a type filter needs more of them to pick from.
@@ -256,11 +255,11 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     }
 
     // Each appraisal has its share. What one cannot fill goes to the nearest higher appraisals, then to the nearest lower. Games
-    // not drawn from last time come first, and of the next few, the one least like those already drawn is taken.
+    // are drawn in a random order, but of the next few, the one least like those already drawn is taken.
     private List<IGameEntry> Pick(IReadOnlyList<IGameEntry> appraised, ITasteProfile profile)
     {
         List<IGameEntry>[] pools = seedShares
-            .Select(share => appraised.Where(x => x.Appraisal == share.Appraisal).OrderBy(x => lastSeeds.Contains(x.AppId) ? 1 : 0).ThenBy(_ => random.NextDouble()).ToList())
+            .Select(share => appraised.Where(x => x.Appraisal == share.Appraisal).OrderBy(_ => random.NextDouble()).ToList())
             .ToArray();
         List<IGameEntry> picked = [];
 
@@ -274,8 +273,6 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             }
         }
 
-        lastSeeds.Clear();
-        lastSeeds.UnionWith(picked.Select(x => x.AppId));
         return picked.OrderByDescending(x => x.Appraisal).ToList();
     }
 
