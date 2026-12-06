@@ -70,6 +70,13 @@ clients, so catalog requests can never carry the sign in.
   `recommended/ignorerecommendation`). The store only requires that the `sessionid` field match the cookie.
 - Redirects are not followed, since they lead to the sign in page.
 
+## Connections
+
+A connection that has sat unused for long, after the machine slept or a router forgot it, is often dead without
+either end knowing, and the first request on it fails. So pooled connections are dropped after a minute idle and
+five minutes of age, and a read whose connection fails is sent again, up to three times in all with a second and
+then two seconds between. Only reads are, so nothing is ever done twice. The signed in client does the same.
+
 ## Stability
 
 The tag list, `GetItems`, `MoreLikeThis` and `GetAppReviews` are Web API methods that need no key. Valve does not

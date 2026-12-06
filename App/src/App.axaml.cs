@@ -15,10 +15,10 @@ internal sealed partial class App : Application
             // LocalApplicationData does not roam: a session belongs to the machine it was made on.
             string data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
             SteamLibrary library = new();
-            HttpClient web = CreateClient(new HttpClientHandler());
+            HttpClient web = CreateClient(new SocketsHttpHandler());
 
             // The signed in client sends only the cookie it is given, and never carries it on to wherever a redirect points.
-            HttpClient signedIn = CreateClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false });
+            HttpClient signedIn = CreateClient(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
             string folder = Path.Combine(data, "SteamCurator");
             SteamStore store = new(web);
             PictureDecoder decoder = new();
@@ -61,9 +61,15 @@ internal sealed partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private HttpClient CreateClient(HttpMessageHandler handler)
+    private HttpClient CreateClient(SocketsHttpHandler handler)
     {
-        HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(30) };
+        // A connection idle for long is often dead without either end knowing, after the machine slept or a router forgot it.
+        handler.PooledConnectionIdleTimeout = TimeSpan.FromMinutes(1);
+        handler.PooledConnectionLifetime = TimeSpan.FromMinutes(5);
+        handler.KeepAlivePingPolicy = HttpKeepAlivePingPolicy.WithActiveRequests;
+        handler.KeepAlivePingDelay = TimeSpan.FromSeconds(20);
+        handler.KeepAlivePingTimeout = TimeSpan.FromSeconds(10);
+        HttpClient client = new(new RetryHandler(handler, 3, TimeSpan.FromSeconds(1))) { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("SteamCurator");
         return client;
     }
