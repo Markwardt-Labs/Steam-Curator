@@ -217,7 +217,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
         | (IsBackburner ? GameOwnership.Backburner : GameOwnership.None) | (IsPriority ? GameOwnership.Priority : GameOwnership.None)
-        | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None) | (Appraisal is null ? GameOwnership.None : GameOwnership.Appraised);
+        | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";

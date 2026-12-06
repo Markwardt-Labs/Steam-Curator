@@ -203,38 +203,6 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
-    public async Task AppraisedGamesAreThoseWithAnAppraisalWhateverElseTheyAre()
-    {
-        test.Add(7, "Disliked", 50);
-        test.Ignored.Add(7);
-        test.Appraisals[7] = Appraisal.Dislike;
-        test.Appraisals[1] = Appraisal.Love;
-        test.Appraisals[3] = Appraisal.Like;
-        await Open();
-
-        library.Show(GameOwnership.Appraised);
-        Assert.Equal(["Wanted", "Disliked", "Mine"], Names().OrderBy(x => x == "Wanted" ? 0 : x == "Disliked" ? 1 : 2));
-
-        library.Hide(GameOwnership.Appraised);
-        library.Show(GameOwnership.Owned | GameOwnership.Shared);
-        Assert.Equal(["Borrowed and wanted", "Borrowed"], Names());
-        Assert.Equal("Owned, Shared, no Appraised", library.Ownership.StatusSummary);
-    }
-
-    [Fact]
-    public async Task AGameIsAppraisedOnceItHasAnAppraisal()
-    {
-        await Open();
-        library.Show(GameOwnership.Owned);
-        IGameEntry game = library.Games.Single();
-        Assert.Equal(GameOwnership.Owned, game.Ownership);
-
-        game.Appraisal = Appraisal.Hate;
-
-        Assert.Equal(GameOwnership.Owned | GameOwnership.Appraised, game.Ownership);
-    }
-
-    [Fact]
     public async Task DismissedGamesAreLeftOutByExcludingThem()
     {
         test.Ignored.Add(1);

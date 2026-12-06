@@ -36,7 +36,7 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Appraised", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Dismissed"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Expand(Find<FilterPanelView>("Filters"), "TrackingSection");
         Click(Ownership("include", "Backburner", "TrackingList"));
@@ -257,7 +257,6 @@ public sealed class LibraryViewTests
 
         Button include = Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
-        include.BringIntoView();
         Click(include);
 
         Assert.Equal(["Alpha"], library.Games.Select(x => x.Name));
@@ -451,10 +450,8 @@ public sealed class LibraryViewTests
         Assert.Equal(Left(dropdown) + dropdown.Bounds.Width, Left(delete) + delete.Bounds.Width);
 
         Expand(Find<FilterPanelView>("Filters"), "TagSection");
-        Button action = Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
-            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" });
-        action.BringIntoView();
-        Click(action);
+        Click(Sidebar<ListBox>("TagList").GetVisualDescendants().OfType<Button>()
+            .First(x => x.Classes.Contains("include") && x.DataContext is ITagChoice { Name: "Action" }));
         Assert.True(mark.IsEffectivelyVisible);
         Assert.True(save.IsEffectivelyEnabled);
         Click(reset);
