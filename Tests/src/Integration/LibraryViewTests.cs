@@ -420,6 +420,44 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheViewMenuAlwaysOffersEveryViewAndTicksOnlyTheSelectedOne()
+    {
+        Open();
+        ViewBarView bar = Find<ViewBarView>("ViewBar");
+        TextBlock name = bar.FindControl<TextBlock>("ViewNameText")!;
+        ViewPromptView prompt = window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
+        List<string> Ticked(List<MenuItem> items)
+            => [.. items.Where(x => x.GetVisualDescendants().OfType<TextBlock>().Any(y => y.Text == "✓" && y.IsEffectivelyVisible)).Select(x => ((IViewChoice)x.DataContext!).Name)];
+
+        Assert.Equal(["Default"], Ticked(OpenViews(bar)));
+        Press(PhysicalKey.Escape);
+
+        foreach (string view in new[] { "first", "second", "third" })
+        {
+            Click(bar.FindControl<Button>("SaveAsViewButton")!);
+            window.KeyTextInput(view);
+            Press(PhysicalKey.Enter);
+            Assert.False(prompt.IsEffectivelyVisible);
+            Assert.Equal(view, name.Text);
+
+            List<MenuItem> items = OpenViews(bar);
+            Assert.Equal(view, Assert.Single(Ticked(items)));
+            Press(PhysicalKey.Escape);
+        }
+
+        List<MenuItem> all = OpenViews(bar);
+        Assert.Equal(["Default", "first", "second", "third"], all.Select(x => ((IViewChoice)x.DataContext!).Name));
+        Click(all[1]);
+        Assert.Equal("first", name.Text);
+        List<MenuItem> after = OpenViews(bar);
+        Assert.Equal(["first"], Ticked(after));
+        Click(after[0]);
+        Assert.Equal(["Default"], Ticked(OpenViews(bar)));
+        Press(PhysicalKey.Escape);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ViewsAreSavedRenamedAndDeletedFromTheTopOfTheSidebar()
     {
         Open();

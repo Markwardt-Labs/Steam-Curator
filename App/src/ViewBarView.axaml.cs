@@ -5,5 +5,28 @@ internal sealed partial class ViewBarView : UserControl
 {
     /// <summary>Initializes a new instance of the <see cref="ViewBarView"/> class.</summary>
     public ViewBarView()
-        => InitializeComponent();
+    {
+        InitializeComponent();
+
+        if (ViewButton.Flyout is MenuFlyout menu)
+        {
+            menu.ItemsSource = offered;
+        }
+    }
+
+    private readonly ObservableCollection<IViewChoice> offered = [];
+
+    // A menu that is given a different list after it has been opened keeps showing the first one, so it is given one list that is changed in place.
+    private void OfferViews(object? sender, EventArgs e)
+    {
+        offered.Clear();
+
+        if (DataContext is IFilterViews views)
+        {
+            foreach (IViewChoice choice in views.Choices)
+            {
+                offered.Add(choice);
+            }
+        }
+    }
 }

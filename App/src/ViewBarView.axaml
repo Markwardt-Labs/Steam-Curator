@@ -15,7 +15,7 @@
         <TextBlock Grid.Column="2" Text="▾" />
       </Grid>
       <Button.Flyout>
-        <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding Choices}">
+        <MenuFlyout Placement="BottomEdgeAlignedLeft" Opening="OfferViews">
           <MenuFlyout.ItemContainerTheme>
             <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="app:IViewChoice">
               <Setter Property="Command" Value="{Binding ChooseCommand}" />
