@@ -48,6 +48,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the address of the game's store page.</summary>
     Uri StoreUrl { get; }
 
+    /// <summary>Gets the command that leaves the screen for the list it was opened from.</summary>
+    IRelayCommand BackCommand { get; }
+
     /// <summary>Reads the information and then the pictures, and beside them the reviews.</summary>
     /// <param name="cancellation">Abandons the reading.</param>
     /// <returns>A task that completes when everything available is shown.</returns>
@@ -64,10 +67,14 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="tags">Names the tags.</param>
 /// <param name="videos">Plays the videos.</param>
 /// <param name="country">The country the store is viewed from.</param>
-internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country) : ObservableObject, IGameDetails
+/// <param name="back">Leaves the screen.</param>
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back) : ObservableObject, IGameDetails
 {
     /// <inheritdoc />
     public IGameEntry Entry => entry;
+
+    /// <inheritdoc />
+    public IRelayCommand BackCommand { get; } = new RelayCommand(back);
 
     /// <inheritdoc />
     [ObservableProperty]

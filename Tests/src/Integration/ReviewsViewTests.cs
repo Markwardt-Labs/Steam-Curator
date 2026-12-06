@@ -36,17 +36,19 @@ public sealed class ReviewsViewTests
     [AvaloniaTheory]
     [InlineData(1000, 560)]
     [InlineData(1920, 1080)]
-    public void TheReviewsStandBelowTheDescriptionAndKeepTheirChoicesWithinTheColumn(int width, int height)
+    public void TheReviewsStandBesideTheDescriptionUnderTheFactsAndKeepTheirChoicesWithinTheColumn(int width, int height)
     {
         window.Width = width;
         window.Height = height;
         Open();
         ReviewsView view = Reviews();
-        StackPanel main = Details().FindControl<StackPanel>("MainColumn")!;
+        StackPanel side = Details().FindControl<StackPanel>("SideColumn")!;
+        Border facts = side.Children.OfType<Border>().Last();
 
-        Assert.True(Top(view, Details()) >= Top(main, Details()) + main.Bounds.Height);
-        Assert.Equal(main.Bounds.Width, view.Bounds.Width, 1.0);
-        WrapPanel filters = view.FindControl<WrapPanel>("ReviewFilters")!;
+        Assert.True(Top(view, Details()) >= Top(facts, Details()) + facts.Bounds.Height);
+        Assert.Equal(side.Bounds.Width, view.Bounds.Width, 1.0);
+        Assert.Same(side, view.GetVisualAncestors().OfType<StackPanel>().First(x => x.Name == "SideColumn"));
+        UniformGrid filters = view.FindControl<UniformGrid>("ReviewFilters")!;
         Assert.All(filters.Children.Where(x => x.IsVisible), x => Assert.True(x.Bounds.Right <= filters.Bounds.Width + 1));
         Assert.Equal(10, view.FindControl<ItemsControl>("ReviewList")!.ItemCount);
         Assert.Contains(view.GetVisualDescendants().OfType<DescriptionView>().First().GetVisualDescendants().OfType<SelectableTextBlock>(),

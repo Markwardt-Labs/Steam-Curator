@@ -214,10 +214,11 @@ read, the app says why and disables the dropdown and buttons.
 
 ## Game information
 
-Click a game's card to open its information screen, which fills the window's width. The title and rating are at the
-top beside the game's buttons and a link to its store page. Below them, videos and screenshots, the description and
-user reviews are on the left; the banner, summary, release date, developer, publisher, price and tags are on the
-right. `Back` returns to your place in the grid.
+Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
+in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
+`Appraise`, `Wishlist` and `Open store page`. Below it are two columns that scroll together: videos and screenshots
+and the description on the left, the banner, summary, release date, developer, publisher, price and tags on the right,
+and under them the user reviews, so that neither column leaves the other's side empty.
 
 ## Videos and screenshots
 
@@ -235,15 +236,15 @@ message over the video says what to install. Screenshots work without it.
 
 ## Description
 
-The description under the viewer is formatted as on the game's store page, in a column of the same width: its
+The description under the viewer is formatted as on the game's store page, in the same column: its
 headings, paragraphs, text styles, lists, tables, links and pictures. Its short animations play silently, over and
 over, while they are on screen. Without GStreamer they show as still pictures. Text can be selected and copied a
 paragraph at a time.
 
 ## User reviews
 
-The reviews users wrote on Steam are at the foot of the information screen, 10 to a page. Above them is what the
-matching reviews come to: the verdict and share that are positive, or only their number while `Positive only` or
+The reviews users wrote on Steam are in the right column of the information screen, under the game's facts, 10 to a
+page. Above them is what the matching reviews come to: the verdict and share that are positive, or only their number while `Positive only` or
 `Negative only` is chosen.
 
 | Box | Chooses | Starts as |

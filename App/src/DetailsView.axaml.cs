@@ -3,13 +3,21 @@ namespace Markwardt.SteamCurator;
 /// <summary>One game's information screen.</summary>
 internal sealed partial class DetailsView : UserControl
 {
-    // What the title and the space around it take above the viewer.
-    private readonly double headerHeight = 76;
+    // What lies above the viewer in the page, which is the space around it and some to spare.
+    private readonly double topGap = 20;
 
     /// <summary>Initializes a new instance of the <see cref="DetailsView"/> class.</summary>
     public DetailsView()
     {
         InitializeComponent();
-        Scroller.SizeChanged += (_, args) => Gallery.Fit(args.NewSize.Height - headerHeight);
+        Scroller.SizeChanged += (_, args) => Gallery.Fit(args.NewSize.Height - topGap);
+    }
+
+    private async void OpenStorePage(object? sender, RoutedEventArgs args)
+    {
+        if (DataContext is IGameDetails details && TopLevel.GetTopLevel(this) is TopLevel window)
+        {
+            await window.Launcher.LaunchUriAsync(details.StoreUrl);
+        }
     }
 }

@@ -786,7 +786,7 @@ public sealed class LibraryViewTests
         Assert.Contains(Texts(details), x => x == "A fine game");
         Assert.False(Games().IsEffectivelyVisible);
 
-        Click(Find<Button>("BackButton"));
+        Click(details.FindControl<Button>("BackButton")!);
 
         Assert.True(Games().IsEffectivelyVisible);
         Assert.Equal(loaded, library.Page.Cards.Count);

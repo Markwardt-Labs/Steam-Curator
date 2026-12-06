@@ -669,7 +669,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details.Cancel();
         details = new();
         IGameDetails? previous = Details;
-        Details = new GameDetails(entry, store, images, Tags, videos, country);
+        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails);
         previous?.Close();
         _ = Details.Load(details.Token);
     }

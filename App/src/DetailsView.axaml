@@ -4,102 +4,109 @@
              x:Class="Markwardt.SteamCurator.DetailsView"
              x:ClassModifier="internal"
              x:DataType="app:IGameDetails">
-  <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="16,0,16,24" Spacing="12">
-      <Grid Name="Header" ColumnDefinitions="*,Auto" ColumnSpacing="24">
-        <StackPanel Spacing="2">
-          <TextBlock Name="DetailsTitle" Text="{Binding Entry.Name}" FontSize="28" Foreground="White" TextWrapping="Wrap" />
-          <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
-        </StackPanel>
+  <DockPanel>
+    <!-- Outside the scrolling page, so that the way back and what can be done to the game are always at hand. -->
+    <Grid Name="Header" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="16,10,16,10">
+      <Button Name="BackButton" Classes="action" Content="← Back" Command="{Binding BackCommand}" />
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
-          <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
-                  Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
-          <HyperlinkButton Content="Open store page" NavigateUri="{Binding StoreUrl}" VerticalAlignment="Center" />
-        </StackPanel>
-      </Grid>
+      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+        <TextBlock Name="DetailsTitle" Text="{Binding Entry.Name}" FontSize="26" Foreground="White" TextWrapping="Wrap" />
+        <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
+      </StackPanel>
 
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
-      <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
-                 IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
+        <Button Name="DetailsWishlistButton" Classes="action wishlist" Classes.active="{Binding Entry.IsWishlisted}"
+                Content="{Binding Entry.WishlistText}" Command="{Binding Entry.ToggleWishlistCommand}" IsVisible="{Binding Entry.CanWishlist}" />
+        <Button Name="StorePageButton" Classes="action" Content="Open store page" Click="OpenStorePage" />
+      </StackPanel>
+    </Grid>
+    <Border DockPanel.Dock="Top" Classes="rule" />
 
-      <!-- What there is to look at and read on the left, and the facts about the game in a column beside it. -->
-      <Grid Name="Columns" ColumnSpacing="20" RowDefinitions="Auto,Auto">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="2.2*" />
-          <ColumnDefinition Width="*" MinWidth="320" MaxWidth="440" />
-        </Grid.ColumnDefinitions>
+    <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="16,12,16,24" Spacing="12">
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+        <TextBlock Name="DetailsError" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <StackPanel Name="MainColumn" Spacing="16">
-          <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
-          </Panel>
+        <!-- What there is to look at and read on the left, and the facts and what others think of the game in a column beside it. -->
+        <Grid Name="Columns" ColumnSpacing="20">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.5*" />
+            <ColumnDefinition Width="*" MinWidth="340" MaxWidth="520" />
+          </Grid.ColumnDefinitions>
 
-          <StackPanel Spacing="8" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
-            <app:DescriptionView x:Name="DetailsDescription" DataContext="{Binding About}" />
-          </StackPanel>
-        </StackPanel>
+          <StackPanel Name="MainColumn" Spacing="16">
+            <Panel IsVisible="{Binding Gallery, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <app:MediaGalleryView x:Name="Gallery" DataContext="{Binding Gallery}" />
+            </Panel>
 
-        <StackPanel Name="SideColumn" Grid.Column="1" Spacing="12">
-          <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform"
-                 IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}" />
-
-          <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14"
-                  IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel Spacing="14">
-              <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
-                         IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-              <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
-                <TextBlock Classes="label" Text="RELEASED" />
-                <TextBlock Grid.Column="1" Text="{Binding ReleaseText}" TextWrapping="Wrap" />
-                <TextBlock Classes="label" Grid.Row="1" Text="DEVELOPER" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DeveloperText}" TextWrapping="Wrap" />
-                <TextBlock Classes="label" Grid.Row="2" Text="PUBLISHER" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PublisherText}" TextWrapping="Wrap" />
-                <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" TextWrapping="Wrap" />
-              </Grid>
-
-              <ItemsControl Name="DetailsCustomTags" ItemsSource="{Binding Entry.CustomTags}"
-                            IsVisible="{Binding Entry.CustomTagsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel ItemSpacing="6" LineSpacing="6" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="app:CustomTag">
-                    <Border Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource CustomTagBrush}" BorderThickness="1"
-                            CornerRadius="2" Padding="8,3">
-                      <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{DynamicResource CustomTagBrush}" />
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-
-              <ItemsControl Name="DetailsTags" ItemsSource="{Binding Tags}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel ItemSpacing="6" LineSpacing="6" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="x:String">
-                    <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,3">
-                      <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+            <StackPanel Spacing="8" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="label accent" Text="ABOUT THIS GAME" />
+              <app:DescriptionView x:Name="DetailsDescription" DataContext="{Binding About}" />
             </StackPanel>
-          </Border>
-        </StackPanel>
+          </StackPanel>
 
-        <app:ReviewsView x:Name="DetailsReviews" Grid.Row="1" Margin="0,24,0,0" DataContext="{Binding Reviews}" />
-      </Grid>
-    </StackPanel>
-  </ScrollViewer>
+          <StackPanel Name="SideColumn" Grid.Column="1" Spacing="16">
+            <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform"
+                   IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14"
+                    IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="14">
+                <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
+                           IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Border Classes="rule" IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                  <TextBlock Classes="label" Text="RELEASED" />
+                  <TextBlock Grid.Column="1" Text="{Binding ReleaseText}" TextWrapping="Wrap" />
+                  <TextBlock Classes="label" Grid.Row="1" Text="DEVELOPER" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DeveloperText}" TextWrapping="Wrap" />
+                  <TextBlock Classes="label" Grid.Row="2" Text="PUBLISHER" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PublisherText}" TextWrapping="Wrap" />
+                  <TextBlock Classes="label" Grid.Row="3" Text="PRICE" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PriceText}" TextWrapping="Wrap" />
+                </Grid>
+                <Border Classes="rule" />
+
+                <ItemsControl Name="DetailsCustomTags" ItemsSource="{Binding Entry.CustomTags}"
+                              IsVisible="{Binding Entry.CustomTagsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:CustomTag">
+                      <Border Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource CustomTagBrush}" BorderThickness="1"
+                              CornerRadius="2" Padding="8,3">
+                        <TextBlock Text="{Binding Name}" FontSize="11" Foreground="{DynamicResource CustomTagBrush}" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl Name="DetailsTags" ItemsSource="{Binding Tags}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,3">
+                        <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <app:ReviewsView x:Name="DetailsReviews" Margin="0,8,0,0" DataContext="{Binding Reviews}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

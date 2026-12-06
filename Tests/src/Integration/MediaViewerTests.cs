@@ -198,7 +198,7 @@ public sealed class MediaViewerTests
 
         Assert.Equal(16, main.TranslatePoint(default, details)!.Value.X, 1.0);
         Assert.Equal(details.Bounds.Width - 16, side.TranslatePoint(new(side.Bounds.Width, 0), details)!.Value.X, 1.0);
-        Assert.InRange(side.Bounds.Width, 320, 440);
+        Assert.InRange(side.Bounds.Width, 340, 520);
         Assert.True(main.Bounds.Width > side.Bounds.Width);
         Assert.Equal(main.TranslatePoint(default, details)!.Value.Y, side.TranslatePoint(default, details)!.Value.Y);
 
@@ -209,6 +209,28 @@ public sealed class MediaViewerTests
         Assert.True(viewer.Bounds.Height >= 240);
         Assert.True(viewer.Bounds.Height <= (viewer.Bounds.Width * 9 / 16) + 1);
         Assert.True(strip.TranslatePoint(new(0, strip.Bounds.Height), scroller)!.Value.Y <= scroller.Bounds.Height);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheHeaderHoldsEveryButtonInOneSizeAndRowOutsideTheScrollingPage()
+    {
+        Open();
+        DetailsView details = Details();
+        ScrollViewer scroller = View<ScrollViewer>(details, "Scroller");
+        List<Button> buttons =
+        [
+            View<Button>(details, "BackButton"),
+            View<AppraisalButton>(details, "DetailsAppraisal").FindControl<Button>("Choose")!,
+            View<Button>(details, "DetailsWishlistButton"),
+            View<Button>(details, "StorePageButton")
+        ];
+        buttons = [.. buttons.Where(x => x.IsEffectivelyVisible)];
+
+        Assert.True(buttons.Count >= 3);
+        Assert.Single(buttons.Select(x => x.Bounds.Height).Distinct());
+        Assert.Single(buttons.Select(x => Math.Round(x.TranslatePoint(default, details)!.Value.Y)).Distinct());
+        Assert.All(buttons, x => Assert.DoesNotContain(scroller, x.GetVisualAncestors()));
         window.Close();
     }
 
@@ -238,7 +260,7 @@ public sealed class MediaViewerTests
     private void Click(string name)
     {
         Dispatcher.UIThread.RunJobs();
-        ClickOn(name == "BackButton" ? View<Button>(window.FindControl<LibraryView>("Lists")!, name) : Media<Button>(name));
+        ClickOn(name == "BackButton" ? View<Button>(Details(), name) : Media<Button>(name));
     }
 
     private void ClickOn(Control control)

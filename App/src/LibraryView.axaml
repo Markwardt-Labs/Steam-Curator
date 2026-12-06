@@ -80,11 +80,9 @@
                IsVisible="{Binding AreFiltersOpen}" />
       </Grid>
 
-      <DockPanel IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <Button Name="BackButton" DockPanel.Dock="Top" Classes="link" Content="← Back" HorizontalAlignment="Left" Margin="16,8"
-                Command="{Binding CloseDetailsCommand}" />
+      <Panel IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
         <app:DetailsView x:Name="DetailsPage" DataContext="{Binding Details}" />
-      </DockPanel>
+      </Panel>
 
       <Panel IsVisible="{Binding Prompt, Converter={x:Static ObjectConverters.IsNotNull}}">
         <app:ViewPromptView x:Name="Prompt" DataContext="{Binding Prompt}" />

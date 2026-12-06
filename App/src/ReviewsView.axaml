@@ -7,7 +7,7 @@
   <StackPanel Spacing="10">
     <TextBlock Name="ReviewsHeading" Classes="label accent" Text="USER REVIEWS" />
 
-    <WrapPanel Name="ReviewFilters" ItemSpacing="8" LineSpacing="8">
+    <UniformGrid Name="ReviewFilters" Columns="2" ColumnSpacing="8" RowSpacing="8">
       <ComboBox Name="ReviewSortBox" Classes="filter review" AutomationProperties.Name="Sort reviews by" ToolTip.Tip="Sort by"
                 ItemsSource="{Binding Sorts}" SelectedIndex="{Binding SortIndex}" />
       <ComboBox Name="ReviewKindBox" Classes="filter review" AutomationProperties.Name="Review verdict" ToolTip.Tip="Verdict"
@@ -23,9 +23,9 @@
       <CheckBox Name="ReviewDeckBox" Content="Played on Steam Deck" IsChecked="{Binding IsSteamDeckOnly}" FontSize="12" />
       <CheckBox Name="ReviewOffTopicBox" Content="Include off-topic activity" IsChecked="{Binding IncludesOffTopic}" FontSize="12"
                 ToolTip.Tip="Also show reviews from periods Steam counts as review bombing" />
-      <Button Name="ReviewResetButton" Classes="link" Content="Reset filters" Command="{Binding ResetCommand}" IsVisible="{Binding IsFiltered}"
-              VerticalAlignment="Center" />
-    </WrapPanel>
+      <Button Name="ReviewResetButton" Classes="action" Content="Reset filters" Command="{Binding ResetCommand}" IsVisible="{Binding IsFiltered}"
+              HorizontalAlignment="Left" />
+    </UniformGrid>
 
     <TextBlock Name="ReviewSummary" Text="{Binding Summary}" TextWrapping="Wrap"
                IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

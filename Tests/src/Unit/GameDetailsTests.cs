@@ -5,12 +5,21 @@ public sealed class GameDetailsTests
     private readonly Mock<ISteamStore> store = new();
     private readonly Mock<IImageLoader> images = new();
     private readonly GameDetails details;
+    private int backs;
 
     public GameDetailsTests()
     {
         store.Setup(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreReviewPage { Reviews = [] });
-        details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), Mock.Of<IVideoPlayer>(), "US");
+        details = new(Mock.Of<IGameEntry>(x => x.AppId == 620), store.Object, images.Object, new TagFilter(), Mock.Of<IVideoPlayer>(), "US", () => backs++);
+    }
+
+    [Fact]
+    public void TheBackCommandLeavesTheScreen()
+    {
+        details.BackCommand.Execute(null);
+
+        Assert.Equal(1, backs);
     }
 
     [Fact]
