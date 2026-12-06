@@ -89,22 +89,23 @@ order above. Games that are equal are listed by name.
 | `Appraisal` | `Favorite`, then down to `Hate` | Unappraised |
 | `Tracking` | `Priority`, then `Tracked`, then `Backburner` | Untracked |
 | `Rating` | Highest rated | Unreviewed |
-| `Last played` | Most recently played | Never played |
-| `Release date` | Newest, or soonest under `Upcoming` | Without a date |
+| `Last Played` | Most recently played | Never played |
+| `Playtime` | Most hours played | Unplayed |
+| `Release Date` | Newest, or soonest under `Upcoming` | Without a date |
 | `Alphabetical` | A to Z | |
 
 A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
-the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last played` the games you have played, those that pass
+the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
 Where the games come from the store, it does the ordering:
 
 - `Rating` uses the store's own review ranking.
-- `Release date` lists released games only, unless `Upcoming` is chosen.
+- `Release Date` lists released games only, unless `Upcoming` is chosen.
 - `Rating` leaves `Upcoming` games soonest first, since they have no reviews.
 - `Alphabetical` leaves out the games the store gives no name.
 - Combined with a release date range, `Rating` and `Alphabetical` may need many presses of `Search further`, as may
-  `Release date` with a range that ended long ago.
+  `Release Date` with a range that ended long ago.
 
 ## Type badges
 
@@ -165,7 +166,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
   released, among those the other `+` ones allow. `−` on it hides them, on the store too.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
-  `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release date` or `Price`.
+  `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release Date` or `Price`.
 - Dates and the year, month and week shortcuts show released games only. `Upcoming` shows only games yet to be
   released. A picked date and a shortcut replace each other. Weeks start as your system's calendar has them.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
@@ -180,7 +181,7 @@ read further as you scroll down. Also:
 - Without a sort, a release date range starting within the last three months, `This week` and `This month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
-  by the app, as are `Rating`, `Release date` and `Price`.
+  by the app, as are `Rating`, `Release Date` and `Price`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.

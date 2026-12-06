@@ -29,7 +29,7 @@ public sealed class SortingTests
     [Theory]
     [InlineData("Appraisal", "Beta,Alpha,Gamma,Delta,Epsilon")]
     [InlineData("Rating", "Gamma,Delta,Beta,Alpha,Epsilon")]
-    [InlineData("Release date", "Delta,Epsilon,Beta,Alpha,Gamma")]
+    [InlineData("Release Date", "Delta,Epsilon,Beta,Alpha,Gamma")]
     [InlineData("Alphabetical", "Alpha,Beta,Delta,Epsilon,Gamma")]
     public async Task ListsAreOrderedAsChosen(string sort, string expected)
     {
@@ -134,7 +134,7 @@ public sealed class SortingTests
     public async Task UpcomingGamesSortedByReleaseDateListTheSoonestFirst()
     {
         await OpenWishlist();
-        Sort("Release date");
+        Sort("Release Date");
 
         library.Release.Shortcuts.Single(x => x.Label == "Upcoming").ToggleCommand.Execute(null);
 
@@ -152,16 +152,47 @@ public sealed class SortingTests
         await library.Open(test.Session);
         await library.Searching;
 
-        Sort("Last played");
+        Sort("Last Played");
         await library.Searching;
 
         // Gamma is among the store's matches too, but is listed once.
         Assert.Equal(["Gamma", "Alpha", "Beta", "Delta"], Names());
 
-        Sort("Last played");
+        Sort("Last Played");
         await library.Searching;
 
         Assert.Equal(["Beta", "Gamma", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task SortingByPlaytimeListsTheMostPlayedGamesFirstAndThenTheStores()
+    {
+        Find(3, 2, 3, 4);
+        test.Resumes(test.SignIn(
+            new OwnedGame { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromHours(2) },
+            new OwnedGame { AppId = 2, Name = "Beta" },
+            new OwnedGame { AppId = 3, Name = "Gamma", Playtime = TimeSpan.FromHours(30) }));
+        await library.Open(test.Session);
+        await library.Searching;
+
+        Sort("Playtime");
+        await library.Searching;
+
+        Assert.Equal(["Gamma", "Alpha", "Beta", "Delta"], Names());
+    }
+
+    [Fact]
+    public async Task SortingByPlaytimePutsUnplayedAndUnownedGamesLast()
+    {
+        test.Resumes(test.SignIn(
+            new OwnedGame { AppId = 1, Name = "Alpha", Playtime = TimeSpan.FromMinutes(5) },
+            new OwnedGame { AppId = 3, Name = "Gamma", Playtime = TimeSpan.FromHours(9) }));
+        await library.Open(test.Session);
+        library.Show(GameOwnership.Backburner);
+
+        Sort("Playtime");
+
+        Assert.Equal(["Gamma", "Alpha", "Beta", "Delta", "Epsilon"], Names());
     }
 
     [Fact]
@@ -171,7 +202,7 @@ public sealed class SortingTests
         await library.Open(test.Session);
         library.Show(GameOwnership.Backburner);
 
-        Sort("Last played");
+        Sort("Last Played");
 
         Assert.Equal(["Gamma", "Alpha", "Beta", "Delta", "Epsilon"], Names());
     }
@@ -272,7 +303,7 @@ public sealed class SortingTests
 
     [Theory]
     [InlineData("Rating", "Rating")]
-    [InlineData("Release date", "Newest")]
+    [InlineData("Release Date", "Newest")]
     [InlineData("Alphabetical", "Name")]
     public async Task AllGamesAreSearchedInTheChosenOrder(string sort, string order)
     {
@@ -290,7 +321,7 @@ public sealed class SortingTests
 
     [Theory]
     [InlineData("Rating", "Upcoming")]
-    [InlineData("Release date", "Upcoming")]
+    [InlineData("Release Date", "Upcoming")]
     [InlineData("Alphabetical", "Name")]
     public async Task OnlyUpcomingGamesAreSearchedForWhateverTheOrder(string sort, string order)
     {

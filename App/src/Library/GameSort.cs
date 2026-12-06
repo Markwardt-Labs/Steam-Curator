@@ -22,5 +22,8 @@ internal enum GameSort
     Alphabetical,
 
     /// <summary>Highest tracking level first, untracked games last.</summary>
-    Tracking
+    Tracking,
+
+    /// <summary>Most played first, unplayed games last.</summary>
+    Playtime
 }

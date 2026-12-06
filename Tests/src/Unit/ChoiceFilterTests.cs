@@ -9,14 +9,14 @@ public sealed class ChoiceFilterTests
     {
         SortChoice sort = new();
         sort.Changed += () => changes++;
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last played", "Release date", "Alphabetical"], sort.Choices.Select(x => x.Label));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Release Date", "Alphabetical"], sort.Choices.Select(x => x.Label));
 
         sort.Choices[2].ToggleCommand.Execute(null);
         sort.Choices[3].ToggleCommand.Execute(null);
 
         Assert.Equal(GameSort.LastPlayed, sort.Value);
-        Assert.Equal("Last played", sort.Summary);
-        Assert.Equal(["Last played"], sort.Choices.Where(x => x.IsChosen).Select(x => x.Label));
+        Assert.Equal("Last Played", sort.Summary);
+        Assert.Equal(["Last Played"], sort.Choices.Where(x => x.IsChosen).Select(x => x.Label));
 
         sort.Choices[3].ToggleCommand.Execute(null);
         Assert.Equal(GameSort.Default, sort.Value);

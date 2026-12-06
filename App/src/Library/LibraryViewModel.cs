@@ -382,7 +382,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // The store knows nothing of appraisals, tracking or playtime, so a search ordered by any of them is led by the games this
     // machine knows them of, ahead of the store's matches.
-    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed;
+    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime;
 
     // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
@@ -1460,6 +1460,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Tracking => games.OrderByDescending(x => x.Tracking is Tracking level ? (int)level : 0),
             GameSort.Rating => ByRating(games),
             GameSort.LastPlayed => ByLastPlayed(games),
+            GameSort.Playtime => games.OrderByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero),
             GameSort.ReleaseDate => Release.Value.Period == ReleasePeriod.Upcoming
                 ? games.OrderBy(x => x.Info?.ReleaseDate ?? DateTimeOffset.MaxValue)
                 : games.OrderByDescending(x => x.Info?.ReleaseDate ?? DateTimeOffset.MinValue),
@@ -1504,6 +1505,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             GameSort.Appraisal => entry.Appraisal is not null,
             GameSort.Tracking => entry.IsTracked,
+            GameSort.Playtime => entry.Owned?.Playtime > TimeSpan.Zero,
             _ => entry.Owned?.LastPlayed is not null
         };
 
