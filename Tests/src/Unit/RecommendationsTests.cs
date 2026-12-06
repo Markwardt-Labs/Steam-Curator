@@ -172,6 +172,33 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task WishlistedGamesAreNotSuggested()
+    {
+        test.Wishlist.Add(100);
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        Assert.Equal(30, recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 100);
+    }
+
+    [Fact]
+    public async Task GamesWishlistedSinceTheSearchAreNotAmongThoseLoadedLater()
+    {
+        await Open();
+        await recommendations.FindCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 129);
+
+        await ((IRecommendationHost)library).Entry(129).ToggleWishlistCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        Assert.Equal(30, recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 129);
+    }
+
+    [Fact]
     public async Task ReadsMissingInformationAboutAppraisedGamesBeforeFilteringThem()
     {
         test.Store.SetupSequence(x => x.GetGames(It.Is<IReadOnlyCollection<uint>>(ids => ids.Count > 0), It.IsAny<string>(), It.IsAny<CancellationToken>()))

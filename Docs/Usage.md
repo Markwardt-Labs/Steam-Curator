@@ -334,8 +334,8 @@ to return to the games.
   ones, and `Love` for more than `Like`. Less than 70% positive reviews counts against it, the more the lower; 70% or
   more, or no reviews, makes no difference.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
-- Only released games are suggested, and never ones you have appraised or ignored. Others in your library or on your
-  wishlist can be.
+- Only released games are suggested, and never ones you have appraised, ignored or wishlisted. Others in your library
+  can be.
 - Results stay as they are until you press `Run` again, which takes in changed filters and appraisals.
 
 ## Wishlist

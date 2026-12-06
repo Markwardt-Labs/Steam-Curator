@@ -298,7 +298,8 @@ public sealed class OwnershipFilteringTests
 
         await library.Recommendations.FindCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Borrowed", "Stranger", "Wanted"], library.Recommendations.Page.Cards.Select(x => x.Entry.Name).Order());
+        // Wishlisted games are never suggested, whatever the lists show.
+        Assert.Equal(["Borrowed", "Stranger"], library.Recommendations.Page.Cards.Select(x => x.Entry.Name).Order());
         test.Store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 200, "CA", It.IsAny<CancellationToken>()));
     }
 

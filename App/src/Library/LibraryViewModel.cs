@@ -657,7 +657,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     bool IRecommendationHost.IsExcluded(uint appId)
-        => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && entry.IsIgnored);
+        => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && (entry.IsIgnored || entry.IsWishlisted));
 
     /// <inheritdoc />
     IGameEntry IRecommendationHost.Entry(uint appId)
