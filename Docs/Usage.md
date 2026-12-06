@@ -128,13 +128,15 @@ taken from what was saved.
 
 ## Details
 
-The `Details` switch at the foot of the filter sidebar chooses how both the games and the recommendations show. On,
+The `Details` switch at the foot of the filter sidebar chooses how the shown games show: the list of games and the
+recommendations each have a switch of their own, and it shows the one of the list in view. The recommendations'
+switch is on whenever the app starts, and is no part of a view. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
 marks in the top right corner and the hours played in the top left. Clicking and right clicking work as before, and pointing at a cover tells the
 game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
 name.
 
-Switching starts the grid again at the top. Views keep the switch, so the app starts as the `Default` view has it.
+Switching starts the grid again at the top. Views keep the games' switch, so the app starts as the `Default` view has it.
 
 ## Filtering
 
@@ -191,7 +193,7 @@ A view is a set of filters, a sort and how games are shown, under a name. The dr
 selects one and applies it. `Default` is listed first and the others by name. The app starts with `Default` selected,
 as it does after signing in.
 
-Changing a filter or the `Details` switch leaves the view as it was saved: an amber dot then marks it until you save.
+Changing a filter or the games' `Details` switch leaves the view as it was saved: an amber dot then marks it until you save.
 Resetting, or choosing a view, the selected one included, discards the change.
 
 The colored buttons under the dropdown:
@@ -209,7 +211,7 @@ what is saved. Names
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.
 
-A view keeps every section of the sidebar, `Sort` included, and the `Details` switch, but not `Search by name`,
+A view keeps every section of the sidebar, `Sort` included, and the games' `Details` switch, but not `Search by name`,
 which resetting leaves as it is. A view saved before views kept the switch has it on. Its `This year`, `This month` or `This week`
 always means the present one.
 

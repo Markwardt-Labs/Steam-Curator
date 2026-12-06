@@ -27,6 +27,33 @@ public sealed class LoadingMoreTests
 
     // Until a view says otherwise a row holds six cards, so four rows are 24 and two more are 12.
     [Fact]
+    public async Task TheRecommendationsHaveTheirOwnDetailsSwitchThatStartsOn()
+    {
+        await Open(10);
+        library.IsDetailed = false;
+        Assert.True(library.Recommendations.Page.IsDetailed);
+        List<string?> changed = [];
+        library.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        library.ToggleRecommendationsCommand.Execute(null);
+
+        Assert.True(library.IsDetailed);
+        Assert.Contains(nameof(library.IsDetailed), changed);
+
+        library.IsDetailed = false;
+
+        Assert.False(library.Recommendations.Page.IsDetailed);
+        Assert.False(library.Page.IsDetailed);
+        Assert.False(((IViewHost)library).IsDetailed);
+
+        library.IsDetailed = true;
+        library.ShowCommand.Execute(GameList.All);
+
+        Assert.False(library.IsDetailed);
+        Assert.True(library.Recommendations.Page.IsDetailed);
+    }
+
+    [Fact]
     public async Task FourRowsAreLoadedAndTwoMoreEachTimeTheirEndIsReached()
     {
         await Open(45);
@@ -72,7 +99,7 @@ public sealed class LoadingMoreTests
     }
 
     [Fact]
-    public async Task TurningDetailsOffMakesBothGridsPostersUntilTurnedOnAgain()
+    public async Task TurningDetailsOffMakesTheGamesPostersUntilTurnedOnAgain()
     {
         await Open(100);
         ReachEnd();
@@ -83,7 +110,7 @@ public sealed class LoadingMoreTests
         library.IsDetailed = false;
 
         Assert.Equal([nameof(library.IsDetailed)], changed);
-        Assert.False(library.Recommendations.Page.IsDetailed);
+        Assert.True(library.Recommendations.Page.IsDetailed);
         Assert.Equal(Ids(1, 24), Shown());
         Assert.All(library.Page.Cards, x => Assert.True(x.IsPoster));
         ReachEnd();
@@ -98,7 +125,6 @@ public sealed class LoadingMoreTests
 
         library.IsDetailed = true;
         Assert.All(library.Page.Cards, x => Assert.False(x.IsPoster));
-        Assert.True(library.Recommendations.Page.IsDetailed);
     }
 
     [Fact]

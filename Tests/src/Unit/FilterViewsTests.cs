@@ -399,7 +399,7 @@ public sealed class FilterViewsTests
         Assert.True(Views.IsChanged);
         Views.RevertCommand.Execute(null);
         Assert.False(library.IsDetailed);
-        Assert.False(library.Recommendations.Page.IsDetailed);
+        Assert.True(library.Recommendations.Page.IsDetailed);
     }
 
     [Fact]
@@ -555,6 +555,21 @@ public sealed class FilterViewsTests
         Choose("Default");
         Assert.Equal(3, library.Games.Count);
         Assert.Equal(0, library.CustomTags.ChosenCount);
+        Assert.False(Views.IsChanged);
+    }
+
+    [Fact]
+    public async Task TurningDetailsOffForTheRecommendationsIsNoChangeToTheView()
+    {
+        test.Defaults = Own();
+        await Open();
+
+        library.ToggleRecommendationsCommand.Execute(null);
+        library.IsDetailed = false;
+
+        Assert.False(Views.IsChanged);
+        library.ShowCommand.Execute(GameList.All);
+        Assert.True(library.IsDetailed);
         Assert.False(Views.IsChanged);
     }
 
