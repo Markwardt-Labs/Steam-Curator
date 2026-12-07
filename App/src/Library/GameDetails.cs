@@ -63,6 +63,27 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets when the discount ends, in words, or nothing if there is no discount or the store does not say.</summary>
     string DiscountEndText { get; }
 
+    /// <summary>Gets the systems the game runs on, or nothing if not known.</summary>
+    string PlatformsText { get; }
+
+    /// <summary>Gets how well the game runs on a Steam Deck, or nothing if Valve has not said.</summary>
+    string DeckText { get; }
+
+    /// <summary>Gets the ways the game is played, or nothing if not known.</summary>
+    string PlayersText { get; }
+
+    /// <summary>Gets what else the game offers, or nothing if not known.</summary>
+    string FeaturesText { get; }
+
+    /// <summary>Gets the languages of the text in the game, or nothing if not known.</summary>
+    string InterfaceLanguagesText { get; }
+
+    /// <summary>Gets the languages the game is spoken in, or nothing if it is not.</summary>
+    string AudioLanguagesText { get; }
+
+    /// <summary>Gets the languages of the subtitles where they are not those of the text, or nothing.</summary>
+    string SubtitleLanguagesText { get; }
+
     /// <summary>Gets the address of the game's store page.</summary>
     Uri StoreUrl { get; }
 
@@ -182,6 +203,29 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         : string.Empty;
 
     /// <inheritdoc />
+    public string PlatformsText => Join(Details?.Platforms, string.Empty);
+
+    /// <inheritdoc />
+    public string DeckText => Details?.DeckStatus ?? string.Empty;
+
+    /// <inheritdoc />
+    public string PlayersText => Join(Details?.PlayerModes, string.Empty);
+
+    /// <inheritdoc />
+    public string FeaturesText => Join(Details?.Features, string.Empty);
+
+    /// <inheritdoc />
+    public string InterfaceLanguagesText => Join(Details?.InterfaceLanguages, string.Empty);
+
+    /// <inheritdoc />
+    public string AudioLanguagesText => Join(Details?.AudioLanguages, string.Empty);
+
+    /// <inheritdoc />
+    public string SubtitleLanguagesText => Details is { } shown && !shown.SubtitleLanguages.Order().SequenceEqual(shown.InterfaceLanguages.Order())
+        ? Join(shown.SubtitleLanguages, string.Empty)
+        : string.Empty;
+
+    /// <inheritdoc />
     public Uri StoreUrl => new($"https://store.steampowered.com/app/{entry.AppId}/");
 
     /// <inheritdoc />
@@ -237,6 +281,6 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         }
     }
 
-    private string Join(IReadOnlyList<string>? names)
-        => names is { Count: > 0 } ? string.Join(", ", names) : "-";
+    private string Join(IReadOnlyList<string>? names, string empty = "-")
+        => names is { Count: > 0 } ? string.Join(", ", names) : empty;
 }

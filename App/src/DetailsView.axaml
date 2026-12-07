@@ -51,14 +51,18 @@
             <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform"
                    IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-            <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14"
+            <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14" Grid.IsSharedSizeScope="True"
                     IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}">
               <StackPanel Spacing="14">
                 <TextBlock Name="DetailsSummary" Text="{Binding Details.ShortDescription}" TextWrapping="Wrap" FontSize="14"
                            IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <Border Classes="rule" IsVisible="{Binding Details.ShortDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
                   <TextBlock Classes="label" Text="RELEASED" />
                   <TextBlock Grid.Column="1" Text="{Binding ReleaseText}" TextWrapping="Wrap" />
                   <TextBlock Classes="label" Grid.Row="1" Text="DEVELOPER" />
@@ -79,6 +83,72 @@
                                IsVisible="{Binding DiscountEndText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                 </Grid>
+                <StackPanel Name="MoreFacts" Spacing="6">
+                  <Grid Name="PlayedRow" ColumnSpacing="16" IsVisible="{Binding Entry.IsOwned}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="PLAYED" />
+                    <TextBlock Grid.Column="1" Text="{Binding Entry.PlayedText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="PlatformsRow" ColumnSpacing="16" IsVisible="{Binding PlatformsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="PLATFORMS" />
+                    <TextBlock Grid.Column="1" Text="{Binding PlatformsText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="DeckRow" ColumnSpacing="16" IsVisible="{Binding DeckText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="STEAM DECK" />
+                    <TextBlock Grid.Column="1" Text="{Binding DeckText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="PlayersRow" ColumnSpacing="16" IsVisible="{Binding PlayersText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="PLAYERS" />
+                    <TextBlock Grid.Column="1" Text="{Binding PlayersText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="FeaturesRow" ColumnSpacing="16" IsVisible="{Binding FeaturesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="FEATURES" />
+                    <TextBlock Grid.Column="1" Text="{Binding FeaturesText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="InterfaceRow" ColumnSpacing="16" IsVisible="{Binding InterfaceLanguagesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="INTERFACE" />
+                    <TextBlock Grid.Column="1" Text="{Binding InterfaceLanguagesText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="AudioRow" ColumnSpacing="16" IsVisible="{Binding AudioLanguagesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="FULL AUDIO" />
+                    <TextBlock Grid.Column="1" Text="{Binding AudioLanguagesText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="SubtitlesRow" ColumnSpacing="16" IsVisible="{Binding SubtitleLanguagesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="SUBTITLES" />
+                    <TextBlock Grid.Column="1" Text="{Binding SubtitleLanguagesText}" TextWrapping="Wrap" />
+                  </Grid>
+                </StackPanel>
                 <Border Classes="rule" />
 
                 <ItemsControl Name="DetailsCustomTags" ItemsSource="{Binding Entry.CustomTags}"

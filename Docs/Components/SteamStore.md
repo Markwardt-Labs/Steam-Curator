@@ -47,6 +47,11 @@ clients, so catalog requests can never carry the sign in.
   the price is checked again on arrival. The Web API's `IStoreQueryService/Query` ignores these limits too.
 - Steam answers HTTP 429 after a burst of searches, so a changed filter is searched only once it has rested.
 
+- Details also ask for `include_platforms` and `include_supported_languages`. The Steam Deck status is
+  `steam_deck_compat_category` (1 unsupported, 2 playable, 3 verified). Players and features are category ids, of which
+  only the ones worth listing are named. Languages are numbered by Steam, not by the store's own names: the numbering
+  was found by comparing many games' lists with their store pages, and a language without a known number is left out.
+
 ## Reviews (no sign in)
 
 - They come from `IUserReviewsService/GetAppReviews`, which needs no key. The older `appreviews` address on the store

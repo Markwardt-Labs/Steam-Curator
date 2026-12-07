@@ -39,6 +39,47 @@ public sealed class SteamStoreTests
         Assert.Equal("Overwhelmingly Positive", game.ReviewLabel);
     }
 
+    [Fact]
+    public async Task ReadsWhatADetailedGameOffers()
+    {
+        SteamStore store = Create("""
+            {"response":{"store_items":[{"success":1,"appid":620,"name":"Portal 2",
+              "platforms":{"windows":true,"mac":false,"steamos_linux":true,"steam_deck_compat_category":3},
+              "categories":{"supported_player_categoryids":[2,1,9,999],"feature_categoryids":[22,23,23,13,999],"controller_categoryids":[28]},
+              "supported_languages":[
+                {"elanguage":2,"supported":true,"full_audio":true,"subtitles":true},
+                {"elanguage":0,"supported":true,"full_audio":true,"subtitles":true},
+                {"elanguage":1,"supported":true,"full_audio":false,"subtitles":true},
+                {"elanguage":10,"supported":false,"full_audio":true,"subtitles":true},
+                {"elanguage":-1,"supported":true}]}]}}
+            """, out FakeHttp http);
+
+        StoreGameDetails details = (await store.GetDetails(620, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(["Windows", "Linux"], details.Platforms);
+        Assert.Equal("Verified", details.DeckStatus);
+        Assert.Equal(["Single-player", "Multi-player", "Co-op"], details.PlayerModes);
+        Assert.Equal(["Steam Achievements", "Steam Cloud", "Captions", "Full controller support"], details.Features);
+        Assert.Equal(["English", "French", "German"], details.InterfaceLanguages);
+        Assert.Equal(["English", "French"], details.AudioLanguages);
+        Assert.Equal(["English", "French", "German"], details.SubtitleLanguages);
+        Assert.Contains("include_platforms", Uri.UnescapeDataString(http.Requests[0].Url));
+        Assert.Contains("include_supported_languages", Uri.UnescapeDataString(http.Requests[0].Url));
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "Unsupported")]
+    [InlineData(2, "Playable")]
+    public async Task NamesTheSteamDeckStatus(int category, string? expected)
+    {
+        SteamStore store = Create("""{"response":{"store_items":[{"success":1,"appid":620,"name":"Portal 2","platforms":{"steam_deck_compat_category":""" + category + "}}]}}", out _);
+
+        StoreGameDetails details = (await store.GetDetails(620, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(expected, details.DeckStatus);
+    }
+
     [Theory]
     [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50,"active_discounts":[{"discount_end_date":1796666400}]}""", "$14.99", 50, 1796666400L)]
     [InlineData("""{"formatted_final_price":"$14.99","formatted_original_price":"$14.99","discount_pct":0}""", null, 0, null)]

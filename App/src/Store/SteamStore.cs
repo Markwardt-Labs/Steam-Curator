@@ -72,6 +72,80 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     // The only highest prices the store search narrows by; it ignores any other.
     private readonly int[] searchPrices = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60];
     private readonly (GameTraits Trait, int Category)[] playerCategories = [(GameTraits.SinglePlayer, 2), (GameTraits.Multiplayer, 1), (GameTraits.CoOp, 9)];
+
+    // The store's own names for the categories that say something about how a game is played and what it offers.
+    private readonly Dictionary<int, string> playerModes = new()
+    {
+        [2] = "Single-player",
+        [1] = "Multi-player",
+        [9] = "Co-op",
+        [20] = "MMO",
+        [49] = "PvP",
+        [36] = "Online PvP",
+        [38] = "Online Co-op",
+        [37] = "Shared/split screen PvP",
+        [39] = "Shared/split screen co-op",
+        [24] = "Shared/split screen",
+        [47] = "LAN PvP",
+        [48] = "LAN co-op",
+        [27] = "Cross-platform multiplayer"
+    };
+
+    private readonly Dictionary<int, string> features = new()
+    {
+        [22] = "Steam Achievements",
+        [29] = "Steam Trading Cards",
+        [23] = "Steam Cloud",
+        [30] = "Steam Workshop",
+        [51] = "Steam Workshop",
+        [25] = "Steam Leaderboards",
+        [44] = "Remote Play Together",
+        [13] = "Captions",
+        [14] = "Commentary",
+        [17] = "Level editor",
+        [35] = "In-app purchases",
+        [61] = "HDR",
+        [62] = "Family Sharing",
+        [28] = "Full controller support",
+        [18] = "Partial controller support"
+    };
+
+    // The numbers the store gives languages, which are Steam's own, found by comparing the lists of many games with their store pages.
+    private readonly Dictionary<int, string> languages = new()
+    {
+        [0] = "English",
+        [1] = "German",
+        [2] = "French",
+        [3] = "Italian",
+        [4] = "Korean",
+        [5] = "Spanish - Spain",
+        [6] = "Simplified Chinese",
+        [7] = "Traditional Chinese",
+        [8] = "Russian",
+        [9] = "Thai",
+        [10] = "Japanese",
+        [11] = "Portuguese - Portugal",
+        [12] = "Polish",
+        [13] = "Danish",
+        [14] = "Dutch",
+        [15] = "Finnish",
+        [16] = "Norwegian",
+        [17] = "Swedish",
+        [18] = "Hungarian",
+        [19] = "Czech",
+        [20] = "Romanian",
+        [21] = "Turkish",
+        [22] = "Portuguese - Brazil",
+        [23] = "Bulgarian",
+        [24] = "Greek",
+        [25] = "Arabic",
+        [26] = "Ukrainian",
+        [27] = "Spanish - Latin America",
+        [28] = "Vietnamese",
+        [30] = "Indonesian",
+        [31] = "Malay"
+    };
+
     private readonly Regex searchResult = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
 
     /// <inheritdoc />
@@ -110,7 +184,9 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             include_release = true,
             include_full_description = true,
             include_screenshots = true,
-            include_trailers = true
+            include_trailers = true,
+            include_platforms = true,
+            include_supported_languages = true
         };
         using JsonDocument document = await Browse([appId], country, request, cancellation);
         return Found(document).Select(item => ReadDetails(item) with { DescriptionMarkup = Markup(item, appId) }).FirstOrDefault();
@@ -413,6 +489,29 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             .Aggregate(content, (traits, x) => traits | x.Trait);
     }
 
+    private IReadOnlyList<string> ReadPlatforms(JsonElement platforms)
+        => new[] { ("windows", "Windows"), ("mac", "macOS"), ("steamos_linux", "Linux") }
+            .Where(x => Flag(platforms, x.Item1))
+            .Select(x => x.Item2)
+            .ToList();
+
+    // In the order the store lists them, each name once.
+    private IReadOnlyList<string> Labelled(JsonElement parent, string property, Dictionary<int, string> names)
+        => Items(parent, property)
+            .Select(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out int id) && names.TryGetValue(id, out string? name) ? name : null)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+
+    private IReadOnlyList<string> Spoken(JsonElement item, Func<JsonElement, bool> has)
+        => Items(item, "supported_languages")
+            .Where(x => Flag(x, "supported") && has(x))
+            .Select(x => Number(x, "elanguage") is int id && languages.TryGetValue(id, out string? name) ? name : null)
+            .OfType<string>()
+            .OrderBy(x => x == "English" ? 0 : 1)
+            .ThenBy(x => x, StringComparer.Ordinal)
+            .ToList();
+
     private bool Contains(JsonElement parent, string property, int value)
         => Items(parent, property).Any(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out int number) && number == value);
 
@@ -443,6 +542,16 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             Developers = Names(info, "developers"),
             Publishers = Names(info, "publishers"),
             ReleaseDate = ReadReleaseDate(Child(item, "release")),
+            Platforms = ReadPlatforms(Child(item, "platforms")),
+            DeckStatus = Number(Child(item, "platforms"), "steam_deck_compat_category") switch { 1 => "Unsupported", 2 => "Playable", 3 => "Verified", _ => null },
+            PlayerModes = Labelled(Child(item, "categories"), "supported_player_categoryids", playerModes),
+            Features = Labelled(Child(item, "categories"), "feature_categoryids", features)
+                .Concat(Labelled(Child(item, "categories"), "controller_categoryids", features))
+                .Distinct()
+                .ToList(),
+            InterfaceLanguages = Spoken(item, _ => true),
+            AudioLanguages = Spoken(item, x => Flag(x, "full_audio")),
+            SubtitleLanguages = Spoken(item, x => Flag(x, "subtitles")),
             Price = Flag(item, "is_free") ? "Free" : Text(option, "formatted_final_price"),
             OriginalPrice = discounted ? Text(option, "formatted_original_price") : null,
             DiscountPercent = discounted ? percent : 0,

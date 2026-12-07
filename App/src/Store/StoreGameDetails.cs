@@ -50,4 +50,25 @@ internal sealed record StoreGameDetails
 
     /// <summary>Gets when the discount ends, if there is one and the store says.</summary>
     public DateTimeOffset? DiscountEnds { get; init; }
+
+    /// <summary>Gets the systems the game runs on.</summary>
+    public IReadOnlyList<string> Platforms { get; init; } = [];
+
+    /// <summary>Gets how well it runs on a Steam Deck, as <c>Verified</c>, <c>Playable</c> or <c>Unsupported</c>, or null if Valve has not said.</summary>
+    public string? DeckStatus { get; init; }
+
+    /// <summary>Gets the ways it is played, such as single-player and co-op.</summary>
+    public IReadOnlyList<string> PlayerModes { get; init; } = [];
+
+    /// <summary>Gets what else it offers, such as achievements, cloud saves and controller support.</summary>
+    public IReadOnlyList<string> Features { get; init; } = [];
+
+    /// <summary>Gets the languages of the text in the game, English first.</summary>
+    public IReadOnlyList<string> InterfaceLanguages { get; init; } = [];
+
+    /// <summary>Gets the languages it is spoken in, English first.</summary>
+    public IReadOnlyList<string> AudioLanguages { get; init; } = [];
+
+    /// <summary>Gets the languages it has subtitles in, English first.</summary>
+    public IReadOnlyList<string> SubtitleLanguages { get; init; } = [];
 }

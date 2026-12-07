@@ -12,7 +12,7 @@ public sealed class DetailsViewTests
         {
             test.Add(id, name);
             test.Store.Setup(x => x.GetDetails(id, "CA", It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = id, Name = name }, Price = "$7.49", OriginalPrice = id == 1 ? "$14.99" : null, DiscountPercent = id == 1 ? 50 : 0, DescriptionMarkup = string.Concat(Enumerable.Repeat("About.\n\n", 80)) });
+                .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = id, Name = name }, Price = "$7.49", Platforms = ["Windows"], PlayerModes = ["Single-player"], InterfaceLanguages = ["English"], OriginalPrice = id == 1 ? "$14.99" : null, DiscountPercent = id == 1 ? 50 : 0, DescriptionMarkup = string.Concat(Enumerable.Repeat("About.\n\n", 80)) });
         }
 
         test.Library
@@ -79,6 +79,32 @@ public sealed class DetailsViewTests
         Assert.False(details.FindControl<Border>("DiscountBadge")!.IsVisible);
         Assert.False(details.FindControl<TextBlock>("OriginalPrice")!.IsVisible);
         Assert.Equal("$7.49", details.FindControl<TextBlock>("DetailsPrice")!.Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheOverviewListsWhatTheStoreSaysAndHidesWhatItDoesNot()
+    {
+        window.Show();
+        ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        DetailsView details = window.FindControl<LibraryView>("Lists")!.FindControl<DetailsView>("DetailsPage")!;
+
+        library.Games.First(x => x.AppId == 1).OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(details.FindControl<Grid>("PlatformsRow")!.IsEffectivelyVisible);
+        Assert.True(details.FindControl<Grid>("PlayersRow")!.IsEffectivelyVisible);
+        Assert.True(details.FindControl<Grid>("InterfaceRow")!.IsEffectivelyVisible);
+        Assert.True(details.FindControl<Grid>("PlayedRow")!.IsEffectivelyVisible);
+        Assert.False(details.FindControl<Grid>("DeckRow")!.IsVisible);
+        Assert.False(details.FindControl<Grid>("FeaturesRow")!.IsVisible);
+        Assert.False(details.FindControl<Grid>("AudioRow")!.IsVisible);
+        Assert.False(details.FindControl<Grid>("SubtitlesRow")!.IsVisible);
+        Assert.Equal(
+            details.FindControl<Grid>("PlatformsRow")!.ColumnDefinitions[1].ActualWidth,
+            details.FindControl<Grid>("PlayersRow")!.ColumnDefinitions[1].ActualWidth,
+            1.0);
         window.Close();
     }
 }

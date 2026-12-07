@@ -66,6 +66,63 @@ public sealed class GameDetailsTests
     }
 
     [Fact]
+    public async Task WordsWhatTheGameOffers()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails
+        {
+            Game = new() { AppId = 620, Name = "Portal 2" },
+            Platforms = ["Windows", "Linux"],
+            DeckStatus = "Verified",
+            PlayerModes = ["Single-player", "Co-op"],
+            Features = ["Steam Cloud", "Captions"],
+            InterfaceLanguages = ["English", "French"],
+            AudioLanguages = ["English"],
+            SubtitleLanguages = ["French", "English"]
+        });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Windows, Linux", details.PlatformsText);
+        Assert.Equal("Verified", details.DeckText);
+        Assert.Equal("Single-player, Co-op", details.PlayersText);
+        Assert.Equal("Steam Cloud, Captions", details.FeaturesText);
+        Assert.Equal("English, French", details.InterfaceLanguagesText);
+        Assert.Equal("English", details.AudioLanguagesText);
+        Assert.Empty(details.SubtitleLanguagesText);
+    }
+
+    [Fact]
+    public async Task ShowsSubtitlesOnlyWhereTheyDifferFromTheText()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails
+        {
+            Game = new() { AppId = 620, Name = "Portal 2" },
+            InterfaceLanguages = ["English", "French"],
+            SubtitleLanguages = ["English", "French", "German"]
+        });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Equal("English, French, German", details.SubtitleLanguagesText);
+    }
+
+    [Fact]
+    public async Task LeavesOutWhatTheStoreDoesNotSay()
+    {
+        Returns().ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 620, Name = "Portal 2" } });
+
+        await details.Load(TestContext.Current.CancellationToken);
+
+        Assert.Empty(details.PlatformsText);
+        Assert.Empty(details.DeckText);
+        Assert.Empty(details.PlayersText);
+        Assert.Empty(details.FeaturesText);
+        Assert.Empty(details.InterfaceLanguagesText);
+        Assert.Empty(details.AudioLanguagesText);
+        Assert.Empty(details.SubtitleLanguagesText);
+    }
+
+    [Fact]
     public async Task ShowsNoDiscountForAFullPrice()
     {
         Returns().ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 620, Name = "Portal 2" }, Price = "$14.99" });

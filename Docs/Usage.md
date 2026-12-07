@@ -225,9 +225,13 @@ in place as the page scrolls, holds `Back` to your place in the grid, the title 
 `Appraise`, `Track` and `Open store page`. Under the bar are two tabs, and every game's screen opens on the first,
 at the top; switching tabs also returns to the top.
 
-- `Overview` has the videos and screenshots on the left, and the banner, summary, release date, developer, publisher,
-  price and tags on the right. A discounted game shows the percentage off, its price before the discount struck
-  through, the price now and when the sale ends.
+- `Overview` has the videos and screenshots on the left, and the banner, summary and facts on the right: release
+  date, developer, publisher, price, then, for a game in your library, how long you have played it, and what the store
+  says of it: the systems it runs on, how well it runs on a Steam Deck, how it is played, what else it offers (such
+  as achievements, cloud saves and controller support) and the languages of its text, voices and, where they differ
+  from its text, subtitles. Last come your custom tags and the store's tags. A discounted game shows the percentage
+  off, its price before the discount struck through, the price now and when the sale ends. A fact the store does not
+  give is left out.
 - `Details` has three columns across the window's width: the description, the positive reviews and the negative
   reviews.
 
