@@ -17,9 +17,9 @@ internal sealed class ReleaseFilter : ChoiceFilter<ReleaseWindow>, IReleaseFilte
     public ReleaseFilter()
         : base(new())
     {
-        OfferPeriod("This year", ReleasePeriod.ThisYear);
-        OfferPeriod("This month", ReleasePeriod.ThisMonth);
-        OfferPeriod("This week", ReleasePeriod.ThisWeek);
+        OfferPeriod("This Year", ReleasePeriod.ThisYear);
+        OfferPeriod("This Month", ReleasePeriod.ThisMonth);
+        OfferPeriod("This Week", ReleasePeriod.ThisWeek);
         OfferPeriod("Upcoming", ReleasePeriod.Upcoming);
     }
 
@@ -54,11 +54,11 @@ internal sealed class ReleaseFilter : ChoiceFilter<ReleaseWindow>, IReleaseFilte
     /// <inheritdoc />
     public override string Summary => Value switch
     {
-        { Period: ReleasePeriod.ThisYear } => "This year",
-        { Period: ReleasePeriod.ThisMonth } => "This month",
-        { Period: ReleasePeriod.ThisWeek } => "This week",
+        { Period: ReleasePeriod.ThisYear } => "This Year",
+        { Period: ReleasePeriod.ThisMonth } => "This Month",
+        { Period: ReleasePeriod.ThisWeek } => "This Week",
         { Period: ReleasePeriod.Upcoming } => "Upcoming",
-        { From: DateOnly from, To: DateOnly to } => $"{Format(from)} to {Format(to)}",
+        { From: DateOnly from, To: DateOnly to } => $"{Format(from)} To {Format(to)}",
         { From: DateOnly from } => $"Since {Format(from)}",
         { To: DateOnly to } => $"Until {Format(to)}",
         _ => string.Empty

@@ -7,7 +7,7 @@
   <Border Name="HoursMark" MinWidth="30" Height="30" CornerRadius="15" Padding="7,0" Background="#E6171A21"
           IsVisible="{Binding HoursText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
           ToolTip.Tip="{Binding PlayedText}" AutomationProperties.Name="{Binding PlayedText}">
-    <TextBlock Name="HoursMarkText" Text="{Binding HoursText}" FontSize="13" FontWeight="SemiBold" Foreground="White"
+    <TextBlock Name="HoursMarkText" Text="{Binding HoursText, StringFormat='{}{0} HR'}" FontSize="13" FontWeight="SemiBold" Foreground="White"
                HorizontalAlignment="Center" VerticalAlignment="Center" />
   </Border>
 </UserControl>

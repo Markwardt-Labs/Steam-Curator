@@ -26,5 +26,8 @@ internal enum GameOwnership
     Tracked = 32,
 
     /// <summary>Not released yet, according to the store.</summary>
-    Unreleased = 64
+    Unreleased = 64,
+
+    /// <summary>Installed on this computer, according to Steam's files.</summary>
+    Installed = 128
 }

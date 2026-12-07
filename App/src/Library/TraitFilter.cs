@@ -66,8 +66,8 @@ internal sealed class TraitFilter : ObservableObject, ITraitFilter
 
     /// <inheritdoc />
     public string Summary => ChosenCount > 2
-        ? $"{ChosenCount} chosen"
-        : string.Join(", ", Choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"no {x.Name}"));
+        ? $"{ChosenCount} Chosen"
+        : string.Join(", ", Choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"No {x.Name}"));
 
     /// <inheritdoc />
     public void Choose(GameTraits included, GameTraits excluded)

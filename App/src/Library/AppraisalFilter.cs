@@ -62,9 +62,9 @@ internal sealed class AppraisalFilter : ChoiceFilter<AppraisalRange>, IAppraisal
     public override string Summary => (Value.Minimum, Value.Maximum) switch
     {
         (null, null) => string.Empty,
-        (Appraisal low, null) => $"{low} or higher",
-        (null, Appraisal high) => $"{high} or lower",
-        (Appraisal low, Appraisal high) => low == high ? $"{low}" : $"{low} to {high}"
+        (Appraisal low, null) => $"{low} Or Higher",
+        (null, Appraisal high) => $"{high} Or Lower",
+        (Appraisal low, Appraisal high) => low == high ? $"{low}" : $"{low} To {high}"
     };
 
     private Appraisal? At(int index)

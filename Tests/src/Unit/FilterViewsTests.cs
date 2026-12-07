@@ -346,7 +346,7 @@ public sealed class FilterViewsTests
         await Open();
         library.Appraisals.MaximumIndex = (int)Appraisal.Love;
         library.Rating.MinimumText = "80";
-        library.Release.Shortcuts.Single(x => x.Label == "This year").ToggleCommand.Execute(null);
+        library.Release.Shortcuts.Single(x => x.Label == "This Year").ToggleCommand.Execute(null);
         library.Price.MaximumText = "20";
         library.Traits.Choices.Single(x => x.Name == "Cooperative").ExcludeCommand.Execute(null);
         library.Hide(GameOwnership.Backburner);
@@ -370,7 +370,7 @@ public sealed class FilterViewsTests
         Assert.Equal(7, library.ChosenFilterCount);
         Assert.Equal("80", library.Rating.MinimumText);
         Assert.Equal("20", library.Price.MaximumText);
-        Assert.Equal("This year", library.Release.Summary);
+        Assert.Equal("This Year", library.Release.Summary);
     }
 
     [Fact]

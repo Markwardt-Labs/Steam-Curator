@@ -36,7 +36,7 @@ public sealed class LibraryViewTests
 
         ItemsControl ownership = Sidebar<ItemsControl>("StatusList");
         Assert.True(ownership.IsEffectivelyVisible);
-        Assert.Equal(["Owned", "Shared", "Unreleased"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
+        Assert.Equal(["Owned", "Shared", "Installed", "Unreleased"], Texts(ownership).Where(x => x is not ("+" or "−" or null)));
 
         Expand(Find<FilterPanelView>("Filters"), "TrackingSection");
         Click(Ownership("include", "Backburner", "TrackingList"));
@@ -73,7 +73,7 @@ public sealed class LibraryViewTests
 
         Click(Ownership("exclude", "Backburner", "TrackingList"));
         Assert.Equal(GameOwnership.Backburner, library.Ownership.Excluded);
-        Assert.Equal("Priority, no Backburner", library.Ownership.TrackingSummary);
+        Assert.Equal("Priority, No Backburner", library.Ownership.TrackingSummary);
         window.Close();
     }
 
@@ -335,7 +335,7 @@ public sealed class LibraryViewTests
         Expand(filters, "SortSection");
         ItemsControl list = filters.FindControl<ItemsControl>("SortList")!;
         List<Button> choices = list.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Release Date", "Alphabetical"], choices.Select(x => (string?)x.Content));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical"], choices.Select(x => (string?)x.Content));
         Assert.NotEqual("Beta", library.Games[1].Name);
 
         Click(choices[5]);
@@ -950,7 +950,7 @@ public sealed class LibraryViewTests
 
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
-        List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
+        List<MenuItem> items = menu.Items.OfType<MenuItem>().Where(x => x.IsVisible).ToList();
         Assert.Equal(["Appraise", "Track", "Tag"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
 
@@ -1170,6 +1170,7 @@ public sealed class LibraryViewTests
 
     private void Click(Control button)
     {
+        button.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         Point center = button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
         window.MouseDown(center, MouseButton.Left);

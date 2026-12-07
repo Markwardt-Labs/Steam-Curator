@@ -303,7 +303,7 @@ public sealed class CustomTagsTests
         Choice("Cozy").ExcludeCommand.Execute(null);
 
         Assert.Equal(["Beta", "Gamma"], Names().Order());
-        Assert.Equal("no Cozy", library.CustomTags.Summary);
+        Assert.Equal("No Cozy", library.CustomTags.Summary);
     }
 
     [Fact]

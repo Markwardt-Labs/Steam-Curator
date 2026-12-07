@@ -40,6 +40,15 @@ internal interface IGameActions
     /// <returns>The items.</returns>
     IReadOnlyList<ICustomTagToggle> CustomTagToggles(IGameEntry entry);
 
+    /// <summary>
+    /// Asks the Steam client on this computer to do something with the game, or opens one of its folders. Steam asks the user
+    /// before it changes anything, and a failure is shown to the user.
+    /// </summary>
+    /// <param name="entry">The game.</param>
+    /// <param name="action">What to do.</param>
+    /// <returns>A task that completes when the request has been handed over or has failed.</returns>
+    Task Steam(IGameEntry entry, SteamAction action);
+
     /// <summary>Shows the game's information screen.</summary>
     /// <param name="entry">The game.</param>
     void Open(IGameEntry entry);

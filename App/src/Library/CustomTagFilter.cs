@@ -88,8 +88,8 @@ internal sealed class CustomTagFilter : ObservableObject, ICustomTagFilter
             return chosen.Count switch
             {
                 0 => string.Empty,
-                1 => chosen[0].IsIncluded ? chosen[0].Name : $"no {chosen[0].Name}",
-                _ => $"{chosen.Count} chosen"
+                1 => chosen[0].IsIncluded ? chosen[0].Name : $"No {chosen[0].Name}",
+                _ => $"{chosen.Count} Chosen"
             };
         }
     }

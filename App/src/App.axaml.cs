@@ -37,10 +37,13 @@ internal sealed partial class App : Application
                 new CustomTagStore(databases, earlier),
                 new TrackedStore(databases),
                 new DismissalStore(databases),
+                new SteamInstall(),
+                new SteamLinks(new UriOpener()),
                 databases,
                 new CardCache(databases),
                 new ImageLoader(web, decoder, new PictureCache(databases)),
-                TimeSpan.FromMilliseconds(600));
+                TimeSpan.FromMilliseconds(600),
+                TimeSpan.FromSeconds(5));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
             desktop.MainWindow = new MainWindow { DataContext = viewModel, WindowState = WindowState.Maximized };
             desktop.ShutdownRequested += (_, _) => viewModel.CancelCommand.Execute(null);

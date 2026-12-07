@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.SizeMark"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameEntry">
+  <Border Name="SizeMarkBox" Classes="size" Classes.updating="{Binding HasUpdate}" MinWidth="30" Height="30" CornerRadius="15" Padding="9,0"
+          Background="#E6171A21" IsVisible="{Binding SizeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+          ToolTip.Tip="{Binding InstallText}" AutomationProperties.Name="{Binding InstallText}">
+    <TextBlock Name="SizeMarkText" Text="{Binding SizeText}" FontSize="13" FontWeight="SemiBold" Foreground="White"
+               HorizontalAlignment="Center" VerticalAlignment="Center" />
+  </Border>
+</UserControl>

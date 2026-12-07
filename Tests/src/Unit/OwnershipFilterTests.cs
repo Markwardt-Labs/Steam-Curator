@@ -7,7 +7,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void OffersEveryKind()
     {
-        Assert.Equal(["Owned", "Shared", "Unreleased", "Priority", "Tracked", "Backburner", "Dismissed"], filter.Choices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Installed", "Unreleased", "Priority", "Tracked", "Backburner", "Dismissed"], filter.Choices.Select(x => x.Name));
         Assert.True(filter.Matches(GameOwnership.None));
         Assert.Empty(filter.Summary);
     }
@@ -15,7 +15,7 @@ public sealed class OwnershipFilterTests
     [Fact]
     public void SplitsItsChoicesIntoStatusAndTrackingLevels()
     {
-        Assert.Equal(["Owned", "Shared", "Unreleased"], filter.StatusChoices.Select(x => x.Name));
+        Assert.Equal(["Owned", "Shared", "Installed", "Unreleased"], filter.StatusChoices.Select(x => x.Name));
         Assert.Equal(["Priority", "Tracked", "Backburner", "Dismissed"], filter.TrackingChoices.Select(x => x.Name));
     }
 
@@ -29,9 +29,9 @@ public sealed class OwnershipFilterTests
         Assert.False(filter.Matches(GameOwnership.Shared | GameOwnership.Backburner));
         Assert.False(filter.Matches(GameOwnership.None));
         Assert.Equal(3, filter.ChosenCount);
-        Assert.Equal("Owned, Shared, no Backburner", filter.Summary);
+        Assert.Equal("Owned, Shared, No Backburner", filter.Summary);
         Assert.Equal("Owned, Shared", filter.StatusSummary);
-        Assert.Equal("no Backburner", filter.TrackingSummary);
+        Assert.Equal("No Backburner", filter.TrackingSummary);
     }
 
     [Fact]

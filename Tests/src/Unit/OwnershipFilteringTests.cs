@@ -131,7 +131,7 @@ public sealed class OwnershipFilteringTests
         library.Hide(GameOwnership.Backburner);
 
         Assert.Equal(["Borrowed"], Names());
-        Assert.Equal("Shared, no Backburner", library.Ownership.Summary);
+        Assert.Equal("Shared, No Backburner", library.Ownership.Summary);
     }
 
     [Fact]

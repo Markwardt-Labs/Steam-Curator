@@ -12,6 +12,11 @@ and the account's country, handing over the first of these before it is done. No
 wishlist and ignored games. `IImageLoader` downloads pictures, which `IPictureDecoder` decodes, and `IVideoPlayer`
 streams trailers and animations.
 
+Nothing above touches the Steam client on the same computer except two types, neither of which uses the network. `ISteamInstall` reads Steam's
+files into a `SteamInstallation`: the `InstalledGame`s and the launch options and compatibility tool, as `SteamAppSettings`, of an account. `ISteamLinks`
+asks the client to do a `SteamAction` for an app id, or opens a folder. The library view model rereads the first on a timer and
+hands each `IGameEntry` what applies to it, and `IGameActions.Steam` puts an entry's request to the second. Both fail as `SteamClientException`.
+
 `ISessionStore` keeps the session between runs. All else that is saved of an account is in its database, which
 `IAccountDatabases` opens. `ILibraryCache` keeps the lists there, `ICardCache` and `IPictureCache` what cards show,
 and `IAppraisalStore`, `IViewStore` and `ICustomTagStore` what never leaves the machine. `IEarlierFiles` reads what
@@ -88,6 +93,7 @@ stopping the others or discarding what was loaded before. A wishlist or ignore c
 store has accepted it, and an appraisal only once it is saved. Whether a game is ignored follows its appraisal, or the user dismissing it, which an appraisal leaves as it is:
 Steam is only asked once that is saved, its refusal leaves the appraisal, and one game is changed one request at a
 time, looking at the appraisal again after each.
+A `SteamClientException` is shown as is, as the library's error message. Steam's files that are missing or unreadable are not a failure: they read as nothing installed.
 Canceling surfaces as `OperationCanceledException` and shows nothing, including while a Steam Guard prompt
 is waiting for an answer.
 

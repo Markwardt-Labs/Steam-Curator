@@ -58,7 +58,7 @@ public sealed class RangeFilteringTests
         library.Show(GameOwnership.Backburner);
         Assert.Equal(4, library.Games.Count);
 
-        Press(library.Release, "This week");
+        Press(library.Release, "This Week");
         Assert.Equal(["Beta"], Names());
         Press(library.Release, "Upcoming");
         Assert.Equal(["Delta"], Names());
@@ -169,7 +169,7 @@ public sealed class RangeFilteringTests
         await Open();
         queries.Clear();
 
-        Press(library.Release, "This week");
+        Press(library.Release, "This Week");
         await library.Searching;
 
         Assert.Equal(["Beta"], Names());

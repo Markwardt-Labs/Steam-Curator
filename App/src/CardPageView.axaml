@@ -36,6 +36,18 @@
               <!-- On the whole card, so that a right click anywhere on it opens the menu. -->
               <Border.ContextFlyout>
                 <MenuFlyout>
+                  <MenuItem Header="{Binding Entry.LaunchText}" Command="{Binding Entry.LaunchCommand}" IsVisible="{Binding Entry.CanLaunch}" />
+                  <MenuItem Header="Steam" IsVisible="{Binding Entry.CanUseSteam}">
+                    <MenuItem Header="Uninstall" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.Uninstall}" IsVisible="{Binding Entry.CanManageInstall}" />
+                    <MenuItem Header="Verify Files" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.Verify}" IsVisible="{Binding Entry.CanManageInstall}" />
+                    <MenuItem Header="Open Install Folder" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.OpenFolder}" IsVisible="{Binding Entry.IsInstalled}" />
+                    <MenuItem Header="Open Proton Prefix" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.OpenPrefix}" IsVisible="{Binding Entry.HasPrefix}" />
+                    <MenuItem Header="Show In Library" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowInLibrary}" IsVisible="{Binding Entry.CanLaunch}" />
+                    <MenuItem Header="Game Properties" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowProperties}" IsVisible="{Binding Entry.CanLaunch}" />
+                    <MenuItem Header="Open Store Page In Steam" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowStore}" />
+                    <MenuItem Header="Open Community Hub" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowCommunity}" />
+                  </MenuItem>
+                  <Separator IsVisible="{Binding Entry.CanUseSteam}" />
                   <MenuItem Header="Appraise" IsEnabled="{Binding Entry.CanAppraise}">
                     <MenuItem Header="Favorite" Command="{Binding Entry.AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}">
                       <MenuItem.Icon>
@@ -122,7 +134,10 @@
                         <Image Name="Poster" Source="{Binding Banner}" Stretch="Uniform" />
                         <Border Classes="posterEdge" />
                         <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
-                        <app:PlaytimeMark DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                          <app:PlaytimeMark DataContext="{Binding Entry}" />
+                          <app:SizeMark DataContext="{Binding Entry}" />
+                        </StackPanel>
                       </Panel>
                     </Border>
                   </app:RatioBox>
@@ -144,7 +159,10 @@
                           <Panel>
                             <Image Source="{Binding Banner}" Stretch="Uniform" />
                             <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
-                            <app:PlaytimeMark DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                          <app:PlaytimeMark DataContext="{Binding Entry}" />
+                          <app:SizeMark DataContext="{Binding Entry}" />
+                        </StackPanel>
                           </Panel>
                         </Border>
                       </app:RatioBox>

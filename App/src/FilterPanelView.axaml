@@ -146,10 +146,10 @@
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
             <TextBlock Classes="bound" Text="Min" />
             <CalendarDatePicker Name="ReleaseFromPicker" Grid.Column="1" Classes="filter" AutomationProperties.Name="Earliest release date"
-                                PlaceholderText="Any date" SelectedDate="{Binding Release.From}" />
+                                PlaceholderText="Any Date" SelectedDate="{Binding Release.From}" />
             <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
             <CalendarDatePicker Name="ReleaseToPicker" Grid.Row="1" Grid.Column="1" Classes="filter" AutomationProperties.Name="Latest release date"
-                                PlaceholderText="Any date" SelectedDate="{Binding Release.To}" />
+                                PlaceholderText="Any Date" SelectedDate="{Binding Release.To}" />
           </Grid>
         </StackPanel>
       </Expander>
@@ -168,10 +168,10 @@
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
             <TextBlock Classes="bound" Text="Min" />
             <TextBox Name="PriceMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Price.IsMinimumInvalid}"
-                     AutomationProperties.Name="Lowest price" PlaceholderText="Any price" Text="{Binding Price.MinimumText}" />
+                     AutomationProperties.Name="Lowest price" PlaceholderText="Any Price" Text="{Binding Price.MinimumText}" />
             <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
             <TextBox Name="PriceMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Price.IsMaximumInvalid}"
-                     AutomationProperties.Name="Highest price" PlaceholderText="Any price" Text="{Binding Price.MaximumText}" />
+                     AutomationProperties.Name="Highest price" PlaceholderText="Any Price" Text="{Binding Price.MaximumText}" />
           </Grid>
         </StackPanel>
       </Expander>
@@ -208,7 +208,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button Name="NewCustomTagButton" Classes="chip" Content="New tag" Command="{Binding CustomTags.CreateCommand}" />
+          <Button Name="NewCustomTagButton" Classes="chip" Content="New Tag" Command="{Binding CustomTags.CreateCommand}" />
         </StackPanel>
       </Expander>
 
@@ -221,7 +221,7 @@
           </StackPanel>
         </Expander.Header>
         <StackPanel Spacing="6">
-          <TextBox Name="TagSearchBox" Classes="filter" AutomationProperties.Name="Find a tag" PlaceholderText="Find a tag"
+          <TextBox Name="TagSearchBox" Classes="filter" AutomationProperties.Name="Find a tag" PlaceholderText="Find A Tag"
                    Text="{Binding Tags.Search}" />
           <!-- Given a height of its own, so that only the tags on screen are built however many there are. -->
           <ListBox Name="TagList" Classes="tags" MaxHeight="340" ItemsSource="{Binding Tags.Choices}"

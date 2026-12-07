@@ -343,7 +343,7 @@ public sealed class SortingTests
         await Open();
         Sort("Rating");
 
-        library.Release.Shortcuts.Single(x => x.Label == "This week").ToggleCommand.Execute(null);
+        library.Release.Shortcuts.Single(x => x.Label == "This Week").ToggleCommand.Execute(null);
         await library.Searching;
 
         Assert.Equal(StoreSearchOrder.Rating, queries[^1].Order);

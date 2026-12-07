@@ -626,6 +626,10 @@
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="FontSize" Value="12" />
   </Style>
+  <Style Selector="Border.size.updating">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
   <Style Selector="Border.discount">
     <Setter Property="Background" Value="#4C6B22" />
     <Setter Property="CornerRadius" Value="2" />

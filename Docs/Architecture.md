@@ -247,6 +247,19 @@ Three things follow from acting on partial answers:
   it.
 - A game known only by its id is left out until the store has been asked about it.
 
+## The local Steam client does the doing
+
+Playing, installing, uninstalling and the rest are `steam://` links opened through the desktop (`Process.Start` with the shell), so the
+installed client handles them and the app needs no knowledge of how a game runs. Folders open the same way. A link cannot say whether it worked, and
+one sent while Steam is starting can be lost; the app only reports a link nothing could open.
+
+What is installed and set is read from Steam's own files and never written: `steamapps/appmanifest_*.acf` of every library folder in
+`libraryfolders.vdf` (a game is installed when `StateFlags` has bit 4, its size is the `SizeOnDisk` Steam recorded, never a scan of the folder),
+`config.vdf` for the compatibility tool and `userdata/<account>/config/localconfig.vdf` for launch options. A running Steam keeps
+`localconfig.vdf` in memory and overwrites the file on exit, so editing it would be lost or corrupt Steam's state; launch options and tools are
+therefore shown, not edited. The account's folder is found from `loginusers.vdf` by account name. Steam's folders are looked for in the usual places
+of each system. A polling timer rereads them, since watching files is unreliable across the several libraries, and updates entries only when a reading differs from the last.
+
 ## Only the refresh token is persisted
 
 Signing in automatically needs a credential on disk. It is the refresh token Steam issues for a persistent

@@ -33,6 +33,7 @@ internal sealed class SortChoice : ObservableObject, ISortChoice
             Offer(GameSort.Rating, "Rating"),
             Offer(GameSort.LastPlayed, "Last Played"),
             Offer(GameSort.Playtime, "Playtime"),
+            Offer(GameSort.Size, "Size On Disk"),
             Offer(GameSort.ReleaseDate, "Release Date"),
             Offer(GameSort.Alphabetical, "Alphabetical")
         ];

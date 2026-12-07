@@ -15,6 +15,22 @@
       </StackPanel>
 
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Name="LaunchButton" Classes="action" Content="{Binding Entry.LaunchText}" Command="{Binding Entry.LaunchCommand}"
+                IsVisible="{Binding Entry.CanLaunch}" />
+        <Button Name="SteamMenuButton" Classes="action" Content="Steam" IsVisible="{Binding Entry.CanUseSteam}" ToolTip.Tip="Do more with it in Steam">
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Header="Uninstall" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.Uninstall}" IsVisible="{Binding Entry.CanManageInstall}" />
+              <MenuItem Header="Verify Files" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.Verify}" IsVisible="{Binding Entry.CanManageInstall}" />
+              <MenuItem Header="Open Install Folder" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.OpenFolder}" IsVisible="{Binding Entry.IsInstalled}" />
+              <MenuItem Header="Open Proton Prefix" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.OpenPrefix}" IsVisible="{Binding Entry.HasPrefix}" />
+              <MenuItem Header="Show In Library" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowInLibrary}" IsVisible="{Binding Entry.CanLaunch}" />
+              <MenuItem Header="Game Properties" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowProperties}" IsVisible="{Binding Entry.CanLaunch}" />
+              <MenuItem Header="Open Store Page In Steam" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowStore}" />
+              <MenuItem Header="Open Community Hub" Command="{Binding Entry.SteamCommand}" CommandParameter="{x:Static app:SteamAction.ShowCommunity}" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
         <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
         <app:TrackingButton Name="DetailsTracking" DataContext="{Binding Entry}" />
         <Button Name="StorePageButton" Classes="action" Content="Open store page" Click="OpenStorePage" />
@@ -91,6 +107,30 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Classes="label" Text="PLAYED" />
                     <TextBlock Grid.Column="1" Text="{Binding Entry.PlayedText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="InstalledRow" ColumnSpacing="16" IsVisible="{Binding Entry.InstallText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="INSTALLED" />
+                    <TextBlock Grid.Column="1" Text="{Binding Entry.InstallText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="LaunchOptionsRow" ColumnSpacing="16" IsVisible="{Binding Entry.LaunchOptionsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="LAUNCH OPTIONS" />
+                    <TextBlock Grid.Column="1" Text="{Binding Entry.LaunchOptionsText}" TextWrapping="Wrap" />
+                  </Grid>
+                  <Grid Name="CompatibilityRow" ColumnSpacing="16" IsVisible="{Binding Entry.CompatToolText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Classes="label" Text="COMPATIBILITY" />
+                    <TextBlock Grid.Column="1" Text="{Binding Entry.CompatToolText}" TextWrapping="Wrap" />
                   </Grid>
                   <Grid Name="PlatformsRow" ColumnSpacing="16" IsVisible="{Binding PlatformsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <Grid.ColumnDefinitions>

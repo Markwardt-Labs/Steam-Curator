@@ -66,9 +66,9 @@ internal abstract class RangeFilter : ChoiceFilter<NumberRange>, IRangeFilter
     public override string Summary => (Value.Minimum, Value.Maximum) switch
     {
         (null, null) => string.Empty,
-        (decimal low, null) => $"{Format(low)} and up",
-        (null, decimal high) => $"up to {Format(high)}",
-        (decimal low, decimal high) => low == high ? Format(low) : $"{Format(low)} to {Format(high)}"
+        (decimal low, null) => $"{Format(low)} And Up",
+        (null, decimal high) => $"Up To {Format(high)}",
+        (decimal low, decimal high) => low == high ? Format(low) : $"{Format(low)} To {Format(high)}"
     };
 
     /// <summary>Gets the unit that may be typed along with a number.</summary>

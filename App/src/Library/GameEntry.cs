@@ -42,6 +42,15 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether custom tags can be changed.</summary>
     bool CanTag { get; set; }
 
+    /// <summary>Gets or sets the game as installed on this computer, or null if it is not installed.</summary>
+    InstalledGame? Installed { get; set; }
+
+    /// <summary>Gets or sets what the user has set for the game in Steam on this computer, or null if nothing is known.</summary>
+    SteamAppSettings? LocalSettings { get; set; }
+
+    /// <summary>Gets or sets whether the Steam client on this computer was found, so that it can be asked to do things.</summary>
+    bool CanUseSteam { get; set; }
+
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
@@ -108,6 +117,36 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the hours played, abbreviated for a corner mark, or null if the game has not been played.</summary>
     string? HoursText { get; }
 
+    /// <summary>Gets whether the game is installed on this computer.</summary>
+    bool IsInstalled { get; }
+
+    /// <summary>Gets the space the installed game takes, for a corner mark, or empty if it is not installed or Steam has not counted it.</summary>
+    string SizeText { get; }
+
+    /// <summary>Gets whether the installed game is waiting for an update, being updated, or has one paused.</summary>
+    bool HasUpdate { get; }
+
+    /// <summary>Gets how the game is installed, or empty if it is not.</summary>
+    string InstallText { get; }
+
+    /// <summary>Gets the user's launch options for the game in Steam, or empty for none.</summary>
+    string LaunchOptionsText { get; }
+
+    /// <summary>Gets the compatibility tool the user has chosen for the game in Steam, or empty for none.</summary>
+    string CompatToolText { get; }
+
+    /// <summary>Gets whether the game can be played or installed from here: it is in the library and Steam was found.</summary>
+    bool CanLaunch { get; }
+
+    /// <summary>Gets whether the game can be uninstalled or checked from here.</summary>
+    bool CanManageInstall { get; }
+
+    /// <summary>Gets whether the game has a Proton prefix to open.</summary>
+    bool HasPrefix { get; }
+
+    /// <summary>Gets the label of the button that plays the game if it is installed, and installs it if not.</summary>
+    string LaunchText { get; }
+
     /// <summary>Gets the label of the tracking button: the level, or that the game is dismissed, or what it offers.</summary>
     string TrackText { get; }
 
@@ -138,6 +177,12 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the command that shows the game's information screen.</summary>
     IRelayCommand OpenCommand { get; }
 
+    /// <summary>Gets the command that plays the game if it is installed, and installs it if not.</summary>
+    IAsyncRelayCommand LaunchCommand { get; }
+
+    /// <summary>Gets the command that asks Steam, or the file manager, to do what it is given for the game.</summary>
+    IAsyncRelayCommand<SteamAction> SteamCommand { get; }
+
     /// <summary>Rereads the tag names, after they have been loaded.</summary>
     void RefreshTags();
 
@@ -160,6 +205,8 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         TrackCommand = new AsyncRelayCommand<Tracking?>(tracking => actions.Track(this, tracking), _ => CanEdit && CanTrack);
         ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanTrack);
         OpenCommand = new RelayCommand(() => actions.Open(this));
+        LaunchCommand = new AsyncRelayCommand(() => actions.Steam(this, IsInstalled ? SteamAction.Play : SteamAction.Install), () => CanLaunch);
+        SteamCommand = new AsyncRelayCommand<SteamAction>(action => actions.Steam(this, action), _ => CanUseSteam);
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
     }
 
@@ -216,6 +263,18 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public partial bool CanTag { get; set; }
 
     /// <inheritdoc />
+    [ObservableProperty]
+    public partial InstalledGame? Installed { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial SteamAppSettings? LocalSettings { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool CanUseSteam { get; set; }
+
+    /// <inheritdoc />
     public string Name => Info?.Name ?? Owned?.Name ?? $"App {AppId}";
 
     /// <inheritdoc />
@@ -231,7 +290,8 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public GameOwnership Ownership => (IsShared ? GameOwnership.Shared : IsOwned ? GameOwnership.Owned : GameOwnership.None)
         | (IsBackburner ? GameOwnership.Backburner : GameOwnership.None) | (IsPriority ? GameOwnership.Priority : GameOwnership.None)
         | (Tracking == Markwardt.SteamCurator.Tracking.Tracked ? GameOwnership.Tracked : GameOwnership.None)
-        | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None) | (IsUnreleased ? GameOwnership.Unreleased : GameOwnership.None);
+        | (IsDismissed ? GameOwnership.Dismissed : GameOwnership.None) | (IsUnreleased ? GameOwnership.Unreleased : GameOwnership.None)
+        | (IsInstalled ? GameOwnership.Installed : GameOwnership.None);
 
     /// <inheritdoc />
     public string OwnershipText => IsShared ? "SHARED WITH YOU" : "IN YOUR LIBRARY";
@@ -290,6 +350,36 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string? HoursText => Owned?.HoursText;
 
     /// <inheritdoc />
+    public bool IsInstalled => Installed is not null;
+
+    /// <inheritdoc />
+    public string SizeText => Installed?.SizeText ?? string.Empty;
+
+    /// <inheritdoc />
+    public bool HasUpdate => Installed is { Update: not InstallUpdate.None };
+
+    /// <inheritdoc />
+    public string InstallText => Installed?.Description ?? string.Empty;
+
+    /// <inheritdoc />
+    public string LaunchOptionsText => LocalSettings?.LaunchOptions ?? string.Empty;
+
+    /// <inheritdoc />
+    public string CompatToolText => LocalSettings?.CompatTool ?? string.Empty;
+
+    /// <inheritdoc />
+    public bool CanLaunch => CanUseSteam && IsOwned;
+
+    /// <inheritdoc />
+    public bool CanManageInstall => CanUseSteam && IsInstalled;
+
+    /// <inheritdoc />
+    public bool HasPrefix => Installed?.PrefixPath is not null;
+
+    /// <inheritdoc />
+    public string LaunchText => IsInstalled ? "Play" : "Install";
+
+    /// <inheritdoc />
     public string TrackText => Tracking?.ToString() ?? (IsDismissed ? "Dismissed" : "Track");
 
     /// <inheritdoc />
@@ -318,6 +408,12 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public IRelayCommand OpenCommand { get; }
+
+    /// <inheritdoc />
+    public IAsyncRelayCommand LaunchCommand { get; }
+
+    /// <inheritdoc />
+    public IAsyncRelayCommand<SteamAction> SteamCommand { get; }
 
     /// <inheritdoc />
     public void RefreshTags()
@@ -350,7 +446,27 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         => Info?.Traits.HasFlag(trait) == true;
 
     partial void OnOwnedChanged(OwnedGame? value)
+    {
+        OnPropertyChanged(string.Empty);
+        LaunchCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnInstalledChanged(InstalledGame? value)
         => OnPropertyChanged(string.Empty);
+
+    partial void OnLocalSettingsChanged(SteamAppSettings? value)
+    {
+        OnPropertyChanged(nameof(LaunchOptionsText));
+        OnPropertyChanged(nameof(CompatToolText));
+    }
+
+    partial void OnCanUseSteamChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanLaunch));
+        OnPropertyChanged(nameof(CanManageInstall));
+        LaunchCommand.NotifyCanExecuteChanged();
+        SteamCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnInfoChanged(StoreGame? value)
         => OnPropertyChanged(string.Empty);

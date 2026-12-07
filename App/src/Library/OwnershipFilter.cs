@@ -56,7 +56,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     /// <summary>Initializes a new instance of the <see cref="OwnershipFilter"/> class.</summary>
     public OwnershipFilter()
     {
-        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Unreleased, "Unreleased")];
+        StatusChoices = [Choice(GameOwnership.Owned, "Owned"), Choice(GameOwnership.Shared, "Shared"), Choice(GameOwnership.Installed, "Installed"), Choice(GameOwnership.Unreleased, "Unreleased")];
         TrackingChoices = [Choice(GameOwnership.Priority, "Priority"), Choice(GameOwnership.Tracked, "Tracked"), Choice(GameOwnership.Backburner, "Backburner"), Choice(GameOwnership.Dismissed, "Dismissed")];
         Choices = [.. StatusChoices, .. TrackingChoices];
     }
@@ -144,7 +144,7 @@ internal sealed class OwnershipFilter : ObservableObject, IOwnershipFilter
     }
 
     private string Summarize(IEnumerable<ITagChoice> choices)
-        => string.Join(", ", choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"no {x.Name}"));
+        => string.Join(", ", choices.Where(x => x.IsIncluded || x.IsExcluded).Select(x => x.IsIncluded ? x.Name : $"No {x.Name}"));
 
     private GameOwnership Combine(Func<ITagChoice, bool> isChosen)
         => Choices.Where(isChosen).Aggregate(GameOwnership.None, (ownership, x) => ownership | (GameOwnership)x.Id);

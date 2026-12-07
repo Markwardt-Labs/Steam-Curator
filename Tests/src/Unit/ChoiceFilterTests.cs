@@ -9,7 +9,7 @@ public sealed class ChoiceFilterTests
     {
         SortChoice sort = new();
         sort.Changed += () => changes++;
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Release Date", "Alphabetical"], sort.Choices.Select(x => x.Label));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical"], sort.Choices.Select(x => x.Label));
 
         sort.Choices[2].ToggleCommand.Execute(null);
         sort.Choices[3].ToggleCommand.Execute(null);
@@ -38,7 +38,7 @@ public sealed class ChoiceFilterTests
 
         Assert.Equal(new NumberRange { Minimum = 80 }, rating.Value);
         Assert.Equal("80", rating.MinimumText);
-        Assert.Equal("80% and up", rating.Summary);
+        Assert.Equal("80% And Up", rating.Summary);
         Assert.Equal(["80%+"], Chosen(rating));
 
         Press(rating, "60%+");
@@ -63,7 +63,7 @@ public sealed class ChoiceFilterTests
         Press(price, "Under $40");
 
         Assert.Equal(new NumberRange { Minimum = 10, Maximum = 40 }, price.Value);
-        Assert.Equal("$10 to $40", price.Summary);
+        Assert.Equal("$10 To $40", price.Summary);
         Assert.Equal(["Under $40", "Over $10"], Chosen(price));
 
         Press(price, "Over $60");
@@ -71,7 +71,7 @@ public sealed class ChoiceFilterTests
 
         Press(price, "Under $20");
         Assert.Equal(new NumberRange { Maximum = 20 }, price.Value);
-        Assert.Equal("up to $20", price.Summary);
+        Assert.Equal("Up To $20", price.Summary);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class ChoiceFilterTests
 
         Assert.Equal(new NumberRange { Minimum = 5, Maximum = 9.99m }, price.Value);
         Assert.Equal("$5", price.MinimumText);
-        Assert.Equal($"$5 to $9{point}99", price.Summary);
+        Assert.Equal($"$5 To $9{point}99", price.Summary);
         Assert.Equal(2, changes);
 
         price.MaximumText = "cheap";
@@ -131,11 +131,11 @@ public sealed class ChoiceFilterTests
         Assert.Equal(4, appraisals.MaximumIndex);
 
         appraisals.MinimumIndex = 2;
-        Assert.Equal("Dislike to Love", appraisals.Summary);
+        Assert.Equal("Dislike To Love", appraisals.Summary);
         Assert.Empty(Chosen(appraisals));
 
         appraisals.MaximumIndex = 0;
-        Assert.Equal("Dislike or higher", appraisals.Summary);
+        Assert.Equal("Dislike Or Higher", appraisals.Summary);
 
         // What a control picks while being taken down.
         appraisals.MinimumIndex = -1;
@@ -147,10 +147,10 @@ public sealed class ChoiceFilterTests
     public void ChoosingAPeriodAndPickingDatesReplaceEachOther()
     {
         ReleaseFilter release = Watched(new ReleaseFilter());
-        Assert.Equal(["This year", "This month", "This week", "Upcoming"], release.Shortcuts.Select(x => x.Label));
+        Assert.Equal(["This Year", "This Month", "This Week", "Upcoming"], release.Shortcuts.Select(x => x.Label));
 
-        Press(release, "This month");
-        Assert.Equal("This month", release.Summary);
+        Press(release, "This Month");
+        Assert.Equal("This Month", release.Summary);
 
         // An empty date picker writes nothing back, which must not unchoose the period.
         release.From = null;
@@ -164,7 +164,7 @@ public sealed class ChoiceFilterTests
         Assert.StartsWith("Since ", release.Summary);
 
         release.To = new DateTime(2025, 4, 5);
-        Assert.Contains(" to ", release.Summary);
+        Assert.Contains(" To ", release.Summary);
 
         Press(release, "Upcoming");
         Assert.Null(release.From);
@@ -180,7 +180,7 @@ public sealed class ChoiceFilterTests
         rating.Choose(new() { Maximum = 50 });
 
         Assert.Equal("50", rating.MaximumText);
-        Assert.Equal("up to 50%", rating.Summary);
+        Assert.Equal("Up To 50%", rating.Summary);
         Assert.Equal(0, changes);
     }
 

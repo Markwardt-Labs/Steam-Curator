@@ -87,8 +87,8 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
     {
         (0, 0) => string.Empty,
         (1, 0) => Name(Included[0])!,
-        (0, 1) => $"no {Name(Excluded[0])}",
-        _ => $"{ChosenCount} chosen"
+        (0, 1) => $"No {Name(Excluded[0])}",
+        _ => $"{ChosenCount} Chosen"
     };
 
     /// <inheritdoc />

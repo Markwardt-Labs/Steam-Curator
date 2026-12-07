@@ -90,11 +90,12 @@ order above. Games that are equal are listed by name.
 | `Rating` | Highest rated | Unreviewed |
 | `Last Played` | Most recently played | Never played |
 | `Playtime` | Most hours played | Unplayed |
+| `Size On Disk` | Largest installed game | Not installed |
 | `Release Date` | Newest, or soonest under `Upcoming` | Without a date |
 | `Alphabetical` | A to Z | |
 
 A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
-the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played, those that pass
+the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
 Where the games come from the store, it does the ordering:
@@ -150,18 +151,18 @@ what is chosen in it even while closed. Those below `Sort` filter:
 
 | Section | Chooses | Shortcuts |
 | --- | --- | --- |
-| `Status` | `Owned`, `Shared` and `Unreleased` games to show or hide | |
+| `Status` | `Owned`, `Shared`, `Installed` and `Unreleased` games to show or hide | |
 | `Tracking` | `Priority`, `Tracked`, `Backburner` and `Dismissed` games to show or hide | |
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
-| `Release date` | Earliest and latest release date | `This year`, `This month`, `This week`, `Upcoming` |
+| `Release Date` | Earliest and latest release date | `This Year`, `This Month`, `This Week`, `Upcoming` |
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
-| `Custom tags` | Your own tags to require or hide | |
+| `Custom Tags` | Your own tags to require or hide | |
 | `Tags` | Store tags to require or hide | |
 
 - Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
-  game must have all the `+` ones and none of the `−` ones. `Find a tag` narrows the tags offered.
+  game must have all the `+` ones and none of the `−` ones. `Find A Tag` narrows the tags offered.
 - Under `Status` and `Tracking` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
   library. It must still be none of the `−` ones. `Unreleased` is the exception: `+` on it keeps only games not yet
   released, among those the other `+` ones allow. `−` on it hides them, on the store too.
@@ -173,13 +174,13 @@ what is chosen in it even while closed. Those below `Sort` filter:
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
 
-`Search by name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
+`Search By Name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
 
-Unless `Status` or `Custom tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+Unless `Status` or `Custom Tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
 
-- Without a sort, a release date range starting within the last three months, `This week` and `This month` among
+- Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
   by the app, as are `Rating`, `Release Date` and `Price`.
@@ -211,8 +212,8 @@ what is saved. Names
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.
 
-A view keeps every section of the sidebar, `Sort` included, and the games' `Details` switch, but not `Search by name`,
-which resetting leaves as it is. A view saved before views kept the switch has it on. Its `This year`, `This month` or `This week`
+A view keeps every section of the sidebar, `Sort` included, and the games' `Details` switch, but not `Search By Name`,
+which resetting leaves as it is. A view saved before views kept the switch has it on. Its `This Year`, `This Month` or `This Week`
 always means the present one.
 
 Views are kept on this machine, separately for each account, and signing out leaves them in place. If they cannot be
@@ -234,6 +235,22 @@ at the top; switching tabs also returns to the top.
   give is left out.
 - `Details` has three columns across the window's width: the description, the positive reviews and the negative
   reviews.
+
+## Steam on this computer
+
+Where the Steam client is installed on the computer the app runs on, the app shows what is installed and asks the client to act. Without
+a client, none of it is shown. The app reads Steam's files every few seconds, so installing, updating or uninstalling a game, in the app or in Steam, shows
+without reopening anything.
+
+- `Installed` under `Status` shows the games installed, and the `Size On Disk` sort orders them by the space they take.
+- A game of your library has `Play` when installed and `Install` when not, on its information screen's top bar and in its card
+  menu. Neither works from a game you do not own.
+- A `Steam` menu, on the same bar and in the card menu, holds `Uninstall` and `Verify Files` for an installed game,
+  `Open Install Folder`, `Open Proton Prefix` where the game has one, and `Show In Library`, `Game Properties`, `Open Store
+  Page In Steam` and `Open Community Hub`. Steam does the work and asks you to confirm an uninstall.
+- The `Overview` tab shows `INSTALLED` with the size and any update, and, where you have set them in Steam, `LAUNCH OPTIONS` and
+  `COMPATIBILITY` (the Proton or other tool). They are only shown: change them in Steam, which the app never writes to.
+- If Steam cannot be reached or a folder is gone, a message says so.
 
 ## Videos and screenshots
 
@@ -282,9 +299,11 @@ icon to see its name. Beside it, to its left, an amber flag marks a `Priority` g
 game and a grey crossed circle a dismissed one. A violet clock, furthest left, marks a game the store says is not
 released yet.
 
-A game with playtime shows the hours played in a dark circle in the card's top left corner, rounded to the nearest hour
-and at least `1`. From a thousand hours it is rounded to the nearest thousand and written with a `k`, so 2058 hours
-shows `2k`. Point at it to see the exact playtime and last played date. It also shows with `Details` off.
+A game with playtime shows the hours played in a dark pill in the card's top left corner, rounded to the nearest hour
+and at least `1`, followed by `HR`. From a thousand hours it is rounded to the nearest thousand and written with a `k`, so 2058 hours
+shows `2k HR`. Point at it to see the exact playtime and last played date. An installed game (see `Steam on this computer`) shows
+the space it takes on disk in a pill beside it, such as `850 MB` or `8.9 GB`, in 1024-based units, and with an accent
+outline while Steam has an update waiting, running or paused; point at it to read which. Both also show with `Details` off.
 
 | Appraisal | Icon |
 | --- | --- |
@@ -330,7 +349,7 @@ and signing out leaves them in place. If they cannot be read, the app says why a
 
 Make your own tags to sort games by. Any game can have any number of them, owned or not.
 
-- To make one, press `New tag` in the `Custom tags` section of the filters.
+- To make one, press `New Tag` in the `Custom Tags` section of the filters.
 - To rename or delete one, press `…` beside it there. Deleting asks first, and takes the tag from every game.
 - To give a game a tag or take it away, choose it under `Tag` in the card's menu. A tick marks the ones the
   game has. `New tag...` there makes a tag and gives it to the game.

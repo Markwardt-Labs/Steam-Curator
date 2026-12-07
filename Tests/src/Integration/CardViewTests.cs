@@ -128,17 +128,85 @@ public sealed class CardViewTests
         entry.Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromHours(2058.4) };
         Dispatcher.UIThread.RunJobs();
         Assert.True(mark.IsEffectivelyVisible);
-        Assert.Equal("2k", Named<TextBlock>("HoursMarkText").Single().Text);
+        Assert.Equal("2k HR", Named<TextBlock>("HoursMarkText").Single().Text);
         Border card = Named<Border>("Card").Single();
         Assert.Equal(new Point(6, 6), mark.TranslatePoint(default, card)!.Value);
 
         entry.Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromMinutes(200) };
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("3", Named<TextBlock>("HoursMarkText").Single().Text);
+        Assert.Equal("3 HR", Named<TextBlock>("HoursMarkText").Single().Text);
 
         entry.Owned = new() { AppId = 1, Name = "Game" };
         Dispatcher.UIThread.RunJobs();
         Assert.False(mark.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ACardTellsTheSizeOnDiskOfAnInstalledGameNextToTheHoursPlayed()
+    {
+        GameEntry entry = new(1, actions.Object) { Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromHours(12) } };
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Border size = Named<Border>("SizeMarkBox").Single();
+        Border hours = Named<Border>("HoursMark").Single();
+        Assert.False(size.IsVisible);
+
+        entry.Installed = new() { AppId = 1, Path = "/games/one", SizeOnDisk = 9_600_000_000 };
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(size.IsEffectivelyVisible);
+        Assert.Equal("8.9 GB", Named<TextBlock>("SizeMarkText").Single().Text);
+        Assert.Equal("12 HR", Named<TextBlock>("HoursMarkText").Single().Text);
+        Border card = Named<Border>("Card").Single();
+        Assert.Equal(new Point(6, 6), hours.TranslatePoint(default, card)!.Value);
+        Assert.True(size.TranslatePoint(default, card)!.Value.X >= hours.Bounds.Right + 6);
+        Assert.Equal(hours.TranslatePoint(default, card)!.Value.Y, size.TranslatePoint(default, card)!.Value.Y);
+        Assert.DoesNotContain("updating", size.Classes);
+
+        entry.Installed = entry.Installed with { Update = InstallUpdate.Running };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("updating", size.Classes);
+
+        entry.Installed = null;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(size.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ACardOffersTheSteamActionsOnlyWhereSteamIsFound()
+    {
+        GameEntry entry = new(1, actions.Object) { Owned = new() { AppId = 1, Name = "Game" } };
+        details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(entry, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+        Border card = Named<Border>("Card").Single();
+        MenuFlyout flyout = Assert.IsType<MenuFlyout>(card.ContextFlyout);
+        flyout.ShowAt(card);
+        Dispatcher.UIThread.RunJobs();
+        MenuItem[] Items() => [.. flyout.Items.OfType<MenuItem>().Where(x => x.IsVisible)];
+        Assert.DoesNotContain(Items(), x => x.Header as string is "Install" or "Play" or "Steam");
+
+        entry.CanUseSteam = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(Items(), x => x.Header as string == "Install");
+        MenuItem steam = Items().Single(x => x.Header as string == "Steam");
+        Assert.DoesNotContain(steam.Items.OfType<MenuItem>().Where(x => x.IsVisible), x => x.Header as string is "Uninstall" or "Verify Files");
+
+        entry.Installed = new() { AppId = 1, Path = "/games/one", PrefixPath = "/prefix" };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(Items(), x => x.Header as string == "Play");
+        string[] shown = [.. steam.Items.OfType<MenuItem>().Where(x => x.IsVisible).Select(x => (string)x.Header!)];
+        Assert.Contains("Uninstall", shown);
+        Assert.Contains("Verify Files", shown);
+        Assert.Contains("Open Install Folder", shown);
+        Assert.Contains("Open Proton Prefix", shown);
+        flyout.Hide();
         window.Close();
     }
 

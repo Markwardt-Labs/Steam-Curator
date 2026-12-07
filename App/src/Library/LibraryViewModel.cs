@@ -141,6 +141,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // The games being ignored or no longer ignored on Steam, and what each is to come to, which the user can change meanwhile.
     private readonly HashSet<IGameEntry> following = [];
     private readonly Dictionary<IGameEntry, (bool IsIgnored, string Failure)> wanted = [];
+    private readonly ISteamInstall install;
+    private readonly ISteamLinks links;
+    private readonly TimeSpan installInterval;
+    private SteamInstallation installation = new();
     private bool areAppraisalsLoaded;
     private bool areTrackedLoaded;
     private readonly Dictionary<uint, Tracking> tracked = [];
@@ -172,11 +176,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="customTagStore">Keeps the user's custom tags.</param>
     /// <param name="trackedStore">Keeps the games the user tracks.</param>
     /// <param name="dismissalStore">Keeps the games the user has dismissed.</param>
+    /// <param name="install">Reads what Steam on this computer has installed and set.</param>
+    /// <param name="links">Asks Steam on this computer to do things with a game.</param>
     /// <param name="databases">The accounts' databases, told which one is in use.</param>
     /// <param name="cardCache">Keeps what cards show between runs.</param>
     /// <param name="cardImages">Downloads the pictures of cards.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay)
+    /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval)
     {
         this.library = library;
         this.store = store;
@@ -185,10 +192,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.appraisalStore = appraisalStore;
         this.trackedStore = trackedStore;
         this.dismissalStore = dismissalStore;
+        this.install = install;
+        this.links = links;
         this.cache = cache;
         this.databases = databases;
         this.videos = videos;
         this.searchDelay = searchDelay;
+        this.installInterval = installInterval;
         Sort = new SortChoice();
         Sort.Changed += Apply;
         Ownership = new OwnershipFilter();
@@ -404,9 +414,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // machine has. Everything else is searched for in the store.
     private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0;
 
-    // The store knows nothing of appraisals, tracking or playtime, so a search ordered by any of them is led by the games this
+    // The store knows nothing of appraisals, tracking, playtime or what is installed, so a search ordered by any of them is led by the games this
     // machine knows them of, ahead of the store's matches.
-    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime;
+    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime or GameSort.Size;
 
     // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
@@ -430,6 +440,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Close();
         this.session = session;
         databases.Use(session.AccountName);
+        _ = Watch(session.AccountName, lifetime.Token);
         return RefreshCommand.ExecuteAsync(null);
     }
 
@@ -438,6 +449,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         session = null;
         web = null;
+        installation = new();
         country = "US";
         areListsLoaded = false;
         isCountryKnown = false;
@@ -895,6 +907,32 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails);
         previous?.Close();
         _ = Details.Load(details.Token);
+    }
+
+    /// <inheritdoc />
+    async Task IGameActions.Steam(IGameEntry entry, SteamAction action)
+    {
+        try
+        {
+            switch (action)
+            {
+                case SteamAction.OpenFolder when entry.Installed is InstalledGame game:
+                    await links.OpenFolder(game.Path);
+                    break;
+                case SteamAction.OpenPrefix when entry.Installed?.PrefixPath is string prefix:
+                    await links.OpenFolder(prefix);
+                    break;
+                case SteamAction.OpenFolder or SteamAction.OpenPrefix:
+                    break;
+                default:
+                    await links.Run(action, entry.AppId);
+                    break;
+            }
+        }
+        catch (SteamClientException exception)
+        {
+            ErrorMessage = exception.Message;
+        }
     }
 
     partial void OnListChanged(GameList value)
@@ -1406,6 +1444,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
                 IsDismissalSaved = dismissed.Contains(appId),
                 CanTag = TagEditor.IsLoaded,
+                CanUseSteam = installation.IsFound,
+                Installed = installation.Games.GetValueOrDefault(appId),
+                LocalSettings = installation.Settings.GetValueOrDefault(appId),
                 CustomTags = TagEditor.Of(appId),
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null
             };
@@ -1413,6 +1454,38 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         return entry;
+    }
+
+    // Steam changes its files as games are installed and updated, so they are read again for as long as the account is open.
+    private async Task Watch(string accountName, CancellationToken cancellation)
+    {
+        try
+        {
+            using PeriodicTimer timer = new(installInterval);
+            do
+            {
+                SteamInstallation read = await install.Read(accountName, cancellation);
+                if (!read.IsSameAs(installation))
+                {
+                    installation = read;
+                    foreach (IGameEntry entry in entries.Values)
+                    {
+                        Install(entry);
+                    }
+                }
+            }
+            while (await timer.WaitForNextTickAsync(cancellation));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Install(IGameEntry entry)
+    {
+        entry.CanUseSteam = installation.IsFound;
+        entry.Installed = installation.Games.GetValueOrDefault(entry.AppId);
+        entry.LocalSettings = installation.Settings.GetValueOrDefault(entry.AppId);
     }
 
     private void SetEditable()
@@ -1576,6 +1649,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Rating => ByRating(games),
             GameSort.LastPlayed => ByLastPlayed(games),
             GameSort.Playtime => games.OrderByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero),
+            GameSort.Size => games.OrderByDescending(x => x.Installed?.SizeOnDisk ?? 0),
             GameSort.ReleaseDate => Release.Value.Period == ReleasePeriod.Upcoming
                 ? games.OrderBy(x => x.Info?.ReleaseDate ?? DateTimeOffset.MaxValue)
                 : games.OrderByDescending(x => x.Info?.ReleaseDate ?? DateTimeOffset.MinValue),
@@ -1621,6 +1695,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Appraisal => entry.Appraisal is not null,
             GameSort.Tracking => entry.IsTracked,
             GameSort.Playtime => entry.Owned?.Playtime > TimeSpan.Zero,
+            GameSort.Size => entry.Installed is not null,
             _ => entry.Owned?.LastPlayed is not null
         };
 

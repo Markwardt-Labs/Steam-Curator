@@ -25,5 +25,8 @@ internal enum GameSort
     Tracking,
 
     /// <summary>Most played first, unplayed games last.</summary>
-    Playtime
+    Playtime,
+
+    /// <summary>Biggest installed game first, games that are not installed last.</summary>
+    Size
 }
