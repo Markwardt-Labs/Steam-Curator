@@ -9,6 +9,9 @@ internal interface ISortChoice : INotifyPropertyChanged
     /// <summary>Gets what is chosen.</summary>
     GameSort Value { get; }
 
+    /// <summary>Gets the number the <see cref="GameSort.Random"/> order is made from, which is new each time that order is chosen.</summary>
+    int Seed { get; }
+
     /// <summary>Gets the name of what is chosen, or empty.</summary>
     string Summary { get; }
 
@@ -23,9 +26,13 @@ internal interface ISortChoice : INotifyPropertyChanged
 /// <inheritdoc cref="ISortChoice" />
 internal sealed class SortChoice : ObservableObject, ISortChoice
 {
+    private readonly Random random;
+
     /// <summary>Initializes a new instance of the <see cref="SortChoice"/> class.</summary>
-    public SortChoice()
+    /// <param name="random">Chooses the seed of the random order, or null to use the shared source.</param>
+    public SortChoice(Random? random = null)
     {
+        this.random = random ?? Random.Shared;
         Choices =
         [
             Offer(GameSort.Appraisal, "Appraisal"),
@@ -35,7 +42,8 @@ internal sealed class SortChoice : ObservableObject, ISortChoice
             Offer(GameSort.Playtime, "Playtime"),
             Offer(GameSort.Size, "Size On Disk"),
             Offer(GameSort.ReleaseDate, "Release Date"),
-            Offer(GameSort.Alphabetical, "Alphabetical")
+            Offer(GameSort.Alphabetical, "Alphabetical"),
+            Offer(GameSort.Random, "Random")
         ];
     }
 
@@ -44,6 +52,9 @@ internal sealed class SortChoice : ObservableObject, ISortChoice
 
     /// <inheritdoc />
     public GameSort Value { get; private set; }
+
+    /// <inheritdoc />
+    public int Seed { get; private set; }
 
     /// <inheritdoc />
     public string Summary => Choices.FirstOrDefault(x => x.IsChosen)?.Label ?? string.Empty;
@@ -55,6 +66,11 @@ internal sealed class SortChoice : ObservableObject, ISortChoice
     public void Choose(GameSort value)
     {
         Value = value;
+        if (value == GameSort.Random)
+        {
+            Seed = random.Next();
+        }
+
         OnPropertyChanged(nameof(Value));
         OnPropertyChanged(nameof(Summary));
         foreach (IFilterShortcut choice in Choices)

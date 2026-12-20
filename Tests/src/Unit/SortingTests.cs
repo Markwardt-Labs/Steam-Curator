@@ -57,6 +57,102 @@ public sealed class SortingTests
     }
 
     [Fact]
+    public async Task TheRandomOrderListsEveryGameInAnOrderThatStaysUntilItIsChosenAgain()
+    {
+        await OpenWishlist();
+
+        Sort("Random");
+
+        string[] ordered = [.. library.Games.OrderBy(x => HashCode.Combine(x.AppId, library.Sort.Seed)).Select(x => x.Name)];
+        Assert.Equal(["Alpha", "Beta", "Delta", "Epsilon", "Gamma"], Names().Order());
+        Assert.Equal(ordered, Names());
+        Assert.Equal("Random", library.Sort.Summary);
+        string[] before = [.. Names()];
+
+        await library.Games.Single(x => x.Name == "Epsilon").AppraiseCommand.ExecuteAsync(Appraisal.Love);
+        await library.Games.Single(x => x.Name == "Beta").AppraiseCommand.ExecuteAsync(Appraisal.Like);
+
+        Assert.Equal(before, Names());
+        Assert.Equal(Names(), library.Page.Cards.Select(x => x.Entry.Name));
+
+        int seed = library.Sort.Seed;
+        Sort("Random");
+        Assert.Equal(GameSort.Default, library.Sort.Value);
+        Sort("Random");
+
+        Assert.NotEqual(seed, library.Sort.Seed);
+        Assert.Equal([.. library.Games.OrderBy(x => HashCode.Combine(x.AppId, library.Sort.Seed)).Select(x => x.Name)], Names());
+        Assert.True(library.Games.Count >= 3);
+    }
+
+    [Fact]
+    public async Task AViewCanKeepTheRandomOrderAndShufflesAgainEachTimeItIsChosen()
+    {
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Backburner };
+        test.Views = test.Views with
+        {
+            Named =
+            [
+                new() { Name = "Shuffled", Filters = new() { IncludedOwnership = GameOwnership.Backburner, Sort = GameSort.Random } },
+                new() { Name = "Rated", Filters = new() { IncludedOwnership = GameOwnership.Backburner, Sort = GameSort.Rating } }
+            ]
+        };
+        await Open();
+
+        library.Views.Choices.Single(x => x.Name == "Shuffled").ChooseCommand.Execute(null);
+
+        Assert.Equal(GameSort.Random, library.Sort.Value);
+        int seed = library.Sort.Seed;
+        Assert.Equal([.. library.Games.OrderBy(x => HashCode.Combine(x.AppId, seed)).Select(x => x.Name)], Names());
+
+        library.Views.Choices.Single(x => x.Name == "Rated").ChooseCommand.Execute(null);
+        library.Views.Choices.Single(x => x.Name == "Shuffled").ChooseCommand.Execute(null);
+
+        Assert.NotEqual(seed, library.Sort.Seed);
+    }
+
+    [Fact]
+    public async Task AllGamesAreSearchedFromAPageOfTheStoreChosenByChanceAndShuffledWithinEachPage()
+    {
+        Find(220, 1, 2, 3, 4, 5);
+        await Open();
+        await library.Searching;
+        queries.Clear();
+
+        Sort("Random");
+        await library.Searching;
+
+        Assert.Equal(1, queries[0].Count);
+        StoreSearchQuery[] pages = [.. queries.Skip(1)];
+        Assert.NotEmpty(pages);
+        Assert.All(pages, x => Assert.Equal(50, x.Count));
+        Assert.All(pages, x => Assert.InRange(x.Start, 0, 219));
+        Assert.All(pages, x => Assert.Equal(0, x.Start % 50));
+        Assert.All(queries, x => Assert.Equal(StoreSearchOrder.Rating, x.Order));
+        Dictionary<uint, string> names = new() { [1] = "Alpha", [2] = "Beta", [3] = "Gamma", [4] = "Delta", [5] = "Epsilon" };
+        string[] expected = [.. new uint[] { 1, 2, 3, 4, 5 }.OrderBy(x => HashCode.Combine(x, library.Sort.Seed)).Select(x => names[x])];
+        Assert.Equal(expected, Names().Take(5));
+    }
+
+    [Fact]
+    public async Task ARandomOrderIsOnlyShuffledWhereTheStoreListsNewestFirst()
+    {
+        Find(220, 1, 2, 3);
+        await Open();
+        await library.Searching;
+        library.Release.Shortcuts.Single(x => x.Label == "This Month").ToggleCommand.Execute(null);
+        await library.Searching;
+        queries.Clear();
+
+        Sort("Random");
+        await library.Searching;
+
+        Assert.Equal(StoreSearchOrder.Newest, queries[0].Order);
+        Assert.NotEqual(1, queries[0].Count);
+        Assert.Equal(0, queries[0].Start);
+    }
+
+    [Fact]
     public async Task SortingByTrackingListsTheTrackedGamesAndThenTheStores()
     {
         test.Wishlist.Clear();

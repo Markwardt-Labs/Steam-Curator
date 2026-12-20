@@ -93,10 +93,17 @@ order above. Games that are equal are listed by name.
 | `Size On Disk` | Largest installed game | Not installed |
 | `Release Date` | Newest, or soonest under `Upcoming` | Without a date |
 | `Alphabetical` | A to Z | |
+| `Random` | In an order chosen by chance | |
 
 A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
 the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
+
+`Random` shuffles the games each time it is chosen and keeps that order until it is chosen again, so games do not move when you
+appraise or track one, scroll or filter further. Press it again to go back to the usual order, and once more for a new shuffle. A view
+that has it shuffles again whenever it is chosen. Where the games come from the store, which cannot order by chance, the search starts
+at a page of matches picked at random and each page is shuffled, so the games vary from one choice to the next, and with
+a recent release date range, which the store lists newest first, only each page is shuffled.
 
 Where the games come from the store, it does the ordering:
 

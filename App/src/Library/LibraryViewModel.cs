@@ -1663,8 +1663,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 ? games.OrderBy(x => x.Info?.ReleaseDate ?? DateTimeOffset.MaxValue)
                 : games.OrderByDescending(x => x.Info?.ReleaseDate ?? DateTimeOffset.MinValue),
             GameSort.Alphabetical => games.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase),
+            GameSort.Random => games.OrderBy(x => Shuffled(x.AppId)),
             _ => IsByLastPlayed ? ByLastPlayed(games) : ByRating(games)
         };
+
+    // The same for a game for as long as the random order is the one chosen, so that games do not move when something changes.
+    private int Shuffled(uint appId)
+        => HashCode.Combine(appId, Sort.Seed);
 
     private IOrderedEnumerable<IGameEntry> ByRating(IEnumerable<IGameEntry> games)
         => games.OrderByDescending(x => x.Info?.RatingScore ?? -1);
@@ -1864,6 +1869,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         try
         {
             await Task.Delay(delay, cancellation);
+            await StartAtRandom(cancellation);
 
             // Some games are left out here, so filling the rows can take more than one request.
             do
@@ -1873,7 +1879,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 Dictionary<uint, StoreGame> info = (await store.GetGames(found.AppIds, country, cancellation)).ToDictionary(x => x.AppId);
                 cancellation.ThrowIfCancellationRequested();
                 results ??= [];
-                foreach (uint appId in found.AppIds)
+                IEnumerable<uint> ordered = Sort.Value == GameSort.Random ? found.AppIds.OrderBy(Shuffled) : found.AppIds;
+                foreach (uint appId in ordered)
                 {
                     IGameEntry entry = Entry(appId);
                     entry.Info = info.GetValueOrDefault(appId) ?? entry.Info;
@@ -1942,6 +1949,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             Count = IsSiftedHere ? searchSizeSifted : searchSize,
             Country = country
         };
+
+    // The store cannot order by chance, so a random order starts from a page of its matches chosen by chance, which needs their number. Newest
+    // first is left alone, as a page past the release window would end the search.
+    private async Task StartAtRandom(CancellationToken cancellation)
+    {
+        StoreSearchQuery query = Query();
+        if (Sort.Value != GameSort.Random || nextStart != 0 || results is not null || query.Order == StoreSearchOrder.Newest)
+        {
+            return;
+        }
+
+        StoreSearchPage probe = await store.Search(query with { Count = 1 }, cancellation);
+        allTotal = probe.Total;
+        nextStart = Random.Shared.Next((allTotal + query.Count - 1) / query.Count) * query.Count;
+    }
 
     // Newest first, a page of games all released before the window leaves nothing further on that could be in it.
     private bool IsPastWindow(StoreSearchQuery query, IReadOnlyList<uint> appIds, Dictionary<uint, StoreGame> info)

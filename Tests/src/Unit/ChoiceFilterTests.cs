@@ -9,7 +9,7 @@ public sealed class ChoiceFilterTests
     {
         SortChoice sort = new();
         sort.Changed += () => changes++;
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical"], sort.Choices.Select(x => x.Label));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical", "Random"], sort.Choices.Select(x => x.Label));
 
         sort.Choices[2].ToggleCommand.Execute(null);
         sort.Choices[3].ToggleCommand.Execute(null);
@@ -26,6 +26,37 @@ public sealed class ChoiceFilterTests
 
         sort.Choose(GameSort.Rating);
         Assert.Equal(3, changes);
+    }
+
+    [Fact]
+    public void ChoosingTheRandomOrderMakesANewSeedEachTime()
+    {
+        Mock<Random> chance = new();
+        chance.SetupSequence(x => x.Next()).Returns(11).Returns(22).Returns(33);
+        SortChoice sort = new(chance.Object);
+        sort.Changed += () => changes++;
+        IFilterShortcut random = sort.Choices.Single(x => x.Label == "Random");
+
+        Assert.Equal(0, sort.Seed);
+
+        random.ToggleCommand.Execute(null);
+        Assert.Equal(GameSort.Random, sort.Value);
+        Assert.Equal("Random", sort.Summary);
+        Assert.Equal(11, sort.Seed);
+
+        sort.Choices.Single(x => x.Label == "Rating").ToggleCommand.Execute(null);
+        Assert.Equal(11, sort.Seed);
+
+        random.ToggleCommand.Execute(null);
+        Assert.Equal(22, sort.Seed);
+
+        random.ToggleCommand.Execute(null);
+        Assert.Equal(GameSort.Default, sort.Value);
+        Assert.Equal(22, sort.Seed);
+
+        sort.Choose(GameSort.Random);
+        Assert.Equal(33, sort.Seed);
+        Assert.Equal(4, changes);
     }
 
     [Fact]

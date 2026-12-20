@@ -28,5 +28,8 @@ internal enum GameSort
     Playtime,
 
     /// <summary>Biggest installed game first, games that are not installed last.</summary>
-    Size
+    Size,
+
+    /// <summary>In an order that is chosen by chance when this sort is chosen and kept until it is chosen again.</summary>
+    Random
 }
