@@ -895,6 +895,15 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && (entry.IsIgnored || entry.IsDismissed || entry.IsTracked));
 
     /// <inheritdoc />
+    IReadOnlyList<IGameEntry> IRecommendationHost.FindGames(string term, int limit)
+        => entries.Values
+            .Where(x => (x.Info is not null || x.Owned is not null) && x.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+            .OrderByDescending(x => x.Name.StartsWith(term, StringComparison.CurrentCultureIgnoreCase))
+            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(limit)
+            .ToList();
+
+    /// <inheritdoc />
     IGameEntry IRecommendationHost.Entry(uint appId)
         => Entry(appId);
 

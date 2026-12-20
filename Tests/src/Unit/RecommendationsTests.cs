@@ -17,10 +17,13 @@ public sealed class RecommendationsTests
             test.Add(appId, $"Suggestion {appId}", tags: appId % 2 == 0 ? [1] : [1, 2]);
         }
 
+        test.Add(200, "Like added", tags: 1);
+        test.Add(201, "Also like added", tags: 1);
         test.Appraisals[1] = Appraisal.Favorite;
         test.Appraisals[3] = Appraisal.Dislike;
         test.Ignored.Add(2);
         test.Similar[1] = [2, 3, 4, .. Enumerable.Range(100, 30).Select(x => (uint)x)];
+        test.Similar[4] = [200, 201];
         library = test.Create();
         recommendations = library.Recommendations;
     }
@@ -124,6 +127,121 @@ public sealed class RecommendationsTests
 
         Assert.Equal(0, recommendations.Filters.ChosenCount);
         Assert.False(recommendations.IsStale);
+    }
+
+    [Fact]
+    public async Task HasSeedsThatStartAtTheDefaultAndNoteWhenTheyChange()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        IRecommendationSeeds seeds = recommendations.Seeds;
+
+        Assert.True(seeds.IsDefault);
+        seeds.Counts[0].DecreaseCommand.Execute(null);
+        Assert.False(recommendations.IsStale);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        seeds.Counts[0].IncreaseCommand.Execute(null);
+
+        Assert.True(recommendations.IsStale);
+        Assert.True(seeds.IsDefault);
+        Assert.Equal(0, library.ChosenFilterCount);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        Assert.False(recommendations.IsStale);
+
+        seeds.Counts[1].DecreaseCommand.Execute(null);
+        Assert.True(recommendations.IsStale);
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        seeds.ResetCommand.Execute(null);
+        Assert.True(recommendations.IsStale);
+        Assert.True(seeds.IsDefault);
+
+        seeds.Counts[2].Set(1);
+        library.Close();
+
+        Assert.True(seeds.IsDefault);
+        Assert.False(recommendations.IsStale);
+    }
+
+    [Fact]
+    public async Task AnAddedGameIsSearchedFromAlongsideTheAppraisedOnes()
+    {
+        await Open();
+        recommendations.Seeds.Search = "owned";
+        ISeedMatch match = Assert.Single(recommendations.Seeds.Matches);
+        Assert.Equal("Owned one", match.Name);
+
+        match.AddCommand.Execute(null);
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        IGameCard liked = recommendations.Page.Cards.Single(x => x.Entry.AppId == 200);
+        Assert.Equal("Similar to Owned one", liked.Note);
+        Assert.Contains(recommendations.Page.Cards, x => x.Entry.AppId == 201);
+        Assert.Equal("Similar to Seed", recommendations.Page.Cards.First(x => x.Entry.AppId == 100).Note);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 4);
+    }
+
+    [Fact]
+    public async Task ARemovedGameIsNotDrawnFrom()
+    {
+        await Open();
+        recommendations.Seeds.Search = "seed";
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Seeds.Search = "seed";
+        ISeedMatch match = Assert.Single(recommendations.Seeds.Matches);
+
+        match.RemoveCommand.Execute(null);
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Empty(recommendations.Page.Cards);
+        Assert.Equal("These seeds leave no game to draw from. Raise a count or add a game under Seeds.", recommendations.Message);
+        test.Store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        recommendations.Seeds.ResetCommand.Execute(null);
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.NotEmpty(recommendations.Page.Cards);
+        Assert.Empty(recommendations.Message);
+    }
+
+    [Fact]
+    public async Task CountsOfNoneDrawNothing()
+    {
+        await Open();
+        recommendations.Seeds.Counts[0].Set(0);
+        recommendations.Seeds.Counts[1].Set(0);
+        recommendations.Seeds.Counts[2].Set(0);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Empty(recommendations.Page.Cards);
+        Assert.Equal("These seeds leave no game to draw from. Raise a count or add a game under Seeds.", recommendations.Message);
+    }
+
+    [Fact]
+    public async Task OnlyGamesTheAppKnowsTheNameOfAreFoundToAdd()
+    {
+        await Open();
+
+        recommendations.Seeds.Search = "OWNED";
+        Assert.Equal(["Owned one"], recommendations.Seeds.Matches.Select(x => x.Name));
+
+        recommendations.Seeds.Search = "suggestion 10";
+        Assert.Empty(recommendations.Seeds.Matches);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        string suggested = recommendations.Page.Cards.Select(x => x.Entry.Name).First(x => x.StartsWith("Suggestion"));
+        recommendations.Seeds.Search = suggested.ToUpperInvariant();
+
+        Assert.Equal([suggested], recommendations.Seeds.Matches.Select(x => x.Name));
+
+        recommendations.Seeds.Search = "e";
+        Assert.Equal(8, recommendations.Seeds.Matches.Count);
+        Assert.Equal(recommendations.Seeds.Matches.Select(x => x.Name).Order(StringComparer.CurrentCultureIgnoreCase).OrderByDescending(x => x.StartsWith('e')).ToList(),
+            recommendations.Seeds.Matches.Select(x => x.Name));
     }
 
     [Fact]

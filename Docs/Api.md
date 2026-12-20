@@ -30,7 +30,9 @@ its cards are detailed or posters; the games and the recommendations each have t
 for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
 them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
-questions as an `IViewPrompt`. `ICustomTags` holds the user's tags and which games have them: it makes one change
+questions as an `IViewPrompt`. `IRecommendations` holds the seeds the recommendations are drawn from as `IRecommendationSeeds`, with an `ISeedCount` for each
+positive appraisal, `ISeedGame`s added or removed by hand and `ISeedMatch`es from searching the games the library knows, and hands them
+to the recommender as a `SeedChoice`. `ICustomTags` holds the user's tags and which games have them: it makes one change
 at a time, shows it once saved and then tells the library, which hands every entry its tags before the filter rereads
 the choices. It asks as an `IViewPrompt` too. `IGameDetails` is the state of an information screen, including which of its two tabs is shown,
 with an `IMediaGallery` for its videos and screenshots, an `IDescription` for its formatted description and an

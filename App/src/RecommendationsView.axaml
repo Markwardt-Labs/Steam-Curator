@@ -5,7 +5,7 @@
              x:ClassModifier="internal"
              x:DataType="app:IRecommendations">
   <DockPanel>
-    <TextBlock Name="StaleText" DockPanel.Dock="Top" Text="The filters have changed."
+    <TextBlock Name="StaleText" DockPanel.Dock="Top" Text="The filters or seeds have changed."
                Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding IsStale}" />
     <TextBlock Name="RecommendationErrorText" DockPanel.Dock="Top" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
                TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />

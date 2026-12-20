@@ -6,6 +6,9 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets what the suggestions are filtered by.</summary>
     IRecommendationFilters Filters { get; }
 
+    /// <summary>Gets which games the suggestions are drawn from.</summary>
+    IRecommendationSeeds Seeds { get; }
+
     /// <summary>Gets the cards of the loaded suggestions.</summary>
     ICardPage Page { get; }
 
@@ -21,7 +24,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether the filters have changed since the search.</summary>
+    /// <summary>Gets whether the filters or the seeds have changed since the search.</summary>
     bool IsStale { get; }
 
     /// <summary>Gets the command that searches with the present filters.</summary>
@@ -30,7 +33,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Rereads whether a search can be started.</summary>
     void Reconsider();
 
-    /// <summary>Abandons any search, forgets the suggestions and clears the filters.</summary>
+    /// <summary>Abandons any search, forgets the suggestions and clears the filters and the seeds.</summary>
     void Reset();
 }
 
@@ -54,7 +57,9 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     {
         this.host = host;
         this.recommender = recommender;
+        Seeds = new RecommendationSeeds(host);
         Filters.Changed += () => IsStale = hasSearched;
+        Seeds.Changed += () => IsStale = hasSearched;
         Page = new CardPage(store, images, cache);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
@@ -63,6 +68,9 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
     /// <inheritdoc />
     public IRecommendationFilters Filters { get; } = new RecommendationFilters();
+
+    /// <inheritdoc />
+    public IRecommendationSeeds Seeds { get; }
 
     /// <inheritdoc />
     public ICardPage Page { get; }
@@ -99,6 +107,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     {
         Clear();
         Filters.Reset();
+        Seeds.Reset();
         hasSearched = false;
         IsSearching = false;
         Reconsider();
@@ -134,13 +143,15 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), Filters, host.IsExcluded, host.Country, progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;
             if (result.SeedCount == 0)
             {
-                Message = "No game appraised Like or higher passes these filters.";
+                Message = Seeds.IsDefault
+                    ? "No game appraised Like or higher passes these filters."
+                    : "These seeds leave no game to draw from. Raise a count or add a game under Seeds.";
             }
             else if (ranked.Count == 0)
             {

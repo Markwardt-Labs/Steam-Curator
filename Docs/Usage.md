@@ -370,14 +370,15 @@ you are likeliest to enjoy first, each naming the games it is similar to or that
 loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
-- The sidebar holds only `Type` and `Tags`, both always open, with no views, sort or search by name. Their `+` and
-  `−` work as for the games, but are chosen separately: nothing is chosen to begin with, and what filters the games
-  has no effect here. They are kept until you sign out or close the app.
+- The sidebar holds `Seeds`, a section that starts closed (see below), and `Type` and `Tags`, always open, with no
+  views, sort or search by name. Their `+` and `−` work as for the games, but are chosen separately: nothing is chosen
+  to begin with, and what filters the games has no effect here. They are kept until you sign out or close the app.
 - Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
   them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
-- The set is 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one appraisal cannot fill is made up from higher
-  appraisals, the nearest first, and failing those from lower ones. With fewer than 22 games to choose from, all are
-  used. The ones taken are drawn at random, with a preference for games that differ from those already taken in their tags.
+- The set, the games suggestions are similar to, is by default 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one
+  appraisal cannot fill is made up from higher appraisals, the nearest first, and failing those from lower ones. With
+  fewer games to choose from, all are used. The ones taken are drawn at random, with a preference for games that differ
+  from those already taken in their tags. `Seeds` changes the set.
 - A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
   ones, and `Love` for more than `Like`. A game found by the tags you like best, which at least two of your liked games
   share, counts as one similar to a `Like`, and says `Has tags you like`.
@@ -392,7 +393,26 @@ to return to the games.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
 - Only released games are suggested, and never ones you have appraised, dismissed or tracked. Others in your library
   can be.
-- Results stay as they are until you press `Run` again, which takes in changed filters and appraisals.
+- Results stay as they are until you press `Run` again, which takes in changed filters, seeds and appraisals.
+
+### Seeds
+
+The `Seeds` section at the top of the sidebar, closed to begin with, chooses the set. Its heading says `Default` or
+what differs, such as `10/6/4 Drawn, 2 Added`.
+
+- `Drawn By Appraisal` has `−` and `+` for how many `Favorite`, `Love` and `Like` games are drawn at random, from none to
+  30 each. They work as above, so a count an appraisal cannot fill is made up from the others unless all are none.
+- `Find A Game` searches the games the app knows the name of, those in your library and any it has shown, and lists up to
+  eight. `Add` makes a game one that is always used, whatever its appraisal, even none, and whether or not it passes
+  the `Type` and `Tags` filters. It comes on top of those drawn, and is not suggested itself. `Remove` makes a game one
+  that is never drawn, though it still is not suggested if appraised. A game is added or removed, not both. Marked
+  buttons show what a found game is.
+- `Added` and `Removed` list the games chosen, each with `✕` to take it back out.
+- `Reset To Default` appears once anything differs and puts everything back: 12, 6 and 4, nothing added or removed.
+- Changing the seeds, like the filters, says the results are old. Signing out puts the seeds back to the default, as
+  it clears the filters. If the seeds leave no game to draw from, the screen says so.
+- Seeds shape only which games are compared against. What you have appraised, dismissed or disliked still shapes the
+  ranking as before.
 
 ## Tracking
 

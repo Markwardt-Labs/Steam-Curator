@@ -24,6 +24,12 @@ internal interface IRecommendationHost
     /// <returns>Whether to leave it out.</returns>
     bool IsExcluded(uint appId);
 
+    /// <summary>Finds the games the app knows the name of, among which the user picks seeds.</summary>
+    /// <param name="term">Text a name contains, in any case.</param>
+    /// <param name="limit">The most games to give.</param>
+    /// <returns>The games, those whose name begins with the text first and otherwise by name.</returns>
+    IReadOnlyList<IGameEntry> FindGames(string term, int limit);
+
     /// <summary>Gets the one entry standing for a game.</summary>
     /// <param name="appId">The game.</param>
     /// <returns>The entry.</returns>

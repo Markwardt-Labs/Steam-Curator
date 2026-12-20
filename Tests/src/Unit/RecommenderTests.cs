@@ -449,6 +449,117 @@ public sealed class RecommenderTests
         Assert.Equal(3, store.Invocations.Count);
     }
 
+    [Fact]
+    public async Task AddedGamesAreUsedAsSeedsWhateverTheirAppraisalAndAreNotSuggested()
+    {
+        Similar(1, Game(100, "From favorite"));
+        Similar(5, Game(101, "From added"), Game(5, "Unrated"), Game(100, "From favorite"));
+        IGameEntry unrated = new GameEntry(5, Mock.Of<IGameActions>()) { Info = Game(5, "Unrated") };
+
+        RecommendationResult result = await Recommend(new SeedChoice { Added = [unrated] }, Seed(1, "Best", Appraisal.Favorite));
+
+        Assert.Equal(2, result.SeedCount);
+        Assert.Equal(["Best", "Unrated"], Asked().Select(x => x == 1 ? "Best" : "Unrated").Order());
+        Assert.Equal(["From favorite", "From added"], result.Games.Select(x => x.Game.Name));
+        Assert.Equal(["Best", "Unrated"], result.Games[0].SimilarTo.Order());
+        Assert.Equal(["Unrated"], result.Games[1].SimilarTo);
+    }
+
+    [Fact]
+    public async Task AddedGamesAreUsedEvenWhenTheyFailTheFiltersThatDecideTheOthers()
+    {
+        choices.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
+        Similar(5, Game(100, "Action game", 1));
+        IGameEntry untagged = new GameEntry(5, Mock.Of<IGameActions>()) { Appraisal = Appraisal.Hate, Info = Game(5, "Untagged") };
+
+        RecommendationResult result = await Recommend(new SeedChoice { Added = [untagged] }, Seed(6, "Also untagged", Appraisal.Favorite));
+
+        Assert.Equal([5u], Asked());
+        Assert.Equal(["Action game"], result.Games.Select(x => x.Game.Name));
+    }
+
+    [Fact]
+    public async Task AnAddedGameThatIsAlsoAppraisedIsOnlyDrawnFromOnce()
+    {
+        Nothing();
+        IGameEntry[] appraised = [Seed(1, "Both", Appraisal.Favorite), Seed(2, "Other", Appraisal.Favorite)];
+
+        RecommendationResult result = await Recommend(new SeedChoice { Added = [appraised[0]] }, appraised);
+
+        Assert.Equal(2, result.SeedCount);
+        Assert.Equal([1u, 2u], Asked().Order());
+    }
+
+    [Fact]
+    public async Task AddedGamesComeOnTopOfWhatIsDrawn()
+    {
+        Nothing();
+        IGameEntry[] added = [Seed(50, "Added one", Appraisal.Hate), Seed(51, "Added two", Appraisal.Like)];
+
+        RecommendationResult result = await Recommend(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 1), (Appraisal.Love, 0), (Appraisal.Like, 0)], Added = added },
+            [.. Seeds(100, 5, Appraisal.Favorite)]);
+
+        Assert.Equal(3, result.SeedCount);
+        Assert.Equal(2, Asked().Count(x => x is 50 or 51));
+    }
+
+    [Fact]
+    public async Task RemovedGamesAreNeverDrawn()
+    {
+        Nothing();
+        List<IGameEntry> appraised = Seeds(100, 14, Appraisal.Favorite);
+
+        RecommendationResult result = await Recommend(new SeedChoice { Removed = new HashSet<uint> { 100, 101 } }, [.. appraised]);
+
+        Assert.Equal(12, result.SeedCount);
+        Assert.DoesNotContain(Asked(), x => x is 100 or 101);
+    }
+
+    [Fact]
+    public async Task ARemovedGameIsStillNotSuggested()
+    {
+        Similar(1, Game(100, "New"), Game(2, "Removed"));
+
+        RecommendationResult result = await Recommend(new SeedChoice { Removed = new HashSet<uint> { 2 } }, Seed(1, "Best", Appraisal.Favorite), Seed(2, "Removed", Appraisal.Favorite));
+
+        Assert.Equal(["New"], result.Games.Select(x => x.Game.Name));
+        Verify(2, Times.Never());
+    }
+
+    [Fact]
+    public async Task AGameBothAddedAndRemovedIsNotUsed()
+    {
+        Nothing();
+        IGameEntry both = Seed(7, "Both", Appraisal.Favorite);
+
+        RecommendationResult result = await Recommend(new SeedChoice { Added = [both], Removed = new HashSet<uint> { 7 } });
+
+        Assert.Equal(0, result.SeedCount);
+        Assert.Empty(Asked());
+    }
+
+    [Theory]
+    [InlineData(2, 0, 1, 2, 0, 1)]
+    [InlineData(0, 0, 0, 0, 0, 0)]
+    [InlineData(20, 20, 20, 5, 5, 5)]
+    [InlineData(8, 0, 0, 5, 3, 0)]
+    [InlineData(0, 0, 4, 0, 0, 4)]
+    public async Task DrawsAsManyOfEachAppraisalAsChosen(int favorite, int love, int like, int favoriteDrawn, int loveDrawn, int likeDrawn)
+    {
+        List<IGameEntry> appraised = [.. Seeds(100, 5, Appraisal.Favorite), .. Seeds(200, 5, Appraisal.Love), .. Seeds(300, 5, Appraisal.Like)];
+        Nothing();
+
+        RecommendationResult result = await Recommend(
+            new SeedChoice { Shares = [(Appraisal.Favorite, favorite), (Appraisal.Love, love), (Appraisal.Like, like)] }, [.. appraised]);
+
+        List<uint> asked = Asked();
+        Assert.Equal(favoriteDrawn + loveDrawn + likeDrawn, result.SeedCount);
+        Assert.Equal(
+            (favoriteDrawn, loveDrawn, likeDrawn),
+            (asked.Count(x => x < 200), asked.Count(x => x is >= 200 and < 300), asked.Count(x => x >= 300)));
+    }
+
     private List<IGameEntry> Seeds(int first, int count, Appraisal appraisal)
         => Enumerable.Range(first, count).Select(x => Seed((uint)x, $"Game {x}", appraisal)).ToList();
 
@@ -462,6 +573,9 @@ public sealed class RecommenderTests
 
     private Task<RecommendationResult> Recommend(params IGameEntry[] appraised)
         => Recommend(_ => false, appraised);
+
+    private Task<RecommendationResult> Recommend(SeedChoice seeds, params IGameEntry[] appraised)
+        => recommender.Recommend(appraised, [], choices, _ => false, "US", seeds, cancellation: TestContext.Current.CancellationToken);
 
     private Task<RecommendationResult> Recommend(Func<uint, bool> isExcluded, params IGameEntry[] appraised)
         => recommender.Recommend(appraised, [], choices, isExcluded, "US", cancellation: TestContext.Current.CancellationToken);

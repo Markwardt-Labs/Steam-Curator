@@ -13,6 +13,7 @@ internal interface IRecommender
     /// <param name="filters">What games are filtered by.</param>
     /// <param name="isExcluded">Tells which games must not be suggested.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="seeds">Which games are drawn from, or null for the default.</param>
     /// <param name="progress">Receives what is being done.</param>
     /// <param name="cancellation">Abandons the search.</param>
     /// <returns>The suggestions.</returns>
@@ -23,6 +24,7 @@ internal interface IRecommender
         IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
+        SeedChoice? seeds = null,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default);
 }
@@ -33,9 +35,6 @@ internal interface IRecommender
 /// <param name="random">Chooses the games drawn from and unsettles the ranking.</param>
 internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random random) : IRecommender
 {
-    // How many games of each appraisal are drawn from, best first.
-    private readonly (Appraisal Appraisal, int Count)[] seedShares = [(Appraisal.Favorite, 12), (Appraisal.Love, 6), (Appraisal.Like, 4)];
-
     // Of the next games of an appraisal to draw from, the one least like those already drawn is taken.
     private readonly int seedWindow = 6;
     private readonly int similarCount = 200;
@@ -93,13 +92,15 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
+        SeedChoice? seeds = null,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default)
     {
+        SeedChoice choice = seeds ?? new();
         ITagFilter tags = filters.Tags;
         ITraitFilter traits = filters.Traits;
         TasteProfile profile = new(appraised, dismissed);
-        List<IGameEntry> seeds = Pick(appraised.Where(x => tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None)).ToList(), profile);
+        List<IGameEntry> picked = Pick(appraised.Where(x => tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None)).ToList(), choice, profile);
 
         // Taken now, so that changing the filters during the search cannot mix two sets of them.
         IReadOnlyList<int> included = tags.Included;
@@ -109,7 +110,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         bool isNarrowed = requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None;
         int count = isNarrowed ? similarCountNarrowed : similarCount;
         string narrowing = included.Count + excluded.Count == 0 ? string.Empty : $"{string.Join(',', included.Order())}|{string.Join(',', excluded.Order())}";
-        HashSet<uint> skipped = appraised.Select(x => x.AppId).ToHashSet();
+        HashSet<uint> skipped = appraised.Concat(picked).Select(x => x.AppId).ToHashSet();
         Dictionary<uint, (StoreGame Game, List<(string? Seed, double Score)> Sources)> found = [];
         SteamStoreException? failure = null;
         int succeeded = 0;
@@ -131,10 +132,10 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             candidate.Sources.Add((seed, weight * (1 - closenessShare + (closenessShare * closeness))));
         }
 
-        for (int i = 0; i < seeds.Count && failedInARow < failureLimit; i++)
+        for (int i = 0; i < picked.Count && failedInARow < failureLimit; i++)
         {
-            IGameEntry seed = seeds[i];
-            progress?.Report($"Finding games like {seed.Name} ({i + 1} of {seeds.Count})...");
+            IGameEntry seed = picked[i];
+            progress?.Report($"Finding games like {seed.Name} ({i + 1} of {picked.Count})...");
             IReadOnlyList<StoreGame> similar;
             try
             {
@@ -150,7 +151,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             cancellation.ThrowIfCancellationRequested();
             succeeded++;
             failedInARow = 0;
-            double weight = Weight(seed.Appraisal!.Value);
+            double weight = Weight(seed.Appraisal);
             for (int position = 0; position < similar.Count; position++)
             {
                 // Checked here as well, because the store only excludes a tag when it is among a game's foremost ones.
@@ -188,9 +189,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
 
         return new()
         {
-            SeedCount = seeds.Count,
+            SeedCount = picked.Count,
             Problem = (failure ?? tagFailure) is SteamStoreException problem ? $"Some similar games could not be read, so these suggestions are incomplete. {problem.Message}" : null,
-            Games = Spread(scored, seeds.Count)
+            Games = Spread(scored, picked.Count)
         };
     }
 
@@ -254,14 +255,17 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         }
     }
 
-    // Each appraisal has its share. What one cannot fill goes to the nearest higher appraisals, then to the nearest lower. Games
-    // are drawn in a random order, but of the next few, the one least like those already drawn is taken.
-    private List<IGameEntry> Pick(IReadOnlyList<IGameEntry> appraised, ITasteProfile profile)
+    // The added games are always used, and the rest of the seeds are drawn. Each appraisal has its share. What one cannot fill goes to
+    // the nearest higher appraisals, then to the nearest lower. Games are drawn in a random order, but of the next few, the one least
+    // like those already drawn is taken.
+    private List<IGameEntry> Pick(IReadOnlyList<IGameEntry> appraised, SeedChoice choice, ITasteProfile profile)
     {
+        (Appraisal Appraisal, int Count)[] seedShares = [.. choice.Shares];
+        List<IGameEntry> picked = [.. choice.Added.DistinctBy(x => x.AppId).Where(x => !choice.Removed.Contains(x.AppId))];
+        HashSet<uint> unavailable = [.. picked.Select(x => x.AppId), .. choice.Removed];
         List<IGameEntry>[] pools = seedShares
-            .Select(share => appraised.Where(x => x.Appraisal == share.Appraisal).OrderBy(_ => random.NextDouble()).ToList())
+            .Select(share => appraised.Where(x => x.Appraisal == share.Appraisal && !unavailable.Contains(x.AppId)).OrderBy(_ => random.NextDouble()).ToList())
             .ToArray();
-        List<IGameEntry> picked = [];
 
         // Every share is taken before any is made up for, so that no appraisal loses its own to another.
         int[] missing = seedShares.Select((share, tier) => share.Count - Take(pools[tier], share.Count, picked, profile)).ToArray();
@@ -369,7 +373,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     private string? Lead(List<(string? Seed, double Score)> sources)
         => sources.OrderByDescending(x => x.Score).First().Seed;
 
-    private double Weight(Appraisal appraisal)
+    private double Weight(Appraisal? appraisal)
         => appraisal switch
         {
             Appraisal.Favorite => 4,

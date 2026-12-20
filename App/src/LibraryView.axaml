@@ -53,9 +53,10 @@
               </Grid>
               <Panel>
                 <app:FilterPanelView x:Name="Filters" IsVisible="{Binding !IsRecommendedList}" />
-                <Panel IsVisible="{Binding IsRecommendedList}">
+                <DockPanel IsVisible="{Binding IsRecommendedList}">
+                  <app:SeedsView x:Name="RecommendationSeeds" DockPanel.Dock="Top" DataContext="{Binding Recommendations.Seeds}" />
                   <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
-                </Panel>
+                </DockPanel>
               </Panel>
             </DockPanel>
           </Panel>
