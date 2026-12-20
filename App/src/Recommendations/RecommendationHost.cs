@@ -19,6 +19,10 @@ internal interface IRecommendationHost
     /// <returns>The games.</returns>
     IReadOnlyList<IGameEntry> GetDismissed();
 
+    /// <summary>Gets the games tracked, or on the wishlist, without an appraisal that the store's information is known of.</summary>
+    /// <returns>The games.</returns>
+    IReadOnlyList<IGameEntry> GetTracked();
+
     /// <summary>Tells whether a game must not be suggested, having been appraised, ignored, dismissed or tracked.</summary>
     /// <param name="appId">The game.</param>
     /// <returns>Whether to leave it out.</returns>

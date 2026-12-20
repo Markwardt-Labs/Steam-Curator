@@ -4,12 +4,13 @@ namespace Markwardt.SteamCurator;
 internal interface IRecommender
 {
     /// <summary>
-    /// Suggests released games from those Steam considers similar to a random set of the games appraised Like or higher
-    /// that pass the filters, which apply to those games and to the suggestions alike, and from games with the tags the user
+    /// Suggests released games from those Steam considers similar to a random set of the games appraised Like or higher, and tracked
+    /// ones where there are too few of those, that pass the filters, which apply to those games and to the suggestions alike, and from games with the tags the user
     /// likes best. The suggestions the user is likeliest to enjoy come first, give or take a little chance.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
     /// <param name="dismissed">The games dismissed without an appraisal, with the store's information where it is known.</param>
+    /// <param name="tracked">The games tracked without an appraisal, with the store's information where it is known.</param>
     /// <param name="filters">What games are filtered by.</param>
     /// <param name="isExcluded">Tells which games must not be suggested.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
@@ -21,6 +22,7 @@ internal interface IRecommender
     Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
         IReadOnlyList<IGameEntry> dismissed,
+        IReadOnlyList<IGameEntry> tracked,
         IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
@@ -89,6 +91,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     public async Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
         IReadOnlyList<IGameEntry> dismissed,
+        IReadOnlyList<IGameEntry> tracked,
         IRecommendationFilters filters,
         Func<uint, bool> isExcluded,
         string country,
@@ -99,8 +102,12 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         SeedChoice choice = seeds ?? new();
         ITagFilter tags = filters.Tags;
         ITraitFilter traits = filters.Traits;
-        TasteProfile profile = new(appraised, dismissed);
-        List<IGameEntry> picked = Pick(appraised.Where(x => tags.Matches(x.Info?.TagIds ?? []) && traits.Matches(x.Info?.Traits ?? GameTraits.None)).ToList(), choice, profile);
+        TasteProfile profile = new(appraised, dismissed, tracked);
+        bool Fits(IGameEntry game)
+            => tags.Matches(game.Info?.TagIds ?? []) && traits.Matches(game.Info?.Traits ?? GameTraits.None);
+
+        (List<IGameEntry> picked, HashSet<uint> fromTracking) = Pick(
+            [.. appraised.Where(Fits)], [.. tracked.Where(x => x.Appraisal is null && x.Tracking is not null && Fits(x))], choice, profile);
 
         // Taken now, so that changing the filters during the search cannot mix two sets of them.
         IReadOnlyList<int> included = tags.Included;
@@ -151,7 +158,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             cancellation.ThrowIfCancellationRequested();
             succeeded++;
             failedInARow = 0;
-            double weight = Weight(seed.Appraisal);
+            double weight = fromTracking.Contains(seed.AppId) ? Weight(seed.Tracking) : Weight(seed.Appraisal);
             for (int position = 0; position < similar.Count; position++)
             {
                 // Checked here as well, because the store only excludes a tag when it is among a game's foremost ones.
@@ -256,9 +263,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     }
 
     // The added games are always used, and the rest of the seeds are drawn. Each appraisal has its share. What one cannot fill goes to
-    // the nearest higher appraisals, then to the nearest lower. Games are drawn in a random order, but of the next few, the one least
-    // like those already drawn is taken.
-    private List<IGameEntry> Pick(IReadOnlyList<IGameEntry> appraised, SeedChoice choice, ITasteProfile profile)
+    // the nearest higher appraisals, then to the nearest lower. What still lacks is drawn from the tracked games, those of the highest
+    // priority first. Games are drawn in a random order, but of the next few, the one least like those already drawn is taken.
+    private (List<IGameEntry> Picked, HashSet<uint> FromTracking) Pick(IReadOnlyList<IGameEntry> appraised, IReadOnlyList<IGameEntry> tracked, SeedChoice choice, ITasteProfile profile)
     {
         (Appraisal Appraisal, int Count)[] seedShares = [.. choice.Shares];
         List<IGameEntry> picked = [.. choice.Added.DistinctBy(x => x.AppId).Where(x => !choice.Removed.Contains(x.AppId))];
@@ -277,7 +284,17 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             }
         }
 
-        return picked.OrderByDescending(x => x.Appraisal).ToList();
+        HashSet<uint> fromTracking = [];
+        int lacking = missing.Sum();
+        foreach (Tracking level in Enum.GetValues<Tracking>().OrderDescending())
+        {
+            List<IGameEntry> pool = tracked.Where(x => x.Tracking == level && !unavailable.Contains(x.AppId)).OrderBy(_ => random.NextDouble()).ToList();
+            int before = picked.Count;
+            lacking -= Take(pool, lacking, picked, profile);
+            fromTracking.UnionWith(picked.Skip(before).Select(x => x.AppId));
+        }
+
+        return (picked.OrderByDescending(x => x.Appraisal).ToList(), fromTracking);
     }
 
     private int Take(List<IGameEntry> pool, int count, List<IGameEntry> picked, ITasteProfile profile)
@@ -372,6 +389,15 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
 
     private string? Lead(List<(string? Seed, double Score)> sources)
         => sources.OrderByDescending(x => x.Score).First().Seed;
+
+    // A priority weighs as a Love does, a tracked game as a Like and a backburner game a quarter of that.
+    private double Weight(Tracking? tracking)
+        => tracking switch
+        {
+            Tracking.Priority => 2,
+            Tracking.Tracked => 1,
+            _ => 0.25
+        };
 
     private double Weight(Appraisal? appraisal)
         => appraisal switch

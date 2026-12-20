@@ -143,14 +143,14 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), host.GetTracked(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             ranked = result.Games;
             ErrorMessage = result.Problem;
             if (result.SeedCount == 0)
             {
                 Message = Seeds.IsDefault
-                    ? "No game appraised Like or higher passes these filters."
+                    ? "No game appraised Like or higher, and no tracked game, passes these filters."
                     : "These seeds leave no game to draw from. Raise a count or add a game under Seeds.";
             }
             else if (ranked.Count == 0)

@@ -107,7 +107,7 @@ public sealed class RecommenderTests
         List<IGameEntry> appraised = [.. Seeds(100, favorite, Appraisal.Favorite), .. Seeds(200, love, Appraisal.Love), .. Seeds(300, like, Appraisal.Like)];
         Nothing();
 
-        RecommendationResult result = await recommender.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+        RecommendationResult result = await recommender.Recommend(appraised, [], [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
 
         List<uint> asked = Asked();
         Assert.Equal(favoriteDrawn + loveDrawn + likeDrawn, result.SeedCount);
@@ -128,7 +128,7 @@ public sealed class RecommenderTests
         for (int i = 0; i < 5; i++)
         {
             store.Invocations.Clear();
-            await unsettled.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+            await unsettled.Recommend(appraised, [], [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
             sets.Add(string.Join(',', Asked().Order()));
         }
 
@@ -260,6 +260,7 @@ public sealed class RecommenderTests
         RecommendationResult result = await recommender.Recommend(
             [Seed(1, "Best", Appraisal.Favorite, 1, 2), Seed(3, "Disliked", Appraisal.Dislike, 5, 6)],
             [dismissed],
+            [],
             choices,
             _ => false,
             "US",
@@ -300,7 +301,7 @@ public sealed class RecommenderTests
         List<IGameEntry> appraised = [.. Enumerable.Range(1, 40).Select(x => x == 26 ? Seed(26, "Different", Appraisal.Favorite, 9) : Seed((uint)x, $"Game {x}", Appraisal.Favorite, 1, 2, 3))];
         Nothing();
 
-        await recommender.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+        await recommender.Recommend(appraised, [], [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
 
         // Drawn in order, the first 22 would leave it out.
         Assert.Contains(26u, Asked());
@@ -405,7 +406,7 @@ public sealed class RecommenderTests
 
         for (int i = 0; i < 5; i++)
         {
-            RecommendationResult result = await unsettled.Recommend(appraised, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
+            RecommendationResult result = await unsettled.Recommend(appraised, [], [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken);
             Assert.Equal("Matched twice", result.Games[0].Game.Name);
             orders.Add(string.Join(',', result.Games.Select(x => x.Game.AppId)));
         }
@@ -444,7 +445,7 @@ public sealed class RecommenderTests
             Fail(appId);
         }
 
-        await Assert.ThrowsAsync<SteamStoreException>(() => recommender.Recommend(seeds, [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<SteamStoreException>(() => recommender.Recommend(seeds, [], [], choices, _ => false, "US", cancellation: TestContext.Current.CancellationToken));
 
         Assert.Equal(3, store.Invocations.Count);
     }
@@ -560,6 +561,95 @@ public sealed class RecommenderTests
             (asked.Count(x => x < 200), asked.Count(x => x is >= 200 and < 300), asked.Count(x => x >= 300)));
     }
 
+    [Fact]
+    public async Task TrackedGamesAreDrawnFromOnlyWhereTooFewAreAppraisedHighestPriorityFirst()
+    {
+        Nothing();
+        IGameEntry[] tracked = [Tracked(10, "Priority one", Tracking.Priority), Tracked(11, "Priority two", Tracking.Priority), Tracked(12, "Tracked", Tracking.Tracked), Tracked(13, "Backburner", Tracking.Backburner)];
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 2), (Appraisal.Love, 0), (Appraisal.Like, 0)] }, tracked, Seed(1, "Best", Appraisal.Favorite));
+
+        List<uint> asked = Asked();
+        Assert.Equal(2, result.SeedCount);
+        Assert.Contains(1u, asked);
+        Assert.Single(asked, x => x is 10 or 11);
+        Assert.DoesNotContain(asked, x => x is 12 or 13);
+    }
+
+    [Fact]
+    public async Task TrackedGamesMakeUpForEveryMissingSeedDownTheLevels()
+    {
+        Nothing();
+        IGameEntry[] tracked = [Tracked(10, "Priority", Tracking.Priority), Tracked(12, "Tracked", Tracking.Tracked), Tracked(13, "Backburner", Tracking.Backburner), Tracked(14, "Other backburner", Tracking.Backburner)];
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 3), (Appraisal.Love, 0), (Appraisal.Like, 0)] }, tracked);
+
+        Assert.Equal(3, result.SeedCount);
+        List<uint> asked = Asked();
+        Assert.Contains(10u, asked);
+        Assert.Contains(12u, asked);
+        Assert.Single(asked, x => x is 13 or 14);
+    }
+
+    [Fact]
+    public async Task TrackedGamesAreNotDrawnFromWhenTheAppraisedOnesFillTheSet()
+    {
+        Nothing();
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 2), (Appraisal.Love, 0), (Appraisal.Like, 0)] },
+            [Tracked(10, "Priority", Tracking.Priority)],
+            [.. Seeds(100, 5, Appraisal.Favorite)]);
+
+        Assert.Equal(2, result.SeedCount);
+        Assert.DoesNotContain(Asked(), x => x == 10);
+    }
+
+    [Fact]
+    public async Task ATrackedSeedWeighsAsItsLevelDoes()
+    {
+        Similar(10, Game(200, "From priority"));
+        Similar(12, Game(201, "From tracked"));
+        Similar(13, Game(202, "From backburner"));
+        IGameEntry[] tracked = [Tracked(13, "Backburner", Tracking.Backburner), Tracked(10, "Priority", Tracking.Priority), Tracked(12, "Tracked", Tracking.Tracked)];
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 3), (Appraisal.Love, 0), (Appraisal.Like, 0)] }, tracked);
+
+        Assert.Equal(["From priority", "From tracked", "From backburner"], result.Games.Select(x => x.Game.Name));
+        Assert.Equal(["Priority"], result.Games[0].SimilarTo);
+    }
+
+    [Fact]
+    public async Task TrackedSeedsAreNotSuggestedAndPassTheFiltersAndTheRemovedAreLeftOut()
+    {
+        choices.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
+        Nothing();
+        Similar(10, Game(100, "New", 1), Game(11, "Other tracked", 1), Game(10, "Itself", 1));
+        IGameEntry[] tracked = [Tracked(10, "Fits", Tracking.Priority, 1), Tracked(11, "Fits too", Tracking.Priority, 1), Tracked(12, "Untagged", Tracking.Priority), Tracked(13, "Removed", Tracking.Priority, 1)];
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 4), (Appraisal.Love, 0), (Appraisal.Like, 0)], Removed = new HashSet<uint> { 13 } }, tracked);
+
+        Assert.Equal([10u, 11u], Asked().Order());
+        Assert.Equal(["New"], result.Games.Select(x => x.Game.Name));
+    }
+
+    [Fact]
+    public async Task AppraisedGamesAreNeverDrawnFromAsTrackedOnes()
+    {
+        Nothing();
+        IGameEntry hated = Tracked(10, "Hated", Tracking.Priority);
+        hated.Appraisal = Appraisal.Hate;
+
+        RecommendationResult result = await RecommendWithTracked(
+            new SeedChoice { Shares = [(Appraisal.Favorite, 2), (Appraisal.Love, 0), (Appraisal.Like, 0)] }, [hated]);
+
+        Assert.Equal(0, result.SeedCount);
+    }
+
     private List<IGameEntry> Seeds(int first, int count, Appraisal appraisal)
         => Enumerable.Range(first, count).Select(x => Seed((uint)x, $"Game {x}", appraisal)).ToList();
 
@@ -574,11 +664,17 @@ public sealed class RecommenderTests
     private Task<RecommendationResult> Recommend(params IGameEntry[] appraised)
         => Recommend(_ => false, appraised);
 
+    private Task<RecommendationResult> RecommendWithTracked(SeedChoice seeds, IGameEntry[] tracked, params IGameEntry[] appraised)
+        => recommender.Recommend(appraised, [], tracked, choices, _ => false, "US", seeds, cancellation: TestContext.Current.CancellationToken);
+
+    private IGameEntry Tracked(uint appId, string name, Tracking tracking, params int[] tagIds)
+        => new GameEntry(appId, Mock.Of<IGameActions>()) { SavedTracking = tracking, Info = Game(appId, name, tagIds) };
+
     private Task<RecommendationResult> Recommend(SeedChoice seeds, params IGameEntry[] appraised)
-        => recommender.Recommend(appraised, [], choices, _ => false, "US", seeds, cancellation: TestContext.Current.CancellationToken);
+        => recommender.Recommend(appraised, [], [], choices, _ => false, "US", seeds, cancellation: TestContext.Current.CancellationToken);
 
     private Task<RecommendationResult> Recommend(Func<uint, bool> isExcluded, params IGameEntry[] appraised)
-        => recommender.Recommend(appraised, [], choices, isExcluded, "US", cancellation: TestContext.Current.CancellationToken);
+        => recommender.Recommend(appraised, [], [], choices, isExcluded, "US", cancellation: TestContext.Current.CancellationToken);
 
     private IGameEntry Seed(uint appId, string name, Appraisal appraisal, params int[] tagIds)
         => new GameEntry(appId, Mock.Of<IGameActions>()) { Appraisal = appraisal, Info = Game(appId, name, tagIds) };

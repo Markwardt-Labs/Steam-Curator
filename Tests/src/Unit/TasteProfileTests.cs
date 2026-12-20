@@ -90,6 +90,67 @@ public sealed class TasteProfileTests
         Assert.Equal(2, profile.Favorites(2).Count);
     }
 
+    [Fact]
+    public void APriorityLeansTheProfileAsALoveDoesAndATrackedGameAsALike()
+    {
+        TasteProfile appraised = new([Entry(1, Appraisal.Love, 10), Entry(2, Appraisal.Like, 20)], []);
+        TasteProfile tracked = new([], [], [Tracked(1, Tracking.Priority, 10), Tracked(2, Tracking.Tracked, 20)]);
+
+        Assert.Equal(appraised.Affinity([10]), tracked.Affinity([10]), 10);
+        Assert.Equal(appraised.Affinity([20]), tracked.Affinity([20]), 10);
+        Assert.True(tracked.Affinity([10]) > tracked.Affinity([20]));
+        Assert.True(tracked.Affinity([20]) > 0);
+    }
+
+    [Fact]
+    public void ABackburnerGameOnlyLeansTheProfileALittle()
+    {
+        TasteProfile profile = new([Entry(1, Appraisal.Love, 10)], [], [Tracked(2, Tracking.Backburner, 20)]);
+
+        Assert.True(profile.Affinity([20]) > 0);
+        Assert.True(profile.Affinity([20]) < profile.Affinity([10]) / 4);
+    }
+
+    [Fact]
+    public void TrackedGamesCountAmongTheTagsLikedGamesShareButBackburnerOnesDoNot()
+    {
+        TasteProfile profile = new(
+            [],
+            [],
+            [Tracked(1, Tracking.Priority, 10), Tracked(2, Tracking.Tracked, 10), Tracked(3, Tracking.Backburner, 30), Tracked(4, Tracking.Backburner, 30), Tracked(5, Tracking.Backburner, 30)]);
+
+        Assert.Equal([10], profile.Favorites(5));
+    }
+
+    [Fact]
+    public void AGameAppraisedAndTrackedCountsOnlyByItsAppraisal()
+    {
+        IGameEntry disliked = Tracked(1, Tracking.Priority, 20);
+        disliked.Appraisal = Appraisal.Dislike;
+        TasteProfile profile = new([Entry(2, Appraisal.Love, 10), disliked], [], [disliked]);
+
+        Assert.True(profile.Aversion([20]) > 0);
+        Assert.Equal(0, profile.Affinity([20]));
+    }
+
+    [Fact]
+    public void TrackedGamesWithoutInformationOrALevelSayNothing()
+    {
+        IGameEntry untracked = Entry(2, null, 20);
+        IGameEntry bare = new GameEntry(3, Mock.Of<IGameActions>()) { SavedTracking = Tracking.Priority };
+        TasteProfile profile = new([Entry(1, Appraisal.Love, 10)], [], [untracked, bare]);
+
+        Assert.Equal(0, profile.Affinity([20]));
+        Assert.True(profile.Affinity([10]) > 0);
+    }
+
+    private IGameEntry Tracked(uint appId, Tracking tracking, params int[] tagIds)
+    {
+        IGameEntry entry = Entry(appId, null, tagIds);
+        entry.SavedTracking = tracking;
+        return entry;
+    }
+
     private IGameEntry Entry(uint appId, Appraisal? appraisal, params int[] tagIds)
         => new GameEntry(appId, Mock.Of<IGameActions>()) { Appraisal = appraisal, Info = new() { AppId = appId, Name = $"Game {appId}", TagIds = tagIds } };
 }

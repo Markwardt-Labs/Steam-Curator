@@ -891,6 +891,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => entries.Values.Where(x => x.IsDismissed && x.Appraisal is null && x.Info is not null).ToList();
 
     /// <inheritdoc />
+    IReadOnlyList<IGameEntry> IRecommendationHost.GetTracked()
+        => entries.Values.Where(x => x.IsTracked && !x.IsDismissed && x.Appraisal is null && x.Info is not null).ToList();
+
+    /// <inheritdoc />
     bool IRecommendationHost.IsExcluded(uint appId)
         => appraisals.ContainsKey(appId) || (entries.TryGetValue(appId, out IGameEntry? entry) && (entry.IsIgnored || entry.IsDismissed || entry.IsTracked));
 

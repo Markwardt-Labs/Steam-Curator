@@ -384,12 +384,17 @@ to return to the games.
   them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
 - The set, the games suggestions are similar to, is by default 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one
   appraisal cannot fill is made up from higher appraisals, the nearest first, and failing those from lower ones. With
-  fewer games to choose from, all are used. The ones taken are drawn at random, with a preference for games that differ
-  from those already taken in their tags. `Seeds` changes the set.
+  fewer appraised games to choose from, the set is made up from your tracked games, those of `Priority` first, then
+  `Tracked`, then `Backburner`, and a wishlisted game counts as `Backburner`. A game you appraised is only ever taken by
+  its appraisal. The ones taken are drawn at random, with a preference for games that differ from those already taken in
+  their tags. `Seeds` changes the set.
 - A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
-  ones, and `Love` for more than `Like`. A game found by the tags you like best, which at least two of your liked games
+  ones, and `Love` for more than `Like`. A tracked game in the set counts as a `Love` if it is a `Priority`, as a `Like` if
+  `Tracked`, and a quarter of that if `Backburner`. A game found by the tags you like best, which at least two of your liked games
   share, counts as one similar to a `Like`, and says `Has tags you like`.
-- Games whose tags are like those of your liked games rank higher. Those more like what you rated `Dislike` or `Hate`,
+- Games whose tags are like those of your liked games rank higher. Games you track without appraising them count among
+  the liked ones: a `Priority` as a `Love`, `Tracked` as a `Like` and `Backburner` only a little, so that a long wishlist
+  does not outweigh what you appraised. Those more like what you rated `Dislike` or `Hate`,
   or dismissed without rating, than like what you like rank lower, `Hate` counting for more than `Dislike`, and
   dismissing for less. Tags that liked and disliked games share count for nothing.
 - Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.

@@ -3,10 +3,11 @@
 ## Flow
 
 1. Take the appraised games, reading store information for any that lack it, since filtering by tag or type
-   needs it, and the games dismissed without an appraisal that the information is known of.
-2. Build a taste profile from their tags: what the liked games have in common, and what the disliked and dismissed ones do.
+   needs it, the games dismissed without an appraisal and those tracked without one, where the information is known of.
+2. Build a taste profile from their tags: what the liked and tracked games have in common, and what the disliked and dismissed ones do.
 3. Take the seeds: the games the user added, always, and then, at random from the games appraised Like or higher that pass
-   the tag and type filters and are not removed, by default 12 Favorite, 6 Love and 4 Like. A shortfall is filled from the nearest higher appraisals and then the nearest lower, once every
+   the tag and type filters and are not removed, by default 12 Favorite, 6 Love and 4 Like. Any of those that the appraised
+   games cannot fill is drawn from the tracked games, Priority first. A shortfall is filled from the nearest higher appraisals and then the nearest lower, once every
    appraisal has had its own share. Games are drawn in a random order, and each is chosen from the next few for
    being least like those already chosen. Nothing is remembered of earlier runs.
 4. Ask the store for the released games similar to each seed, requiring the included tags, unless the same was read
@@ -58,6 +59,11 @@
   that adding a game never costs another its place. They weigh as their appraisal does, and as a Like when they have
   none or a lower one. A removed game is only left out of the draw: it still counts in the taste profile and is still
   not suggested if appraised. The choice is kept until sign out, like the recommendation filters, and is not saved.
+- Tracking is a weaker verdict than an appraisal, so a tracked game counts only without one. In the taste profile a Priority
+  weighs 2 as a Love does, Tracked 1 as a Like does and Backburner 0.1, small because a wishlist is long and its games are
+  only wanted. Backburner games do not count among the tags that liked games share, which choose what is searched for by tag.
+  As seeds, tracked games only make up what the appraised ones cannot, so appraisals stay the voice that decides, and weigh 2, 1
+  and 0.25. Wishlisted games are Backburner, as everywhere in the app.
 - Dislike and Hate keep a game from being suggested, and count against games with tags like theirs, but a list of games
   similar to them is not read.
 - Owned games can be suggested, being no less worth recommending for it; appraised, dismissed and tracked ones never

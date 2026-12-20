@@ -19,6 +19,8 @@ public sealed class RecommendationsTests
 
         test.Add(200, "Like added", tags: 1);
         test.Add(201, "Also like added", tags: 1);
+        test.Add(210, "Tracked seed", tags: 1);
+        test.Add(211, "Found from tracked", tags: 1);
         test.Appraisals[1] = Appraisal.Favorite;
         test.Appraisals[3] = Appraisal.Dislike;
         test.Ignored.Add(2);
@@ -245,6 +247,22 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task TrackedGamesAreDrawnFromWhenTooFewAreAppraisedAndAreNotSuggested()
+    {
+        test.Tracked[210] = Tracking.Priority;
+        test.Similar[210] = [211, 210];
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+
+        IGameCard found = recommendations.Page.Cards.Single(x => x.Entry.AppId == 211);
+        Assert.Equal("Similar to Tracked seed", found.Note);
+        Assert.DoesNotContain(recommendations.Page.Cards, x => x.Entry.AppId == 210);
+        test.Store.Verify(x => x.GetSimilar(210, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task SaysWhenNoAppraisedGamePassesTheFilters()
     {
         await Open();
@@ -252,7 +270,7 @@ public sealed class RecommendationsTests
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
-        Assert.Equal("No game appraised Like or higher passes these filters.", recommendations.Message);
+        Assert.Equal("No game appraised Like or higher, and no tracked game, passes these filters.", recommendations.Message);
         Assert.Empty(recommendations.Page.Cards);
     }
 
