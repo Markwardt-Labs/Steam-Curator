@@ -12,6 +12,9 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <summary>Gets whether the card is only the game's poster, rather than its details.</summary>
     bool IsPoster { get; }
 
+    /// <summary>Gets or sets whether the card is the first of a section of the grid, which is set apart from the cards before it.</summary>
+    bool StartsSection { get; set; }
+
     /// <summary>Gets whether the store's description and pictures have been asked for.</summary>
     bool IsDescribed { get; }
 
@@ -74,6 +77,10 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
 
     /// <inheritdoc />
     public bool IsPoster => isPoster;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool StartsSection { get; set; }
 
     /// <inheritdoc />
     public bool IsDescribed { get; private set; }

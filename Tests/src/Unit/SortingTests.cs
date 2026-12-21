@@ -26,6 +26,37 @@ public sealed class SortingTests
         library = test.Create();
     }
 
+    [Fact]
+    public async Task SortingByAppraisalStartsASectionAtEachLevelAndOtherSortsHaveNone()
+    {
+        await OpenWishlist();
+        Assert.All(library.Page.Cards, x => Assert.False(x.StartsSection));
+
+        Sort("Appraisal");
+
+        Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], library.Page.Cards.Select(x => x.Entry.Name));
+        Assert.Equal([false, true, true, true, false], library.Page.Cards.Select(x => x.StartsSection));
+
+        Sort("Rating");
+
+        Assert.All(library.Page.Cards, x => Assert.False(x.StartsSection));
+    }
+
+    [Fact]
+    public async Task SortingByTrackingStartsASectionAtEachLevel()
+    {
+        test.Tracked[3] = Tracking.Priority;
+        test.Tracked[1] = Tracking.Tracked;
+        test.Tracked[4] = Tracking.Priority;
+        await Open();
+        library.Show(GameOwnership.Priority | GameOwnership.Tracked | GameOwnership.Backburner);
+
+        Sort("Tracking");
+
+        Assert.Equal([Tracking.Priority, Tracking.Priority, Tracking.Tracked, Tracking.Backburner, Tracking.Backburner], library.Page.Cards.Select(x => x.Entry.Tracking));
+        Assert.Equal([false, false, true, true, false], library.Page.Cards.Select(x => x.StartsSection));
+    }
+
     [Theory]
     [InlineData("Appraisal", "Beta,Alpha,Gamma,Delta,Epsilon")]
     [InlineData("Rating", "Gamma,Delta,Beta,Alpha,Epsilon")]

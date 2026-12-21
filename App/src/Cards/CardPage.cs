@@ -16,6 +16,12 @@ internal interface ICardPage : INotifyPropertyChanged
     ICardRows Rows { get; }
 
     /// <summary>
+    /// Gets or sets what puts a game in a section of the grid, or null for no sections. A card whose game is in another section than the
+    /// card before it starts one, which the grid sets apart. Sections are only ever told apart, so they are expected to follow one another.
+    /// </summary>
+    Func<IGameEntry, object?>? SectionOf { get; set; }
+
+    /// <summary>
     /// Gets or sets whether cards give their games' details, rather than only their posters. Changing it makes the cards
     /// anew, starting again with the first rows.
     /// </summary>
@@ -81,6 +87,17 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public ICardRows Rows { get; } = new CardRows();
 
     /// <inheritdoc />
+    public Func<IGameEntry, object?>? SectionOf
+    {
+        get;
+        set
+        {
+            field = value;
+            Divide(Cards);
+        }
+    }
+
+    /// <inheritdoc />
     public bool IsDetailed
     {
         get;
@@ -134,6 +151,8 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
             card.Release();
         }
 
+        Divide(wanted);
+
         // Replacing abandons what was being read, so the cards it keeps are asked about again.
         Describe(isReplaced ? wanted : added);
     }
@@ -157,6 +176,14 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
         Rows.Restart();
         Show([], country, true);
         known.Clear();
+    }
+
+    private void Divide(IReadOnlyList<IGameCard> cards)
+    {
+        for (int i = 0; i < cards.Count; i++)
+        {
+            cards[i].StartsSection = i > 0 && SectionOf is Func<IGameEntry, object?> sectionOf && !Equals(sectionOf(cards[i].Entry), sectionOf(cards[i - 1].Entry));
+        }
     }
 
     private void Reconcile(List<IGameCard> wanted)

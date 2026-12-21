@@ -1847,6 +1847,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             Page.Rows.Restart();
         }
 
+        // Set apart by what the games are sorted by, so that the levels of an appraisal or of tracking do not run together.
+        Page.SectionOf = Sort.Value switch
+        {
+            GameSort.Appraisal => x => x.Appraisal,
+            GameSort.Tracking => x => x.Tracking,
+            _ => null
+        };
         Page.Show(Games.Take(Page.Rows.Count).Select(x => (x, string.Empty)).ToList(), country, isReplaced);
     }
 

@@ -14,11 +14,41 @@ internal sealed class CardGrid : Panel
     private readonly double posterWidth = 160;
     private readonly double posterScale = 1.5;
     private readonly double spacing = 12;
+    private readonly double sectionSpacing = 32;
+    private readonly double separatorThickness = 2;
+    private readonly List<Border> bars = [];
+
+    /// <summary>Defines the attached property of a card that is the first of a section, which starts a row set apart by a bar.</summary>
+    public static readonly AttachedProperty<bool> StartsSectionProperty = AvaloniaProperty.RegisterAttached<CardGrid, Control, bool>("StartsSection");
+
+    /// <summary>Defines <see cref="SeparatorBrush"/>.</summary>
+    public static readonly StyledProperty<IBrush?> SeparatorBrushProperty = AvaloniaProperty.Register<CardGrid, IBrush?>(nameof(SeparatorBrush));
 
     static CardGrid()
     {
         AffectsMeasure<CardGrid>(IsDetailedProperty);
+        AffectsArrange<CardGrid>(SeparatorBrushProperty);
+        StartsSectionProperty.Changed.AddClassHandler<Control>((control, _) => (control.GetVisualParent() as CardGrid)?.InvalidateMeasure());
     }
+
+    /// <summary>Gets or sets the colour of the bars between sections.</summary>
+    public IBrush? SeparatorBrush
+    {
+        get => GetValue(SeparatorBrushProperty);
+        set => SetValue(SeparatorBrushProperty, value);
+    }
+
+    /// <summary>Gets whether a card is the first of a section.</summary>
+    /// <param name="card">The card.</param>
+    /// <returns>Whether it starts a row of its own, set apart from those before it.</returns>
+    public static bool GetStartsSection(Control card)
+        => card.GetValue(StartsSectionProperty);
+
+    /// <summary>Sets whether a card is the first of a section.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="value">Whether it is.</param>
+    public static void SetStartsSection(Control card, bool value)
+        => card.SetValue(StartsSectionProperty, value);
 
     /// <summary>Gets or sets whether the cards give details, rather than being posters alone.</summary>
     public bool IsDetailed
@@ -39,17 +69,17 @@ internal sealed class CardGrid : Panel
         double width = double.IsInfinity(availableSize.Width) ? detailedWidth : availableSize.Width;
         (int columns, double columnWidth, double _) = Columns(width);
         double height = 0;
-        foreach (Control[] row in Children.Chunk(columns))
+        foreach ((Control[] row, bool startsSection) in Rows(columns))
         {
             foreach (Control card in row)
             {
                 card.Measure(new(columnWidth, double.PositiveInfinity));
             }
 
-            height += row.Max(x => x.DesiredSize.Height) + spacing;
+            height += Gap(height, startsSection) + row.Max(x => x.DesiredSize.Height);
         }
 
-        return new(width, Math.Max(0, height - spacing));
+        return new(width, height);
     }
 
     /// <inheritdoc />
@@ -59,8 +89,16 @@ internal sealed class CardGrid : Panel
         double top = 0;
         double previous = 0;
         double last = 0;
-        foreach (Control[] row in Children.Chunk(columns))
+        List<double> lines = [];
+        foreach ((Control[] row, bool startsSection) in Rows(columns))
         {
+            double gap = Gap(top, startsSection);
+            if (top > 0 && startsSection)
+            {
+                lines.Add(top + (gap / 2));
+            }
+
+            top += gap;
             previous = last;
             last = top;
             double height = row.Max(x => x.DesiredSize.Height);
@@ -69,12 +107,72 @@ internal sealed class CardGrid : Panel
                 row[i].Arrange(new(left + (i * (columnWidth + spacing)), top, columnWidth, height));
             }
 
-            top += height + spacing;
+            top += height;
         }
 
         ColumnCount = columns;
         SecondToLastRowTop = previous;
+        Separate(lines, finalSize.Width);
         return finalSize;
+    }
+
+    // The bars are visuals of the grid alone, after the cards, which the panel keeps at the positions of its children.
+    private void Separate(List<double> lines, double width)
+    {
+        while (bars.Count < lines.Count)
+        {
+            Border bar = new() { IsHitTestVisible = false, Height = separatorThickness };
+            bars.Add(bar);
+            VisualChildren.Add(bar);
+        }
+
+        while (bars.Count > lines.Count)
+        {
+            VisualChildren.Remove(bars[^1]);
+            bars.RemoveAt(bars.Count - 1);
+        }
+
+        for (int i = 0; i < bars.Count; i++)
+        {
+            bars[i].Background = SeparatorBrush;
+            bars[i].Measure(new(width, separatorThickness));
+            bars[i].Arrange(new(0, lines[i] - (separatorThickness / 2), width, separatorThickness));
+        }
+    }
+
+    // Nothing comes before the first row, and a row that starts a section is set well apart from the one before it.
+    private double Gap(double top, bool startsSection)
+        => top == 0 ? 0 : startsSection ? sectionSpacing : spacing;
+
+    // Cards fill a row, which a card that starts a section leaves unfinished.
+    private List<(Control[] Cards, bool StartsSection)> Rows(int columns)
+    {
+        List<(Control[] Cards, bool StartsSection)> rows = [];
+        List<Control> row = [];
+        bool startsSection = false;
+        foreach (Control card in Children)
+        {
+            bool starts = GetStartsSection(card);
+            if (row.Count > 0 && (row.Count == columns || starts))
+            {
+                rows.Add(([.. row], startsSection));
+                row.Clear();
+            }
+
+            if (row.Count == 0)
+            {
+                startsSection = starts;
+            }
+
+            row.Add(card);
+        }
+
+        if (row.Count > 0)
+        {
+            rows.Add(([.. row], startsSection));
+        }
+
+        return rows;
     }
 
     private (int Count, double Width, double Left) Columns(double width)
