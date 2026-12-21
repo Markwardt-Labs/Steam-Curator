@@ -163,6 +163,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | `Type` | Types to require or hide | |
 | `Appraisal` | Lowest and highest appraisal | Each appraisal on its own |
 | `Rating` | Lowest and highest percentage of positive reviews | `60%+`, `70%+`, `80%+`, `90%+` |
+| `Review Count` | Fewest and most reviews | `10+`, `100+`, `1k+`, `10k+` |
 | `Release Date` | Earliest and latest release date | `This Year`, `This Month`, `This Week`, `Upcoming` |
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
 | `Custom Tags` | Your own tags to require or hide | |
@@ -175,7 +176,8 @@ what is chosen in it even while closed. Those below `Sort` filter:
   released, among those the other `+` ones allow. `−` on it hides them, on the store too.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
-  `Appraisal`, unreviewed ones by `Rating`, and ones without a date or price by `Release Date` or `Price`.
+  `Appraisal`, unreviewed ones by `Rating` or `Review Count`, and ones without a date or price by `Release Date` or `Price`.
+- Review counts are whole numbers, and `k` stands for a thousand: `2.5k` is 2500.
 - Dates and the year, month and week shortcuts show released games only. `Upcoming` shows only games yet to be
   released. A picked date and a shortcut replace each other. Weeks start as your system's calendar has them.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
@@ -190,7 +192,7 @@ read further as you scroll down. Also:
 - Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
-  by the app, as are `Rating`, `Release Date` and `Price`.
+  by the app, as are `Rating`, `Review Count`, `Release Date` and `Price`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.

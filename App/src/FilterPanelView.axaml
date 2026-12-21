@@ -132,6 +132,28 @@
         </StackPanel>
       </Expander>
 
+      <Expander Name="ReviewCountSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="REVIEW COUNT" />
+            <TextBlock Classes="summary" Text="{Binding ReviewCount.Summary}" ToolTip.Tip="{Binding ReviewCount.Summary}"
+                       IsVisible="{Binding ReviewCount.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="ReviewCountShortcuts" ItemsSource="{Binding ReviewCount.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <TextBox Name="ReviewCountMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding ReviewCount.IsMinimumInvalid}"
+                     AutomationProperties.Name="Fewest reviews" PlaceholderText="Any Count" Text="{Binding ReviewCount.MinimumText}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <TextBox Name="ReviewCountMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding ReviewCount.IsMaximumInvalid}"
+                     AutomationProperties.Name="Most reviews" PlaceholderText="Any Count" Text="{Binding ReviewCount.MaximumText}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
       <Expander Name="ReleaseSection" Classes="filter">
         <Expander.Header>
           <StackPanel Margin="0,4">

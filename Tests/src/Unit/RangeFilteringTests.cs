@@ -70,6 +70,47 @@ public sealed class RangeFilteringTests
     }
 
     [Fact]
+    public async Task ListsAreFilteredByTheNumberOfReviews()
+    {
+        await OpenWishlist();
+
+        Press(library.ReviewCount, "1k+");
+        Assert.Equal(["Gamma", "Delta"], Names());
+        Assert.Equal(2, library.ChosenFilterCount);
+
+        library.ReviewCount.MaximumText = "4k";
+        Assert.Empty(Names());
+
+        library.ReviewCount.MaximumText = string.Empty;
+        Press(library.ReviewCount, "1k+");
+        Press(library.ReviewCount, "10+");
+        Assert.Equal(["Gamma", "Delta", "Beta", "Alpha"], Names());
+
+        Press(library.Rating, "90%+");
+        Assert.Equal(3, library.ChosenFilterCount);
+        Assert.Equal(["Gamma", "Delta", "Beta"], Names());
+
+        library.ClearFilters();
+        Assert.Equal(0, library.ChosenFilterCount);
+        Assert.False(library.ReviewCount.IsActive);
+        Assert.Equal(string.Empty, library.ReviewCount.MinimumText);
+    }
+
+    [Fact]
+    public async Task AllGamesLeaveOutTheReviewCountHereToo()
+    {
+        Find(4, 1, 2, 3, 4);
+        await Open();
+        queries.Clear();
+
+        Press(library.ReviewCount, "1k+");
+        await library.Searching;
+
+        Assert.Equal(["Gamma", "Delta"], Names());
+        Assert.Equal(100, Assert.Single(queries).Count);
+    }
+
+    [Fact]
     public async Task AppraisingAGameKeepsItsRowUntilTheListIsRebuilt()
     {
         await OpenWishlist();

@@ -24,6 +24,9 @@ internal interface IFilterChoices
     /// <summary>Gets the filter on the percentage of positive reviews.</summary>
     IRangeFilter Rating { get; }
 
+    /// <summary>Gets the filter on the number of reviews.</summary>
+    IRangeFilter ReviewCount { get; }
+
     /// <summary>Gets the release date filter.</summary>
     IReleaseFilter Release { get; }
 

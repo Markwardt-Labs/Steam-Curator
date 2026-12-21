@@ -312,14 +312,14 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([false, true, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
         Dispatcher.UIThread.RunJobs();
 
-        TextBlock summary = sections[6].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
+        TextBlock summary = sections[7].GetVisualDescendants().OfType<TextBlock>().Single(x => x.Text == "Upcoming");
         Assert.True(summary.IsEffectivelyVisible);
         Assert.True(summary.Bounds.Width > 0);
         window.Close();
@@ -378,6 +378,42 @@ public sealed class LibraryViewTests
         Assert.Equal("lots", maximum.Text);
         Assert.Contains("invalid", maximum.Classes);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ReviewCountShortcutsAndTypedBoundsFilterTheList()
+    {
+        Open();
+        Show(GameOwnership.Backburner);
+        FilterPanelView filters = Find<FilterPanelView>("Filters");
+        Expand(filters, "ReviewCountSection");
+        List<Button> chips = filters.FindControl<ItemsControl>("ReviewCountShortcuts")!.GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal(["10+", "100+", "1k+", "10k+"], chips.Select(x => x.Content));
+        TextBox minimum = filters.FindControl<TextBox>("ReviewCountMinimumBox")!;
+        TextBox maximum = filters.FindControl<TextBox>("ReviewCountMaximumBox")!;
+        Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+
+        Click(chips[2]);
+
+        Assert.Empty(library.Games);
+        Assert.Contains("active", chips[2].Classes);
+        Assert.Equal("1000", minimum.Text);
+
+        minimum.Text = "1k";
+        Dispatcher.UIThread.RunJobs();
+        maximum.Text = "lots";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Contains("invalid", maximum.Classes);
+        Assert.DoesNotContain("invalid", minimum.Classes);
+        Assert.Contains("active", chips[2].Classes);
+
+        minimum.Text = "100";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        Assert.Contains("active", chips[1].Classes);
         window.Close();
     }
 

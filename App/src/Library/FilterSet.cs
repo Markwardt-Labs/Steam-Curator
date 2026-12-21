@@ -39,6 +39,9 @@ internal sealed record FilterSet
     /// <summary>Gets the percentage of positive reviews games may have.</summary>
     public NumberRange Rating { get; init; } = new();
 
+    /// <summary>Gets the number of reviews games may have.</summary>
+    public NumberRange ReviewCount { get; init; } = new();
+
     /// <summary>Gets when games may have been released.</summary>
     public ReleaseWindow Release { get; init; } = new();
 
@@ -48,10 +51,10 @@ internal sealed record FilterSet
     /// <summary>Gets whether nothing is filtered or ordered by.</summary>
     public bool IsEmpty => Sort == GameSort.Default && IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0
         && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
-        && Appraisals.IsEmpty && Rating.IsEmpty && Release.IsEmpty && Price.IsEmpty;
+        && Appraisals.IsEmpty && Rating.IsEmpty && ReviewCount.IsEmpty && Release.IsEmpty && Price.IsEmpty;
 
     /// <summary>Gets whether nothing is missing, as JSON can put a null wherever the types say there is none.</summary>
-    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, Release: not null, Price: not null }
+    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, ReviewCount: not null, Release: not null, Price: not null }
         && IncludedTags.Concat(ExcludedTags).All(x => x is { Name: not null });
 
     /// <summary>Takes down what has been chosen of everything a view keeps.</summary>
@@ -76,6 +79,7 @@ internal sealed record FilterSet
             ExcludedTraits = choices.Traits.Excluded,
             Appraisals = choices.Appraisals.Value,
             Rating = choices.Rating.Value,
+            ReviewCount = choices.ReviewCount.Value,
             Release = choices.Release.Value,
             Price = choices.Price.Value
         };
@@ -96,6 +100,7 @@ internal sealed record FilterSet
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
         choices.Appraisals.Choose(Appraisals);
         choices.Rating.Choose(Rating);
+        choices.ReviewCount.Choose(ReviewCount);
         choices.Release.Choose(Release);
         choices.Price.Choose(Price);
     }
@@ -115,7 +120,7 @@ internal sealed record FilterSet
             && Same(choices.Tags.Included, IncludedTags.Select(x => x.Id)) && Same(choices.Tags.Excluded, ExcludedTags.Select(x => x.Id))
             && Same(choices.CustomTags.Included, IncludedCustomTags.Where(choices.CustomTags.IsKnown))
             && Same(choices.CustomTags.Excluded, ExcludedCustomTags.Where(choices.CustomTags.IsKnown))
-            && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.Release.Value == Release && choices.Price.Value == Price;
+            && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.ReviewCount.Value == ReviewCount && choices.Release.Value == Release && choices.Price.Value == Price;
 
     private bool Same(IEnumerable<int> chosen, IEnumerable<int> kept)
         => chosen.Order().SequenceEqual(kept.Order());

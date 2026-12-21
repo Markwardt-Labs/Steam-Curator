@@ -27,7 +27,7 @@ earlier versions saved, to be brought in.
 `IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is and `IsDetailed` whether
 its cards are detailed or posters; the games and the recommendations each have their own. The filters of the games are
 `IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
-for, and an `IChoiceFilter` each for appraisal, rating, release date and price. With the `ISortChoice` that orders
+for, and an `IChoiceFilter` each for appraisal, rating, review count, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
 them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
 questions as an `IViewPrompt`. `IRecommendations` holds the seeds the recommendations are drawn from as `IRecommendationSeeds`, with an `ISeedCount` for each

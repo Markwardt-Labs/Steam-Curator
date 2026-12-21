@@ -53,6 +53,7 @@ public sealed class ViewStoreTests : IDisposable
             Sort = GameSort.ReleaseDate,
             Appraisals = new() { Minimum = Appraisal.Like },
             Rating = new() { Minimum = 70, Maximum = 90 },
+            ReviewCount = new() { Minimum = 100, Maximum = 5000 },
             Release = new() { From = new(2020, 1, 2), To = new(2021, 3, 4) },
             Price = new() { Maximum = 9.99m }
         };
@@ -64,6 +65,7 @@ public sealed class ViewStoreTests : IDisposable
         Assert.Equal(filters.Sort, saved.Sort);
         Assert.Equal(filters.Appraisals, saved.Appraisals);
         Assert.Equal(filters.Rating, saved.Rating);
+        Assert.Equal(filters.ReviewCount, saved.ReviewCount);
         Assert.Equal(filters.Release, saved.Release);
         Assert.Equal(filters.Price, saved.Price);
         Assert.Equal(ReleasePeriod.Upcoming, (await store.Load("other", TestContext.Current.CancellationToken)).Default.Release.Period);
@@ -124,6 +126,7 @@ public sealed class ViewStoreTests : IDisposable
     [InlineData("""{"user":{"Default":{"IncludedTags":null}}}""")]
     [InlineData("""{"user":{"Default":{"Appraisals":null}}}""")]
     [InlineData("""{"user":{"Default":{"Rating":null}}}""")]
+    [InlineData("""{"user":{"Default":{"ReviewCount":null}}}""")]
     [InlineData("""{"user":{"Default":{"Release":null}}}""")]
     [InlineData("""{"user":{"Default":{"ExcludedTags":[null]}}}""")]
     [InlineData("""{"user":{"Default":{"IncludedCustomTags":null}}}""")]

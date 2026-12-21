@@ -97,7 +97,7 @@ of 2.3, and the first six in 1.3 instead of 2.5, with all 24 taking as long as b
 time was no quicker for the first and made all 24 over half as long again, and asking the store
 about each game separately would have added a request and its wait to every card.
 
-Excluded types and statuses and the rating, release date and price limits are applied to search
+Excluded types and statuses and the rating, review count, release date and price limits are applied to search
 results on this machine, since the store search cannot do them. The store is therefore asked for more until the rows
 wanted are full. Such filters can leave very few games, so one reading stops after 10 requests and the user chooses
 whether to go on, rather than reading the whole store and being throttled; for the same reason, reaching the end does

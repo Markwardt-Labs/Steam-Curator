@@ -215,6 +215,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Appraisals.Changed += Apply;
         Rating = new RatingFilter();
         Rating.Changed += Apply;
+        ReviewCount = new ReviewCountFilter();
+        ReviewCount.Changed += Apply;
         Release = new ReleaseFilter();
         Release.Changed += Apply;
         Price = new PriceFilter();
@@ -291,6 +293,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public IRangeFilter Rating { get; }
+
+    /// <inheritdoc />
+    public IRangeFilter ReviewCount { get; }
 
     /// <inheritdoc />
     public IReleaseFilter Release { get; }
@@ -420,7 +425,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
-        + new[] { Appraisals.IsActive, Rating.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
+        + new[] { Appraisals.IsActive, Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
     private bool IsByLastPlayed => IncludedKinds != GameOwnership.None
@@ -430,7 +435,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private GameOwnership IncludedKinds => Ownership.Included & ~GameOwnership.Unreleased;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
-    private bool IsSiftedHere => Rating.IsActive || Release.IsActive || Price.IsActive;
+    private bool IsSiftedHere => Rating.IsActive || ReviewCount.IsActive || Release.IsActive || Price.IsActive;
 
     private DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
@@ -485,6 +490,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Traits.Reset();
         Appraisals.Reset();
         Rating.Reset();
+        ReviewCount.Reset();
         Release.Reset();
         Price.Reset();
         Recommendations.Page.IsDetailed = true;
@@ -1692,7 +1698,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Appraisals.Value.Contains(entry.Appraisal);
 
     private bool PassesRanges(StoreGame? game)
-        => Rating.Value.Contains(game?.ReviewPercent) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);
+        => Rating.Value.Contains(game?.ReviewPercent) && ReviewCount.Value.Contains(game?.ReviewCount) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);
 
     // Which games lead the search results. A game kept in the list stays on the side of the store's matches it was on, unless
     // a change of the user's has made the order lead with it.

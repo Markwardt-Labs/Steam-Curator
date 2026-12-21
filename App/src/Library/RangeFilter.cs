@@ -109,8 +109,11 @@ internal abstract class RangeFilter : ChoiceFilter<NumberRange>, IRangeFilter
         maximumText = Value.Maximum?.ToString("0.##", CultureInfo.CurrentCulture) ?? string.Empty;
     }
 
+    /// <summary>Reads a number typed with its unit.</summary>
+    /// <param name="text">What was typed.</param>
+    /// <returns>The number, or null if it is not one that can be filtered by.</returns>
     // Thousands separators are not accepted, so that a decimal comma typed where a point is meant is not read as one.
-    private decimal? Parse(string text)
+    protected virtual decimal? Parse(string text)
         => decimal.TryParse(
             text.Replace(Unit, string.Empty),
             NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
