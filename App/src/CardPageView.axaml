@@ -76,25 +76,6 @@
                     </MenuItem>
                     <MenuItem Header="No appraisal" Command="{Binding Entry.AppraiseCommand}" />
                   </MenuItem>
-                  <MenuItem Header="Track" IsEnabled="{Binding Entry.CanTrack}">
-                    <MenuItem Header="Priority" Command="{Binding Entry.TrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}">
-                      <MenuItem.Icon>
-                        <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Priority}}" />
-                      </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Tracked" Command="{Binding Entry.TrackCommand}" CommandParameter="{x:Static app:Tracking.Tracked}">
-                      <MenuItem.Icon>
-                        <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}" />
-                      </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Backburner" Command="{Binding Entry.TrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}">
-                      <MenuItem.Icon>
-                        <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Backburner}}" />
-                      </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="No tracking" Command="{Binding Entry.TrackCommand}" />
-                    <MenuItem Header="{Binding Entry.DismissActionText}" Command="{Binding Entry.ToggleDismissCommand}" />
-                  </MenuItem>
                   <MenuItem Header="Tag" ItemsSource="{Binding Entry.CustomTagToggles}" IsEnabled="{Binding Entry.CanTag}">
                     <MenuItem.ItemContainerTheme>
                       <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="app:ICustomTagToggle">
@@ -110,6 +91,33 @@
                         </Grid>
                       </DataTemplate>
                     </MenuItem.ItemTemplate>
+                  </MenuItem>
+                  <Separator />
+                  <MenuItem Header="Prioritize" Command="{Binding Entry.ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Priority}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Track" Command="{Binding Entry.ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Tracked}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Backburn" Command="{Binding Entry.ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Backburner}}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator />
+                  <MenuItem Header="Dismiss" Command="{Binding Entry.ToggleDismissCommand}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.IsOnlyDismissed}" />
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="Expel" Command="{Binding Entry.ToggleExpelCommand}">
+                    <MenuItem.Icon>
+                      <TextBlock Text="✓" IsVisible="{Binding Entry.IsExpelled}" />
+                    </MenuItem.Icon>
                   </MenuItem>
                 </MenuFlyout>
               </Border.ContextFlyout>

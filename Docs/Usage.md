@@ -45,7 +45,8 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise`, `Track`, which also holds `Dismiss` or `Undismiss`, and `Tag`. The information screen has buttons to appraise and track, the tracking one holding `Dismiss` too.
+press the Menu key: the menu has `Appraise` and `Tag`, then `Prioritize`, `Track` and `Backburn`, then `Dismiss` and `Expel`, each group set apart.
+Choosing one the game already has, marked with a tick, takes it away. The information screen has buttons to appraise and track, the tracking one holding the same last two groups.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
 other is a loading block, which cannot be clicked, until everything on it has arrived. Cards fill from the top of
@@ -306,7 +307,7 @@ owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
-game and a grey crossed circle a dismissed one. A violet clock, furthest left, marks a game the store says is not
+game, a grey crossed circle a dismissed one and a red one an expelled one. A violet clock, furthest left, marks a game the store says is not
 released yet.
 
 A game with playtime shows the hours played in a dark pill in the card's top left corner, rounded to the nearest hour
@@ -335,21 +336,26 @@ Your appraisal decides whether a game is ignored on your Steam account:
 
 ## Dismissing
 
-`Dismiss`, in the `Track` submenu of a game's card menu and in the menu of the tracking button on its information
+`Dismiss`, in a game's card menu and in the menu of the tracking button on its information
 screen, says a game does not interest you, whether or not you have appraised it. It is saved on this machine as dismissed, the game
 is ignored on your Steam account, and tracking stops, taking it off the wishlist if you do not own it. A game that is
 ignored on Steam and has no appraisal also counts as dismissed, wherever it was ignored. `+` on `Dismissed` under `Tracking`
-lists these games. `Undismiss` in the same places, shown while a game is dismissed, forgets the dismissal and stops
+lists these games, expelled ones too. Choosing `Dismiss` again, while a game is dismissed and so ticked, forgets the dismissal and stops
 ignoring the game, except one with a `Dislike` or `Hate` appraisal, which that appraisal keeps ignored. The tracking button reads `Dismissed` and is
 highlighted while a game is dismissed.
 
-Tracking a dismissed game, at any level, brings it back, as `Undismiss` does. A game ignored for its `Dislike` or `Hate`
+`Expel` is a stronger dismissal, for games you want nothing like. It does everything `Dismiss` does, and the game is
+ticked under `Expel` instead. A game is either dismissed or expelled, so choosing one while the other is ticked changes it, with
+no change to Steam, and choosing `Expel` again forgets it as `Dismiss` does. The card marks it with a red crossed circle and the tracking button reads `Expelled`.
+Recommendations take more from an expelled game's tags than from a dismissed one's, and never suggest either.
+
+Tracking a dismissed or expelled game, at any level, brings it back. A game ignored for its `Dislike` or `Hate`
 appraisal alone is not dismissed, and tracking it leaves it ignored.
 
 Appraising a dismissed game keeps it dismissed, with the appraisal. Dismissed games are never recommended.
 A tracked game whose wishlist entry cannot be removed is not dismissed. Dismissing is saved before Steam is asked to
 ignore the game, so a game Steam will not ignore, such as one that has left the store, is still dismissed, and a message says
-that Steam did not ignore it. `Undismiss` of a game with no appraisal is refused while Steam still ignores it, since
+that Steam did not ignore it. Bringing back a game with no appraisal is refused while Steam still ignores it, since
 that is what makes it dismissed; with an appraisal, the game is brought back and a message says that Steam still ignores it.
 
 Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
@@ -401,7 +407,7 @@ to return to the games.
 - Each tag leans toward liked or disliked by how your games with it compare with your average game. Games whose tags
   lean toward liked rank higher, and games whose tags lean away rank lower. A `Favorite` counts for more than a `Love`,
   and a `Love` for more than a `Like`, so a tag your favorites have leans toward liked even if you only rated games well. `Hate` counts
-  for more than `Dislike`, and dismissing without rating for less. Games you track without appraising them count too: a
+  for more than `Dislike`, expelling without rating for more than a `Dislike` but less than a `Hate`, and dismissing without rating for less. Games you track without appraising them count too: a
   `Priority` as a `Love`, `Tracked` as a `Like`, and `Backburner` as a slight lean toward liked, so that a long wishlist
   does not outweigh what you appraised. A game's first tags count most, and a tag seen in few games leans little.
 - Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
@@ -448,14 +454,14 @@ heading says `Learned`, or how many tags are pinned, such as `2 Liked, 1 Dislike
 
 ## Tracking
 
-`Track` in a card's menu, or the tracking button on the information screen, says a game is one you are interested in,
-and how much: `Priority` for those you want to get to soon, `Backburner` for those that can wait and `Tracked` for those in between. `No tracking` stops
-tracking it, and choosing another level changes it. `+` on a level under `Tracking` lists the games tracked at it,
+`Prioritize`, `Track` and `Backburn` in a card's menu, or in the tracking button on the information screen, say a game is one you are interested in,
+and how much: `Priority` for those you want to get to soon, `Backburner` for those that can wait and `Tracked` for those in between. Choosing the level
+a game has, which is ticked, stops tracking it, and choosing another level changes it. `+` on a level under `Tracking` lists the games tracked at it,
 and `+` on all three lists every tracked game. A game's menu ticks its level, and the button shows it, coloured by it.
 
 A game you do not own is also put on your Steam wishlist when you track it, and taken off it when you untrack it,
 right away. Games you own, which Steam does not wishlist, are only tracked in this app. Games already on your
-wishlist count as tracked on the `Backburner`, so `No tracking` takes one off the wishlist. There is no other way to change the
+wishlist count as tracked on the `Backburner`, so choosing `Backburn` again takes one off the wishlist. There is no other way to change the
 wishlist from the app. A game you untrack, or whose appraisal no longer passes the filter, stays on screen until
 you change filters or leave the list.
 
@@ -463,7 +469,7 @@ A change that moves a game in the order, such as appraising or tracking it under
 moves its card to the new place right away, even if the game no longer passes the filters. When the games come from
 the store, an appraised or tracked game moves up among your own games at the top.
 
-A tracked game's card shows a mark in its corner, and the `Appraise`, `Track` and `Tag` submenus tick what the game has.
+A tracked game's card shows a mark in its corner, and the `Appraise` and `Tag` submenus and the tracking and dismissing choices tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
 Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No appraisal` leaves tracking as it

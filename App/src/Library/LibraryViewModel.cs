@@ -137,7 +137,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly HashSet<uint> described = [];
     private readonly Dictionary<uint, bool> wishlistChanges = [];
     private readonly Dictionary<uint, bool> ignoreChanges = [];
-    private readonly HashSet<uint> dismissed = [];
+    private readonly Dictionary<uint, Dismissal> dismissed = [];
 
     // The games of this machine that the shown search results are led by.
     private HashSet<IGameEntry> leading = [];
@@ -686,7 +686,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             : appraisal is not null || previous is Appraisal.Dislike or Appraisal.Hate ? false : null;
 
         // A game that was only dismissed by being ignored is saved as dismissed, for the appraisal not to end that.
-        if (wasDismissed && appraisal is not null && !await SaveDismissal(entry, true, "Not appraised. "))
+        if (wasDismissed && appraisal is not null && !entry.IsDismissalSaved && !await SaveDismissal(entry, Dismissal.Dismissed, "Not appraised. "))
         {
             return;
         }
@@ -713,16 +713,39 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
-        if (entry.IsDismissed)
+        if (entry.IsDismissed && !entry.IsExpelled)
         {
             await Undismiss(entry, "Still dismissed. ");
             return;
         }
 
+        await Dismiss(entry, Dismissal.Dismissed, "Not dismissed. ");
+    }
+
+    /// <inheritdoc />
+    public async Task ToggleExpelled(IGameEntry entry)
+    {
+        if (!IsEditable || !areTrackedLoaded)
+        {
+            return;
+        }
+
+        if (entry.IsExpelled)
+        {
+            await Undismiss(entry, "Still expelled. ");
+            return;
+        }
+
+        await Dismiss(entry, Dismissal.Expelled, "Not expelled. ");
+    }
+
+    // Dismisses a game that is not, or changes how much, and has Steam ignore it.
+    private async Task Dismiss(IGameEntry entry, Dismissal level, string failure)
+    {
         // A game that is no interest is no longer one the user tracks.
         if (entry.IsTracked)
         {
-            await SetTracked(entry, null, "Not dismissed. ");
+            await SetTracked(entry, null, failure);
             if (entry.IsTracked)
             {
                 return;
@@ -730,9 +753,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         // Saved first and Steam asked after: a game the store has no page for, which it will not ignore, can still be dismissed.
-        if (await SaveDismissal(entry, true, "Not dismissed. ") && !entry.IsIgnored)
+        if (await SaveDismissal(entry, level, failure) && !entry.IsIgnored)
         {
-            await Settle(entry, true, "Dismissed here, but Steam did not ignore it. ");
+            await Settle(entry, true, level == Dismissal.Expelled ? "Expelled here, but Steam did not ignore it. " : "Dismissed here, but Steam did not ignore it. ");
         }
     }
 
@@ -749,13 +772,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             }
         }
 
-        await SaveDismissal(entry, false, failure);
+        await SaveDismissal(entry, null, failure);
     }
 
-    // Records that a game is dismissed or is not, telling whether that holds when it returns.
-    private async Task<bool> SaveDismissal(IGameEntry entry, bool isDismissed, string failure)
+    // Records how a game is dismissed, or that it is not, telling whether that holds when it returns.
+    private async Task<bool> SaveDismissal(IGameEntry entry, Dismissal? level, string failure)
     {
-        if (entry.IsDismissalSaved == isDismissed || session is not SteamSession current || !areTrackedLoaded)
+        if ((entry.IsDismissalSaved == (level is not null) && entry.IsExpelledSaved == (level == Dismissal.Expelled)) || session is not SteamSession current || !areTrackedLoaded)
         {
             return true;
         }
@@ -763,19 +786,20 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CancellationToken cancellation = lifetime.Token;
         try
         {
-            await dismissalStore.Set(current.AccountName, entry.AppId, isDismissed, cancellation);
+            await dismissalStore.Set(current.AccountName, entry.AppId, level, cancellation);
             cancellation.ThrowIfCancellationRequested();
             kept.Add(entry.AppId);
-            if (isDismissed)
+            if (level is Dismissal saved)
             {
-                dismissed.Add(entry.AppId);
+                dismissed[entry.AppId] = saved;
             }
             else
             {
                 dismissed.Remove(entry.AppId);
             }
 
-            entry.IsDismissalSaved = isDismissed;
+            entry.IsExpelledSaved = level == Dismissal.Expelled;
+            entry.IsDismissalSaved = level is not null;
             Sync();
             return true;
         }
@@ -1168,14 +1192,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         try
         {
             IReadOnlyDictionary<uint, Tracking> saved = await trackedStore.Load(current.AccountName, cancellation);
-            IReadOnlySet<uint> savedDismissals = await dismissalStore.Load(current.AccountName, cancellation);
+            IReadOnlyDictionary<uint, Dismissal> savedDismissals = await dismissalStore.Load(current.AccountName, cancellation);
             cancellation.ThrowIfCancellationRequested();
             areTrackedLoaded = true;
             dismissed.Clear();
-            foreach (uint appId in savedDismissals)
+            foreach ((uint appId, Dismissal level) in savedDismissals)
             {
-                dismissed.Add(appId);
-                Entry(appId).IsDismissalSaved = true;
+                dismissed[appId] = level;
+                IGameEntry entry = Entry(appId);
+                entry.IsExpelledSaved = level == Dismissal.Expelled;
+                entry.IsDismissalSaved = true;
             }
 
             tracked.Clear();
@@ -1531,7 +1557,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 CanAppraise = areAppraisalsLoaded,
                 CanTrack = areTrackedLoaded,
                 SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
-                IsDismissalSaved = dismissed.Contains(appId),
+                IsDismissalSaved = dismissed.ContainsKey(appId),
+                IsExpelledSaved = dismissed.TryGetValue(appId, out Dismissal dismissal) && dismissal == Dismissal.Expelled,
                 CanTag = TagEditor.IsLoaded,
                 CanUseSteam = installation.IsFound,
                 Installed = installation.Games.GetValueOrDefault(appId),

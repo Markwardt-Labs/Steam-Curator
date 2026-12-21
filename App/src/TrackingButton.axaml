@@ -10,12 +10,32 @@
           Content="{Binding TrackText}" IsEnabled="{Binding CanTrack}" ToolTip.Tip="How you track it">
     <Button.Flyout>
       <MenuFlyout>
-        <MenuItem Header="Priority" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}" />
-        <MenuItem Header="Tracked" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Tracked}" />
-        <MenuItem Header="Backburner" Command="{Binding TrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}" />
+        <MenuItem Header="Prioritize" Command="{Binding ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Priority}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Priority}}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Track" Command="{Binding ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Tracked}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Backburn" Command="{Binding ToggleTrackCommand}" CommandParameter="{x:Static app:Tracking.Backburner}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Backburner}}" />
+          </MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="No tracking" Command="{Binding TrackCommand}" />
-        <MenuItem Header="{Binding DismissActionText}" Command="{Binding ToggleDismissCommand}" />
+        <MenuItem Header="Dismiss" Command="{Binding ToggleDismissCommand}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding IsOnlyDismissed}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Expel" Command="{Binding ToggleExpelCommand}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding IsExpelled}" />
+          </MenuItem.Icon>
+        </MenuItem>
       </MenuFlyout>
     </Button.Flyout>
   </Button>

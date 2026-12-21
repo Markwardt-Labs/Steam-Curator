@@ -72,17 +72,19 @@ internal sealed class TestLibrary
                 return Task.CompletedTask;
             });
         DismissalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => new HashSet<uint>(Dismissed));
-        DismissalStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .Returns((string _, uint appId, bool isDismissed, CancellationToken _) =>
+            .ReturnsAsync(() => Dismissed.ToDictionary(x => x, _ => Dismissal.Dismissed).Concat(Expelled.ToDictionary(x => x, _ => Dismissal.Expelled)).ToDictionary());
+        DismissalStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<Dismissal?>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, uint appId, Dismissal? dismissal, CancellationToken _) =>
             {
-                if (isDismissed)
+                Dismissed.Remove(appId);
+                Expelled.Remove(appId);
+                if (dismissal == Dismissal.Dismissed)
                 {
                     Dismissed.Add(appId);
                 }
-                else
+                else if (dismissal == Dismissal.Expelled)
                 {
-                    Dismissed.Remove(appId);
+                    Expelled.Add(appId);
                 }
 
                 return Task.CompletedTask;
@@ -166,6 +168,9 @@ internal sealed class TestLibrary
 
     /// <summary>Gets the games saved as dismissed.</summary>
     public HashSet<uint> Dismissed { get; } = [];
+
+    /// <summary>Gets the games the dismissed games file holds as expelled.</summary>
+    public HashSet<uint> Expelled { get; } = [];
 
     /// <summary>Gets how the games saved as tracked are tracked, by application id.</summary>
     public Dictionary<uint, Tracking> Tracked { get; } = [];

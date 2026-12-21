@@ -256,6 +256,26 @@ public sealed class TasteProfileTests
         Assert.Empty(profile.Favorites(3));
     }
 
+    [Fact]
+    public void AnExpelledGameCountsMoreAgainstItsTagsThanADismissedOne()
+    {
+        IGameEntry[] expelled = [Entry(3, null, 21), Entry(4, null, 21)];
+        foreach (IGameEntry game in expelled)
+        {
+            game.IsDismissalSaved = true;
+            game.IsExpelledSaved = true;
+        }
+
+        TasteProfile profile = new(
+            [Entry(1, Appraisal.Love, 10), Entry(2, Appraisal.Love, 10), Entry(5, Appraisal.Love, 10), Entry(6, Appraisal.Love, 10)],
+            [Entry(7, null, 20), Entry(8, null, 20), .. expelled]);
+
+        IReadOnlyList<TagLean> disliked = profile.Strongest(false, 10);
+
+        Assert.Equal([21, 20], disliked.Select(x => x.TagId));
+        Assert.True(disliked[0].Weight < disliked[1].Weight);
+    }
+
     private IGameEntry Tracked(uint appId, Tracking tracking, params int[] tagIds)
     {
         IGameEntry entry = Entry(appId, null, tagIds);

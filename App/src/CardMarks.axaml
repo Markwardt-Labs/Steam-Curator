@@ -25,8 +25,13 @@
       <Path Width="16" Height="16" Fill="#6FA8DC" Data="M3,2 H7 V14 H3 Z M9,2 H13 V14 H9 Z" />
     </Border>
     <Border Name="DismissedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
-            IsVisible="{Binding IsDismissed}" ToolTip.Tip="Dismissed" AutomationProperties.Name="Dismissed">
+            IsVisible="{Binding IsOnlyDismissed}" ToolTip.Tip="Dismissed" AutomationProperties.Name="Dismissed">
       <Path Width="16" Height="16" Stroke="#A7AEB8" StrokeThickness="2"
+            Data="M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M3.4,12.6 L12.6,3.4" />
+    </Border>
+    <Border Name="ExpelledMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding IsExpelled}" ToolTip.Tip="Expelled" AutomationProperties.Name="Expelled">
+      <Path Width="16" Height="16" Stroke="#E06C75" StrokeThickness="2.5"
             Data="M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M3.4,12.6 L12.6,3.4" />
     </Border>
     <app:AppraisalMark DataContext="{Binding}" />

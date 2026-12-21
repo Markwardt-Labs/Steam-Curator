@@ -1044,7 +1044,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersToAppraiseTrackAndTagWithDismissingAmongTheTracking()
+    public void RightClickingACardOffersToAppraiseTagTrackDismissAndExpelInSections()
     {
         Open();
         Show(GameOwnership.Backburner);
@@ -1054,45 +1054,63 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().Where(x => x.IsVisible).ToList();
-        Assert.Equal(["Appraise", "Track", "Tag"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Tag", "Prioritize", "Track", "Backburn", "Dismiss", "Expel"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
+        Assert.Equal(
+            ["Appraise", "Tag", "-", "Prioritize", "Track", "Backburn", "-", "Dismiss", "Expel"],
+            menu.Items.OfType<Control>().Where(x => x.IsVisible).Select(x => x is Separator ? "-" : (string)((MenuItem)x).Header!));
+        List<MenuItem> marked = [.. items.Skip(2)];
+        List<string?> Ticked()
+            => [.. marked.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => (string?)x.Header)];
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
         Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
-        List<MenuItem> levels = OpenSubmenu(items[1]);
-        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking", "Dismiss"], levels.Select(x => x.Header));
-        Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Choose(levels[0]);
+        Assert.Equal(["Backburn"], Ticked());
+        Choose(items[2]);
         test.TrackedStore.Verify(x => x.Set("user", 2, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal(["Priority"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Assert.Equal(["Prioritize"], Ticked());
         Choose(appraisals[1]);
 
         // Appraising a tracked game untracks it.
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
-        Assert.DoesNotContain(levels, x => x.Icon is TextBlock { IsVisible: true });
+        Assert.Empty(Ticked());
 
         // Only the appraisal the game has is ticked, and an appraised game can be dismissed.
         Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Assert.True(levels[4].IsVisible);
-        Assert.Equal("Dismiss", levels[4].Header);
         Choose(appraisals[5]);
         Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
-        Assert.True(levels[4].IsVisible);
-        Choose(levels[4]);
+        Choose(items[5]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Undismiss", levels[4].Header);
-        Choose(levels[0]);
+        Assert.Equal(["Dismiss"], Ticked());
+
+        // Tracking a dismissed game brings it back, and choosing what is ticked takes it away.
+        Choose(items[2]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, false, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Dismiss", levels[4].Header);
-        Assert.Equal(["Priority"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Choose(levels[4]);
-        Assert.Equal("Undismiss", levels[4].Header);
-        Assert.DoesNotContain(levels, x => x.Icon is TextBlock { IsVisible: true });
-        Choose(levels[4]);
-        Assert.Equal("Dismiss", levels[4].Header);
+        Assert.Equal(["Prioritize"], Ticked());
+        Choose(items[2]);
+        test.TrackedStore.Verify(x => x.Set("user", 2, null, It.IsAny<CancellationToken>()));
+        Assert.Empty(Ticked());
+        Choose(items[3]);
+        Assert.Equal(["Track"], Ticked());
+        Choose(items[5]);
+        Assert.Equal(["Dismiss"], Ticked());
+        Choose(items[5]);
+        Assert.Empty(Ticked());
+
+        // Expelling is dismissing more, and moves between the two.
+        Choose(items[6]);
+        Assert.Equal(["Expel"], Ticked());
+        Choose(items[5]);
+        Assert.Equal(["Dismiss"], Ticked());
+        Choose(items[6]);
+        Assert.Equal(["Expel"], Ticked());
+        Assert.Contains(2u, test.Expelled);
+        Choose(items[6]);
+        Assert.Empty(Ticked());
+        Assert.Empty(test.Expelled);
         Choose(appraisals[4]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();
@@ -1120,10 +1138,9 @@ public sealed class LibraryViewTests
         MenuFlyout menu = RightClick(Cards().First());
 
         Assert.True(menu.IsOpen);
-        MenuItem track = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Track"));
-        List<MenuItem> levels = OpenSubmenu(track);
+        List<MenuItem> levels = menu.Items.OfType<MenuItem>().Where(x => x.Header is "Prioritize" or "Track" or "Backburn").ToList();
         Choose(levels[2]);
-        Assert.Equal(["Backburner"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
+        Assert.Equal(["Backburn"], levels.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
         test.TrackedStore.Verify(x => x.Set("user", It.IsAny<uint>(), Tracking.Backburner, It.IsAny<CancellationToken>()), Times.Once);
         test.Account.Verify(x => x.SetWishlisted(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);

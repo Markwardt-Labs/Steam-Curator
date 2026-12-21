@@ -56,6 +56,7 @@ internal sealed class TasteProfile : ITasteProfile
     private readonly (Appraisal Appraisal, double Weight)[] likes = [(Appraisal.Favorite, 3), (Appraisal.Love, 2), (Appraisal.Like, 1)];
     private readonly (Appraisal Appraisal, double Weight)[] dislikes = [(Appraisal.Dislike, 1), (Appraisal.Hate, 2)];
     private readonly double dismissalWeight = 0.5;
+    private readonly double expulsionWeight = 1.5;
 
     // Tracking leans a profile the way an appraisal does: a priority as a Love, a tracked game as a Like and a backburner game only a little.
     private readonly (Tracking Tracking, double Weight, bool IsEvidence)[] trackings = [(Tracking.Priority, 2, true), (Tracking.Tracked, 1, true), (Tracking.Backburner, 0.1, false)];
@@ -93,7 +94,7 @@ internal sealed class TasteProfile : ITasteProfile
             }
         }
 
-        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -dismissalWeight, true, false)));
+        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -(x.IsExpelled ? expulsionWeight : dismissalWeight), true, false)));
 
         // An appraisal says more than tracking, so a game with one counts only by it.
         foreach (IGameEntry entry in (tracked ?? []).Where(x => x.Appraisal is null && x.Info is { TagIds.Count: > 0 }))

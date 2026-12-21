@@ -21,6 +21,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets whether the user has dismissed the game, as saved. It is independent of the appraisal and of Steam's ignored games.</summary>
     bool IsDismissalSaved { get; set; }
 
+    /// <summary>Gets or sets whether the user has expelled the game, as saved, which is a dismissal that says more. A game saved as expelled is also saved as dismissed.</summary>
+    bool IsExpelledSaved { get; set; }
+
     /// <summary>Gets or sets how the user tracks the game by their own record, or null if they have not, whatever the wishlist says.</summary>
     Tracking? SavedTracking { get; set; }
 
@@ -153,8 +156,11 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether the game is dismissed: saved as dismissed, or else ignored on Steam and without an appraisal.</summary>
     bool IsDismissed { get; }
 
-    /// <summary>Gets what choosing to dismiss the game from a menu does.</summary>
-    string DismissActionText { get; }
+    /// <summary>Gets whether the game is expelled, which is dismissed with strong disinterest.</summary>
+    bool IsExpelled { get; }
+
+    /// <summary>Gets whether the game is dismissed but not expelled.</summary>
+    bool IsOnlyDismissed { get; }
 
     /// <summary>Gets the label of the appraisal button.</summary>
     string AppraisalText { get; }
@@ -171,8 +177,14 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the command that tracks the game at the level it is given, or stops tracking it if it is given none.</summary>
     IAsyncRelayCommand<Tracking?> TrackCommand { get; }
 
-    /// <summary>Gets the command that dismisses the game, which stops tracking it, or brings it back if it is dismissed.</summary>
+    /// <summary>Gets the command that tracks the game at the level it is given, or stops tracking it if it is already tracked at that level.</summary>
+    IAsyncRelayCommand<Tracking> ToggleTrackCommand { get; }
+
+    /// <summary>Gets the command that dismisses the game, which stops tracking it, or brings it back if it is only dismissed.</summary>
     IAsyncRelayCommand ToggleDismissCommand { get; }
+
+    /// <summary>Gets the command that expels the game, which stops tracking it, or brings it back if it is expelled.</summary>
+    IAsyncRelayCommand ToggleExpelCommand { get; }
 
     /// <summary>Gets the command that shows the game's information screen.</summary>
     IRelayCommand OpenCommand { get; }
@@ -203,7 +215,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         AppId = appId;
         this.actions = actions;
         TrackCommand = new AsyncRelayCommand<Tracking?>(tracking => actions.Track(this, tracking), _ => CanEdit && CanTrack);
+        ToggleTrackCommand = new AsyncRelayCommand<Tracking>(tracking => actions.Track(this, Tracking == tracking ? null : tracking), _ => CanEdit && CanTrack);
         ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanTrack);
+        ToggleExpelCommand = new AsyncRelayCommand(() => actions.ToggleExpelled(this), () => CanEdit && CanTrack);
         OpenCommand = new RelayCommand(() => actions.Open(this));
         LaunchCommand = new AsyncRelayCommand(() => actions.Steam(this, IsInstalled ? SteamAction.Play : SteamAction.Install), () => CanLaunch);
         SteamCommand = new AsyncRelayCommand<SteamAction>(action => actions.Steam(this, action), _ => CanUseSteam);
@@ -232,6 +246,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     /// <inheritdoc />
     [ObservableProperty]
     public partial bool IsDismissalSaved { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool IsExpelledSaved { get; set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -380,13 +398,16 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public string LaunchText => IsInstalled ? "Play" : "Install";
 
     /// <inheritdoc />
-    public string TrackText => Tracking?.ToString() ?? (IsDismissed ? "Dismissed" : "Track");
+    public string TrackText => Tracking?.ToString() ?? (IsExpelled ? "Expelled" : IsDismissed ? "Dismissed" : "Track");
 
     /// <inheritdoc />
     public bool IsDismissed => IsDismissalSaved || (IsIgnored && Appraisal is null);
 
     /// <inheritdoc />
-    public string DismissActionText => IsDismissed ? "Undismiss" : "Dismiss";
+    public bool IsExpelled => IsExpelledSaved && IsDismissed;
+
+    /// <inheritdoc />
+    public bool IsOnlyDismissed => IsDismissed && !IsExpelled;
 
     /// <inheritdoc />
     public string AppraisalText => Appraisal?.ToString() ?? "Appraise";
@@ -404,7 +425,13 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public IAsyncRelayCommand<Tracking?> TrackCommand { get; }
 
     /// <inheritdoc />
+    public IAsyncRelayCommand<Tracking> ToggleTrackCommand { get; }
+
+    /// <inheritdoc />
     public IAsyncRelayCommand ToggleDismissCommand { get; }
+
+    /// <inheritdoc />
+    public IAsyncRelayCommand ToggleExpelCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand OpenCommand { get; }
@@ -436,10 +463,12 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     private void NotifyDismissal()
     {
         OnPropertyChanged(nameof(IsDismissed));
-        OnPropertyChanged(nameof(DismissActionText));
+        OnPropertyChanged(nameof(IsExpelled));
+        OnPropertyChanged(nameof(IsOnlyDismissed));
         OnPropertyChanged(nameof(TrackText));
         OnPropertyChanged(nameof(Ownership));
         ToggleDismissCommand.NotifyCanExecuteChanged();
+        ToggleExpelCommand.NotifyCanExecuteChanged();
     }
 
     private bool Has(GameTraits trait)
@@ -483,6 +512,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     partial void OnIsDismissalSavedChanged(bool value)
         => NotifyDismissal();
 
+    partial void OnIsExpelledSavedChanged(bool value)
+        => NotifyDismissal();
+
     partial void OnAppraisalChanged(Appraisal? value)
     {
         OnPropertyChanged(nameof(AppraisalText));
@@ -495,14 +527,16 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         => AppraiseCommand.NotifyCanExecuteChanged();
 
     partial void OnCanEditChanged(bool value)
-    {
-        TrackCommand.NotifyCanExecuteChanged();
-        ToggleDismissCommand.NotifyCanExecuteChanged();
-    }
+        => NotifyCommands();
 
     partial void OnCanTrackChanged(bool value)
+        => NotifyCommands();
+
+    private void NotifyCommands()
     {
         TrackCommand.NotifyCanExecuteChanged();
+        ToggleTrackCommand.NotifyCanExecuteChanged();
         ToggleDismissCommand.NotifyCanExecuteChanged();
+        ToggleExpelCommand.NotifyCanExecuteChanged();
     }
 }

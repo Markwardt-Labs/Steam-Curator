@@ -111,7 +111,7 @@ public sealed class RecommendationViewTests
         Button track = details.FindControl<TrackingButton>("DetailsTracking")!.FindControl<Button>("Choose")!;
         Click(track);
         MenuFlyout levels = Assert.IsType<MenuFlyout>(track.Flyout);
-        MenuItem priority = levels.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Priority"));
+        MenuItem priority = levels.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Prioritize"));
         priority.Command!.Execute(priority.CommandParameter);
         levels.Hide();
 

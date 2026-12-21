@@ -248,14 +248,14 @@ public sealed class MediaViewerTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(choose.Flyout);
         MenuItem dismiss = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Dismiss");
         Assert.True(dismiss.IsVisible);
-        Assert.Equal(["Priority", "Tracked", "Backburner", "No tracking", "Dismiss"], menu.Items.OfType<MenuItem>().Select(x => x.Header));
+        Assert.Equal(["Prioritize", "Track", "Backburn", "Dismiss", "Expel"], menu.Items.OfType<MenuItem>().Select(x => x.Header));
 
         dismiss.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal("Dismissed", choose.Content);
         Assert.Contains("dismissed", choose.Classes);
-        Assert.Equal("Undismiss", dismiss.Header);
+        Assert.True(dismiss.Icon is TextBlock { IsVisible: true });
 
         dismiss.Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
@@ -265,7 +265,7 @@ public sealed class MediaViewerTests
         library.Games[0].AppraiseCommand.Execute(Appraisal.Like);
         Dispatcher.UIThread.RunJobs();
         Assert.True(dismiss.IsVisible);
-        Assert.Equal("Dismiss", dismiss.Header);
+        Assert.False(dismiss.Icon is TextBlock { IsVisible: true });
         menu.Hide();
         window.Close();
     }

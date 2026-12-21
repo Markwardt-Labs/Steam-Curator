@@ -41,7 +41,7 @@
   outweigh having more of them. A game found by tags is worth one weight of 1, as a Like is.
 - The taste profile gives each tag a signed lean: the sum over games of the verdict's distance from the average verdict,
   times the tag's share of the game, over the shares' total plus 3 (so one game says little). A verdict is Favorite +3,
-  Love +2, Like +1, Dislike -1, Hate -2, dismissed -0.5, and tracked Priority +2, Tracked +1. Measuring from the average
+  Love +2, Like +1, Dislike -1, Hate -2, dismissed -0.5, expelled -1.5, and tracked Priority +2, Tracked +1. Measuring from the average
   is what lets a user who only rates games well still show a taste: a tag of their favorites leans up and one of
   their likes leans down. A game's top five tags count, each 0.4 as much as the one before, shares summing to one per game.
   A Backburner game is a fixed +0.1 lean outside the average, since a wishlist is long and would drag it down and

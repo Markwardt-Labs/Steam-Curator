@@ -182,7 +182,7 @@ Steam and the appraisal say: a game is dismissed when it is saved so, or else wh
 which keeps what was ignored before the status existed or on Steam itself. Dismissing ignores the game on Steam as well, after it is saved, so that a game Steam will not ignore can still be dismissed. Dislike
 and Hate ignore a game, and the other choices, removing a Dislike or Hate included, stop it, unless the game is
 dismissed. Dismissing is a choice of its own, kept with the tracking ones since it is their opposite, so that it is
-a filter choice like the others rather than a list. Tracking and dismissing undo each other, so no game is both. Dismissed games are not listed among the appraised ones and need not be:
+a filter choice like the others rather than a list. Expelling is a second level of dismissing, saved apart from it, which behaves the same everywhere but for saying more of the user's taste: it is a filter choice with dismissed, and weighs 1.5 against 0.5 in the taste profile. Tracking and dismissing undo each other, so no game is both. Dismissed games are not listed among the appraised ones and need not be:
 the games shown by default are those the user has appraised.
 
 This happens as part of the user's own choice, never to what is merely read: applying it to saved appraisals or to

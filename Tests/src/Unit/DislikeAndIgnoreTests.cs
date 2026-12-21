@@ -108,7 +108,7 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         IGameEntry game = await Open();
-        test.DismissalStore.Setup(x => x.Set("user", 1, true, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Dismissed, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
 
         await Appraise(game, "Like");
 
@@ -125,7 +125,6 @@ public sealed class DislikeAndIgnoreTests
 
         Assert.True(game.IsDismissed);
         Assert.False(game.IsIgnored);
-        Assert.Equal("Undismiss", game.DismissActionText);
 
         await game.ToggleDismissCommand.ExecuteAsync(null);
 
@@ -169,7 +168,6 @@ public sealed class DislikeAndIgnoreTests
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(game.IsDismissed);
-        Assert.Equal("Undismiss", game.DismissActionText);
         Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
         Assert.Equal([1u], test.Dismissed);
         Assert.True(game.ToggleDismissCommand.CanExecute(null));
@@ -191,7 +189,6 @@ public sealed class DislikeAndIgnoreTests
         Assert.True(game.IsDismissed);
         Assert.Equal(appraisal, game.Appraisal?.ToString());
         Assert.Equal([1u], test.Dismissed);
-        Assert.Equal("Undismiss", game.DismissActionText);
         Assert.Null(library.ErrorMessage);
     }
 
@@ -270,7 +267,6 @@ public sealed class DislikeAndIgnoreTests
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsDismissed);
-        Assert.Equal("Dismiss", game.DismissActionText);
         Assert.Empty(test.Dismissed);
     }
 
@@ -398,7 +394,7 @@ public sealed class DislikeAndIgnoreTests
     public async Task ADismissalThatCannotBeSavedDoesNotAskSteamToIgnoreTheGame()
     {
         IGameEntry game = await Open();
-        test.DismissalStore.Setup(x => x.Set("user", 1, true, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Dismissed, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
 
         await game.ToggleDismissCommand.ExecuteAsync(null);
 

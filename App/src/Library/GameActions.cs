@@ -29,11 +29,19 @@ internal interface IGameActions
 
     /// <summary>
     /// Dismisses a game, appraised or not, by saving it as dismissed and ignoring it on Steam, which also stops tracking it, or
-    /// brings it back if it is dismissed. A Dislike or Hate stays ignored when brought back, as the appraisal ignores it.
+    /// brings it back if it is dismissed. An expelled game becomes only dismissed. A Dislike or Hate stays ignored when brought back, as the appraisal ignores it.
     /// </summary>
     /// <param name="entry">The game.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleDismissed(IGameEntry entry);
+
+    /// <summary>
+    /// Expels a game, which is dismissing it for good, saying more of the user's taste, or, if it is expelled, brings it back. A game that is
+    /// only dismissed is expelled, and an expelled one is made only dismissed by dismissing it.
+    /// </summary>
+    /// <param name="entry">The game.</param>
+    /// <returns>A task that completes when the change has been made or has failed.</returns>
+    Task ToggleExpelled(IGameEntry entry);
 
     /// <summary>Gets what the game's menu of custom tags offers: each tag, to give or take away, and making a new one.</summary>
     /// <param name="entry">The game.</param>
