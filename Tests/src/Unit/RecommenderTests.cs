@@ -357,6 +357,40 @@ public sealed class RecommenderTests
     }
 
     [Fact]
+    public async Task APinnedTagIsSearchedByEvenWhenNoGamesShareIt()
+    {
+        Nothing();
+        Similar(1, Game(100, "Similar", 1));
+        Search([]);
+
+        await recommender.Recommend(
+            [Seed(1, "A", Appraisal.Favorite, 1), Seed(2, "B", Appraisal.Favorite, 2)], [], [], choices, _ => false, "US", pinnedTags: new Dictionary<int, bool> { [2] = true, [7] = true }, cancellation: TestContext.Current.CancellationToken);
+
+        store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.IncludedTags.Order().SequenceEqual(new[] { 2, 7 })), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TheResultNamesTheTagsTheGamesLeanTowardAndAwayFromAndThoseThatArePinned()
+    {
+        Nothing();
+        List<IGameEntry> appraised =
+        [
+            Seed(1, "A", Appraisal.Favorite, 1),
+            Seed(2, "B", Appraisal.Favorite, 1),
+            Seed(3, "C", Appraisal.Dislike, 2),
+            Seed(4, "D", Appraisal.Dislike, 2)
+        ];
+
+        RecommendationResult result = await recommender.Recommend(
+            appraised, [], [], choices, _ => false, "US", pinnedTags: new Dictionary<int, bool> { [7] = true }, cancellation: TestContext.Current.CancellationToken);
+
+        Assert.Equal([1, 7], result.LikedTags.Select(x => x.TagId).Order());
+        Assert.Equal([2], result.DislikedTags.Select(x => x.TagId));
+        Assert.True(result.LikedTags.Single(x => x.TagId == 7).IsPinned);
+        Assert.False(result.LikedTags.Single(x => x.TagId == 1).IsPinned);
+    }
+
+    [Fact]
     public async Task AFailedTagSearchLeavesTheSuggestionsIncomplete()
     {
         Nothing();

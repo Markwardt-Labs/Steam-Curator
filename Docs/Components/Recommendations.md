@@ -4,7 +4,7 @@
 
 1. Take the appraised games, reading store information for any that lack it, since filtering by tag or type
    needs it, the games dismissed without an appraisal and those tracked without one, where the information is known of.
-2. Build a taste profile from their tags: what the liked and tracked games have in common, and what the disliked and dismissed ones do.
+2. Build a taste profile from their tags: for each tag, whether the games with it are better or worse than the user's average game.
 3. Take the seeds: the games the user added, always, and then, at random from the games appraised Like or higher that pass
    the tag and type filters and are not removed, by default 12 Favorite, 6 Love and 4 Like. Any of those that the appraised
    games cannot fill is drawn from the tracked games, Priority first. A shortfall is filled from the nearest higher appraisals and then the nearest lower, once every
@@ -36,11 +36,21 @@
 - A suggestion's similarity adds, for each seed that lists it, the seed's weight (Favorite 4, Love 2, Like 1). A
   quarter of that fades with its position in the list: enough to order games with the same matches, too little to
   outweigh having more of them. A game found by tags is worth one weight of 1, as a Like is.
-- The taste profile treats a game's foremost tags as worth more, and tags found in few of the user's games as worth
-  more than those found in many. A game's affinity, how like the liked profile its tags are, raises its score by up to
-  half. Its aversion, how like the disliked and dismissed profile, lowers it by up to 40% of how far it exceeds the
-  affinity, so tags that liked and disliked games share count for nothing. Hate counts twice a Dislike, and a
-  dismissal half.
+- The taste profile gives each tag a signed lean: the sum over games of the verdict's distance from the average verdict,
+  times the tag's share of the game, over the shares' total plus 3 (so one game says little). A verdict is Favorite +3,
+  Love +2, Like +1, Dislike -1, Hate -2, dismissed -0.5, and tracked Priority +2, Tracked +1. Measuring from the average
+  is what lets a user who only rates games well still show a taste: a tag of their favorites leans up and one of
+  their likes leans down. A game's top five tags count, each 0.4 as much as the one before, shares summing to one per game.
+  A Backburner game is a fixed +0.1 lean outside the average, since a wishlist is long and would drag it down and
+  make its tags look disliked. A game's lean is its tags' leans weighted by share; four times that, clamped to 0..1,
+  raises its score by up to half as its affinity, and the same below zero as its aversion lowers it by up to 40% of how
+  far it exceeds the affinity. This replaced comparing a game's tags with a liked and a disliked profile as vectors: on
+  the author's own appraisals, held out one at a time, it ranked a liked game above a disliked one 67% of the time against
+  62%, and rank-correlated with the verdict at 0.33 against 0.19, and it held across a wide range of settings.
+- A pinned tag leans 0.3, as strongly as the strongest learned tags, replacing what was learned. Liked pins come first
+  among the tags searched for. Tags that lean down are not left out of that search, only ranked last, so a small profile
+  still has tags to search by. The cosine comparison of tag vectors survives only as the likeness of two games, which
+  spreads the seeds.
 - Games Steam lists as similar to many games are often just well known. Once eight lists have been kept, a game in all
   of them loses 40% of its score, in proportion to how many it is in. The lists counted are those not narrowed by tags,
   across the account's recent runs.
@@ -59,8 +69,11 @@
   that adding a game never costs another its place. They weigh as their appraisal does, and as a Like when they have
   none or a lower one. A removed game is only left out of the draw: it still counts in the taste profile and is still
   not suggested if appraised. The choice is kept until sign out, like the recommendation filters, and is not saved.
+- The taste is shown read only, with pins as the one way to change it, rather than letting the user set a weight per tag: the
+  learned leans are many and small, and pinning is the rare correction of a tag the games misjudge. The lists name only
+  tags in two or more games, as one game's tag is noise. Pins are kept until sign out, not saved, as the seeds are.
 - Tracking is a weaker verdict than an appraisal, so a tracked game counts only without one. In the taste profile a Priority
-  weighs 2 as a Love does, Tracked 1 as a Like does and Backburner 0.1, small because a wishlist is long and its games are
+  counts as a Love, Tracked as a Like and Backburner as the slight lean above, small because a wishlist is long and its games are
   only wanted. Backburner games do not count among the tags that liked games share, which choose what is searched for by tag.
   As seeds, tracked games only make up what the appraised ones cannot, so appraisals stay the voice that decides, and weigh 2, 1
   and 0.25. Wishlisted games are Backburner, as everywhere in the app.

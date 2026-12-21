@@ -1332,6 +1332,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         storeTags = tags;
         Tags.SetTags(tags);
         Recommendations.Filters.Tags.SetTags(tags);
+        Recommendations.Taste.SetTags(tags);
         foreach (IGameEntry entry in entries.Values)
         {
             entry.RefreshTags();

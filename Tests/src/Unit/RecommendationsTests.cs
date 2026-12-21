@@ -464,6 +464,58 @@ public sealed class RecommendationsTests
         Assert.True(card.IsLoading);
     }
 
+    [Fact]
+    public async Task HasATasteThatNamesTagsPinsThemAndNotesWhenTheyChange()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        IRecommendationTaste taste = recommendations.Taste;
+
+        taste.Search = "puz";
+        taste.Matches[0].LikeCommand.Execute(null);
+
+        Assert.False(recommendations.IsStale);
+        Assert.Equal("1 Liked", taste.Summary);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        taste.Matches[0].DislikeCommand.Execute(null);
+
+        Assert.True(recommendations.IsStale);
+        Assert.Equal("1 Disliked", taste.Summary);
+        Assert.Equal(0, library.ChosenFilterCount);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        Assert.False(recommendations.IsStale);
+
+        taste.ResetCommand.Execute(null);
+        Assert.True(recommendations.IsStale);
+        Assert.False(taste.HasPinned);
+    }
+
+    [Fact]
+    public async Task FindingLearnsWhatTheGamesLeanTowardAndClosingTheLibraryForgetsItAndThePins()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        IRecommendationTaste taste = recommendations.Taste;
+        Assert.False(taste.HasLearned);
+        taste.Search = "horror";
+        taste.Matches[0].LikeCommand.Execute(null);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.True(taste.HasLearned);
+        Assert.Contains(taste.Liked, x => x is { Name: "Horror", IsPinned: true });
+        Assert.False(recommendations.IsStale);
+
+        library.Close();
+
+        Assert.False(taste.HasLearned);
+        Assert.False(taste.HasPinned);
+        Assert.Empty(taste.Search);
+        Assert.False(recommendations.IsStale);
+    }
+
     private Task Open()
     {
         test.Resumes(test.SignIn(new OwnedGame { AppId = 4, Name = "Owned one" }));

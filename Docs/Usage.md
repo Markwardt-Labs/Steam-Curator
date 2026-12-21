@@ -377,7 +377,7 @@ you are likeliest to enjoy first, each naming the games it is similar to or that
 loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
-- The sidebar holds `Seeds`, a section that starts closed (see below), and `Type` and `Tags`, always open, with no
+- The sidebar holds `Seeds` and `Taste`, sections that start closed (see below), and `Type` and `Tags`, always open, with no
   views, sort or search by name. Their `+` and `−` work as for the games, but are chosen separately: nothing is chosen
   to begin with, and what filters the games has no effect here. They are kept until you sign out or close the app.
 - Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
@@ -392,11 +392,12 @@ to return to the games.
   ones, and `Love` for more than `Like`. A tracked game in the set counts as a `Love` if it is a `Priority`, as a `Like` if
   `Tracked`, and a quarter of that if `Backburner`. A game found by the tags you like best, which at least two of your liked games
   share, counts as one similar to a `Like`, and says `Has tags you like`.
-- Games whose tags are like those of your liked games rank higher. Games you track without appraising them count among
-  the liked ones: a `Priority` as a `Love`, `Tracked` as a `Like` and `Backburner` only a little, so that a long wishlist
-  does not outweigh what you appraised. Those more like what you rated `Dislike` or `Hate`,
-  or dismissed without rating, than like what you like rank lower, `Hate` counting for more than `Dislike`, and
-  dismissing for less. Tags that liked and disliked games share count for nothing.
+- Each tag leans toward liked or disliked by how your games with it compare with your average game. Games whose tags
+  lean toward liked rank higher, and games whose tags lean away rank lower. A `Favorite` counts for more than a `Love`,
+  and a `Love` for more than a `Like`, so a tag your favorites have leans toward liked even if you only rated games well. `Hate` counts
+  for more than `Dislike`, and dismissing without rating for less. Games you track without appraising them count too: a
+  `Priority` as a `Love`, `Tracked` as a `Like`, and `Backburner` as a slight lean toward liked, so that a long wishlist
+  does not outweigh what you appraised. A game's first tags count most, and a tag seen in few games leans little.
 - Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
 - Reviews count against a game when they are below 70% positive, the more the lower, and the more reviews there are.
   Few reviews count for little, and none for nothing.
@@ -425,6 +426,18 @@ what differs, such as `10/6/4 Drawn, 2 Added`.
   it clears the filters. If the seeds leave no game to draw from, the screen says so.
 - Seeds shape only which games are compared against. What you have appraised, dismissed or disliked still shapes the
   ranking as before.
+
+### Taste
+
+The `Taste` section, below `Seeds` and closed to begin with, shows what your games say about tags and lets you overrule it. Its
+heading says `Learned`, or how many tags are pinned, such as `2 Liked, 1 Disliked`.
+
+- After a run, `Your Games Lean Toward` and `And Away From` list up to ten tags each, the most leaning first, with a
+  tooltip saying how far. A tag appears once at least two of your games have it. Before a run, it says to press `Run`.
+- `Find A Tag To Pin` lists up to eight matching tags with `Like` and `Dislike`, marked for what a tag is. A pinned tag
+  leans as strongly as the strongest learned tags, whatever your games say, and a liked one is searched for by tag first.
+  `Pinned` lists them, each with `✕`, and `Unpin All` appears once any is pinned.
+- Pinning, like the filters, says the results are old. Pins and what was learned are cleared on sign out, and are not saved.
 
 ## Tracking
 

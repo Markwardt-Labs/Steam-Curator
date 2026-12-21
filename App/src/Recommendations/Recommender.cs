@@ -15,6 +15,7 @@ internal interface IRecommender
     /// <param name="isExcluded">Tells which games must not be suggested.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
     /// <param name="seeds">Which games are drawn from, or null for the default.</param>
+    /// <param name="pinnedTags">Tags the user chose to like, true, or dislike, false, whatever their games say, or null for none.</param>
     /// <param name="progress">Receives what is being done.</param>
     /// <param name="cancellation">Abandons the search.</param>
     /// <returns>The suggestions.</returns>
@@ -27,6 +28,7 @@ internal interface IRecommender
         Func<uint, bool> isExcluded,
         string country,
         SeedChoice? seeds = null,
+        IReadOnlyDictionary<int, bool>? pinnedTags = null,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default);
 }
@@ -87,6 +89,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     private readonly int crowdingWindow = 40;
     private readonly int failureLimit = 3;
 
+    // How many of the tags the user's games lean most toward liking and toward disliking are reported.
+    private readonly int tasteTagsListed = 10;
+
     /// <inheritdoc />
     public async Task<RecommendationResult> Recommend(
         IReadOnlyList<IGameEntry> appraised,
@@ -96,13 +101,14 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         Func<uint, bool> isExcluded,
         string country,
         SeedChoice? seeds = null,
+        IReadOnlyDictionary<int, bool>? pinnedTags = null,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default)
     {
         SeedChoice choice = seeds ?? new();
         ITagFilter tags = filters.Tags;
         ITraitFilter traits = filters.Traits;
-        TasteProfile profile = new(appraised, dismissed, tracked);
+        TasteProfile profile = new(appraised, dismissed, tracked, pinnedTags);
         bool Fits(IGameEntry game)
             => tags.Matches(game.Info?.TagIds ?? []) && traits.Matches(game.Info?.Traits ?? GameTraits.None);
 
@@ -197,6 +203,8 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         return new()
         {
             SeedCount = picked.Count,
+            LikedTags = profile.Strongest(true, tasteTagsListed),
+            DislikedTags = profile.Strongest(false, tasteTagsListed),
             Problem = (failure ?? tagFailure) is SteamStoreException problem ? $"Some similar games could not be read, so these suggestions are incomplete. {problem.Message}" : null,
             Games = Spread(scored, picked.Count)
         };
