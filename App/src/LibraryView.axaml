@@ -39,9 +39,13 @@
                 <TextBox Name="FilterBox" Margin="0,0,10,8" AutomationProperties.Name="Search by name" PlaceholderText="Search By Name"
                          Text="{Binding NameFilter}" />
               </StackPanel>
-              <Button Name="RunButton" DockPanel.Dock="Top" Classes="primary" Content="Run" HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Center" MinHeight="36" FontSize="13" Margin="0,0,10,8"
-                      Command="{Binding Recommendations.FindCommand}" IsVisible="{Binding IsRecommendedList}" />
+              <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,10,8" IsVisible="{Binding IsRecommendedList}">
+                <Button Name="RunButton" Classes="primary" Content="Run" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" MinHeight="36" FontSize="13" Command="{Binding Recommendations.FindCommand}" />
+                <Button Name="ClearButton" Content="Clear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12"
+                        ToolTip.Tip="Clears the suggestions, leaving the filters, seeds and pinned tags" Command="{Binding Recommendations.ClearCommand}"
+                        IsVisible="{Binding Recommendations.HasSearched}" />
+              </StackPanel>
               <!-- Before the sections, which take what room is left between it and the search. -->
               <Button Name="HideFiltersButton" DockPanel.Dock="Bottom" Content="Collapse" HorizontalAlignment="Stretch" Margin="0,8,10,8"
                       FontSize="12" AutomationProperties.Name="Collapse the filters" Command="{Binding ToggleFiltersCommand}" />

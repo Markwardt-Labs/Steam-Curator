@@ -412,6 +412,31 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void ClearUnderRunAppearsOnceRecommendationsHaveRunAndForgetsThem()
+    {
+        Open();
+        Click(Find<Button>("RecommendButton"));
+        Button run = Find<Button>("RunButton");
+        Button clear = Find<Button>("ClearButton");
+        Assert.False(clear.IsEffectivelyVisible);
+
+        Click(run);
+
+        Assert.True(clear.IsEffectivelyVisible);
+        Assert.Equal("Clear", clear.Content);
+        Assert.True(run.TranslatePoint(new(0, run.Bounds.Height), window)!.Value.Y <= clear.TranslatePoint(default, window)!.Value.Y);
+        Assert.True(library.Recommendations.HasSearched);
+
+        Click(clear);
+
+        Assert.False(clear.IsEffectivelyVisible);
+        Assert.False(library.Recommendations.HasSearched);
+        Assert.Empty(library.Recommendations.Page.Cards);
+        Assert.True(run.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheRecommendationSidebarHasTheRangeSectionsWithShortcutsAndTypedBounds()
     {
         Open();

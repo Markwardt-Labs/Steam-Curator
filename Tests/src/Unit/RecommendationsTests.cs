@@ -166,6 +166,62 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task ClearingForgetsTheSuggestionsButKeepsTheFiltersSeedsAndPins()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        Assert.False(recommendations.HasSearched);
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
+        recommendations.Seeds.Counts[0].DecreaseCommand.Execute(null);
+        recommendations.Taste.Search = "horror";
+        recommendations.Taste.Matches[0].LikeCommand.Execute(null);
+        await recommendations.FindCommand.ExecuteAsync(null);
+        Assert.True(recommendations.HasSearched);
+        Assert.NotEmpty(recommendations.Page.Cards);
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
+        Assert.True(recommendations.IsStale);
+
+        recommendations.ClearCommand.Execute(null);
+
+        Assert.False(recommendations.HasSearched);
+        Assert.Empty(recommendations.Page.Cards);
+        Assert.Empty(recommendations.Message);
+        Assert.Null(recommendations.ErrorMessage);
+        Assert.False(recommendations.IsStale);
+        Assert.Equal(2, recommendations.Filters.ChosenCount);
+        Assert.False(recommendations.Seeds.IsDefault);
+        Assert.Equal(new Dictionary<int, bool> { [3] = true }, recommendations.Taste.Pins);
+
+        recommendations.Filters.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
+        Assert.False(recommendations.IsStale);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        Assert.True(recommendations.HasSearched);
+        Assert.NotEmpty(recommendations.Page.Cards);
+    }
+
+    [Fact]
+    public async Task ClearingWhileSearchingAbandonsTheSearch()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        TaskCompletionSource<IReadOnlyList<StoreGame>> blocked = new();
+        test.Store.Setup(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((uint _, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, string _, CancellationToken cancellation) => blocked.Task.WaitAsync(cancellation));
+
+        Task finding = recommendations.FindCommand.ExecuteAsync(null);
+        Assert.True(recommendations.IsSearching);
+
+        recommendations.ClearCommand.Execute(null);
+        await finding;
+
+        Assert.False(recommendations.IsSearching);
+        Assert.False(recommendations.HasSearched);
+        Assert.Empty(recommendations.Status);
+        Assert.Empty(recommendations.Page.Cards);
+    }
+
+    [Fact]
     public async Task HasSeedsThatStartAtTheDefaultAndNoteWhenTheyChange()
     {
         await Open();

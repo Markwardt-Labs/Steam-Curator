@@ -420,6 +420,8 @@ to return to the games.
 - Only released games are suggested, and never ones you have appraised, dismissed or tracked. Others in your library
   can be.
 - Results stay as they are until you press `Run` again, which takes in changed filters, seeds and appraisals.
+- `Clear`, under `Run` once a search has been made, stops any search still under way and forgets the suggestions, leaving the
+  filters, seeds and pinned tags, and what `Taste` has learned, as they are.
 
 ### Seeds
 

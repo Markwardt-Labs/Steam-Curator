@@ -30,8 +30,14 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets whether the filters, the seeds or the pinned tags have changed since the search.</summary>
     bool IsStale { get; }
 
+    /// <summary>Gets whether a search has been started and its results not cleared.</summary>
+    bool HasSearched { get; }
+
     /// <summary>Gets the command that searches with the present filters.</summary>
     IAsyncRelayCommand FindCommand { get; }
+
+    /// <summary>Gets the command that abandons any search and forgets the suggestions, leaving the filters, the seeds and the pinned tags as they are.</summary>
+    IRelayCommand ClearCommand { get; }
 
     /// <summary>Rereads whether a search can be started.</summary>
     void Reconsider();
@@ -48,7 +54,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     private IReadOnlyList<Recommendation> ranked = [];
     private CancellationTokenSource search = new();
     private int seen;
-    private bool hasSearched;
 
     /// <summary>Initializes a new instance of the <see cref="Recommendations"/> class.</summary>
     /// <param name="host">The library the screen is part of.</param>
@@ -62,13 +67,14 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         this.recommender = recommender;
         Seeds = new RecommendationSeeds(host);
         Taste = new RecommendationTaste();
-        Filters.Changed += () => IsStale = hasSearched;
-        Seeds.Changed += () => IsStale = hasSearched;
-        Taste.Changed += () => IsStale = hasSearched;
+        Filters.Changed += () => IsStale = HasSearched;
+        Seeds.Changed += () => IsStale = HasSearched;
+        Taste.Changed += () => IsStale = HasSearched;
         Page = new CardPage(store, images, cache);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
+        ClearCommand = new RelayCommand(ClearResults);
     }
 
     /// <inheritdoc />
@@ -104,7 +110,14 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     public partial bool IsStale { get; private set; }
 
     /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool HasSearched { get; private set; }
+
+    /// <inheritdoc />
     public IAsyncRelayCommand FindCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand ClearCommand { get; }
 
     /// <inheritdoc />
     public void Reconsider()
@@ -117,9 +130,16 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Filters.Reset();
         Seeds.Reset();
         Taste.Reset();
-        hasSearched = false;
+        HasSearched = false;
         IsSearching = false;
         Reconsider();
+    }
+
+    private void ClearResults()
+    {
+        Clear();
+        HasSearched = false;
+        IsSearching = false;
     }
 
     private void Clear()
@@ -139,7 +159,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     {
         Clear();
         CancellationToken cancellation = search.Token;
-        hasSearched = true;
+        HasSearched = true;
         IsSearching = true;
         Status = "Reading your appraisals...";
         try
