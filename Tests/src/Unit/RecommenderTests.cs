@@ -204,13 +204,17 @@ public sealed class RecommenderTests
 
     // The reviews of the closest game and of the next, and whether the closest stays ahead.
     [Theory]
-    [InlineData(70, 100, true)]
-    [InlineData(75, 95, true)]
-    [InlineData(null, 100, true)]
+    [InlineData(70, 70, true)]
+    [InlineData(80, 80, true)]
+    [InlineData(70, 100, false)]
+    [InlineData(75, 95, false)]
+    [InlineData(null, 100, false)]
+    [InlineData(null, 70, true)]
+    [InlineData(95, 70, true)]
     [InlineData(69, 70, false)]
     [InlineData(50, 70, false)]
     [InlineData(30, 40, false)]
-    public async Task OnlyReviewsBelowSeventyPercentPositiveCountAgainstAGame(int? closest, int next, bool staysAhead)
+    public async Task BetterReviewsRaiseAGameAndThoseBelowSeventyPercentPositiveLowerIt(int? closest, int next, bool staysAhead)
     {
         Similar(1, Game(100, "Closest") with { ReviewPercent = closest, ReviewCount = 1000 }, Game(101, "Next") with { ReviewPercent = next, ReviewCount = 1000 });
 
@@ -326,11 +330,25 @@ public sealed class RecommenderTests
     [InlineData(95, 5, true)]
     public async Task FewReviewsSayLessAboutAGameThanManyDo(int percent, int count, bool staysAhead)
     {
-        Similar(1, Game(100, "Closest") with { ReviewPercent = percent, ReviewCount = count }, Game(101, "Next") with { ReviewPercent = 90, ReviewCount = 1000 });
+        Similar(1, Game(100, "Closest") with { ReviewPercent = percent, ReviewCount = count }, Game(101, "Next") with { ReviewPercent = 70, ReviewCount = 1000 });
 
         RecommendationResult result = await Recommend(Seed(1, "Best", Appraisal.Favorite));
 
         Assert.Equal(staysAhead ? "Closest" : "Next", result.Games[0].Game.Name);
+    }
+
+    [Fact]
+    public async Task ManyReviewsAtAHighPercentageRaiseAGameMoreThanAFewDo()
+    {
+        Similar(
+            1,
+            Game(100, "Few") with { ReviewPercent = 98, ReviewCount = 3 },
+            Game(101, "Many") with { ReviewPercent = 98, ReviewCount = 5000 },
+            Game(102, "Middling") with { ReviewPercent = 85, ReviewCount = 5000 });
+
+        RecommendationResult result = await Recommend(Seed(1, "Best", Appraisal.Favorite));
+
+        Assert.Equal(["Many", "Middling", "Few"], result.Games.Select(x => x.Game.Name));
     }
 
     [Fact]

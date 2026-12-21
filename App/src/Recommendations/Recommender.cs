@@ -63,6 +63,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     // Games with a worse reception than this percentage of positive reviews lose score, the more the further below it.
     private readonly double unharmedPercent = 70;
 
+    // How much a perfect reception raises a score, as a share of it. Games between the percentage above and a perfect one are raised in proportion.
+    private readonly double receptionBonusShare = 0.6;
+
     // A game's percentage is first drawn toward a neutral one, as if it had this many more reviews at this percentage, so that a few
     // reviews say little and none say nothing.
     private readonly double neutralPercent = 75;
@@ -348,7 +351,8 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         return similarity * Reception(game) * common * taste * chance;
     }
 
-    // Squared, so that a poorly received game falls away faster than its percentage does. No reviews say nothing.
+    // Squared below the line, so that a poorly received game falls away faster than its percentage does, and rising in a straight line above
+    // it, so that each point of approval counts the same. No reviews say nothing.
     private double Reception(StoreGame game)
     {
         if (game.ReviewPercent is not int percent)
@@ -357,7 +361,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         }
 
         double estimate = ((percent * game.ReviewCount) + (neutralPercent * neutralReviews)) / (game.ReviewCount + neutralReviews);
-        return Math.Pow(Math.Min(estimate / unharmedPercent, 1), 2);
+        return estimate < unharmedPercent
+            ? Math.Pow(estimate / unharmedPercent, 2)
+            : 1 + (receptionBonusShare * (estimate - unharmedPercent) / (100 - unharmedPercent));
     }
 
     // Puts the best first, but lets a game wait a little when the games just before it were most like the same appraised game.

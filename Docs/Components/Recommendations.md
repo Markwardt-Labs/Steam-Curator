@@ -59,8 +59,10 @@
   across the account's recent runs.
 - Reviews are weighed by their number: a game's percentage is first drawn toward 75% as if it had 20 more reviews. Below
   70% the score is then multiplied by the square of the percentage over 70, so that it eases in just under the line
-  and bites hard far below it. Better reviews earn nothing, as popularity is not what is asked for. Few reviews hardly
-  move the percentage, and none leave it at 75%, which is no penalty.
+  and bites hard far below it. Above 70% it is multiplied by up to 1.6, in a straight line to 100%, so that a 95% game
+  ranks about a half above a 70% one with the same matches. Better reviewed games are likelier to be enjoyed, but the bonus is
+  kept below what a seed's own weight or a few matches more are worth, as the point is games like the user's, not the
+  best known. Few reviews hardly move the percentage, and none leave it at 75%, which is neutral.
 - Each score then moves by up to 10% either way by chance: close games change places between runs, while clearly
   better matches stay ahead.
 - The ranking is then spread: each game is placed where its score is highest after 5% is taken off for each time its
