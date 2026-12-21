@@ -87,6 +87,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the address of the game's store page.</summary>
     Uri StoreUrl { get; }
 
+    /// <summary>Tells that the user has gone to the game's store page, so that a purchase there is looked for when they return.</summary>
+    void StoreOpened();
+
     /// <summary>Gets the command that leaves the screen for the list it was opened from.</summary>
     IRelayCommand BackCommand { get; }
 
@@ -113,7 +116,8 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="videos">Plays the videos.</param>
 /// <param name="country">The country the store is viewed from.</param>
 /// <param name="back">Leaves the screen.</param>
-internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back) : ObservableObject, IGameDetails
+/// <param name="storeOpened">Told when the user has gone to the game's store page, where it can be bought.</param>
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back, Action<IGameEntry>? storeOpened = null) : ObservableObject, IGameDetails
 {
     private IRelayCommand? showOverview;
     private IRelayCommand? showDetails;
@@ -227,6 +231,10 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
 
     /// <inheritdoc />
     public Uri StoreUrl => new($"https://store.steampowered.com/app/{entry.AppId}/");
+
+    /// <inheritdoc />
+    public void StoreOpened()
+        => storeOpened?.Invoke(entry);
 
     /// <inheritdoc />
     public Task Load(CancellationToken cancellation = default)

@@ -293,6 +293,16 @@ Each call, including a refresh, creates a client and tears it down afterwards, s
 state to manage. A password sign in therefore connects twice, which keeps signing in separate from reading. Only establishing the connection is retried, since some Steam servers refuse or drop it and no
 credentials have been sent at that point.
 
+## Purchases are looked for, not waited on
+
+Steam tells nothing of a purchase made in its client or on its website to an app that connects only per call, and keeping a
+connection open for the license push was rejected for that reason. Instead the app looks when a purchase is likely: when the window
+returns to the front after a store page was opened from it, and when Steam's files show a game installed that the library does not
+hold. The look is `ReadOwned`, which signs in and reads only Steam's list and the licenses, not the shared games, web sign in
+or store, so it is quick enough to repeat. Steam's list trails a purchase, so a look that finds nothing is repeated a few times at
+growing intervals, and an expectation lasts ten minutes. Because the read is partial it only adds games and never removes any.
+Installed games that are not owned are looked for once each, as tools Steam installs itself would otherwise be looked for forever.
+
 ## Separate logon id
 
 The logon uses a random login id so that it does not replace a Steam client signed in on the same machine.

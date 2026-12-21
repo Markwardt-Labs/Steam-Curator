@@ -29,6 +29,20 @@ internal interface ISteamLibrary
     /// </exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
     Task<SteamSignIn> Resume(SteamSession session, IProgress<string>? progress = null, Action<SteamSignIn>? early = null, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Signs in to Steam with a session, reads only the games the account owns, by Steam's list and by its licenses, and disconnects. It
+    /// leaves out the shared games and the web sign in, so that it is quick enough to repeat while waiting for a purchase to show.
+    /// </summary>
+    /// <param name="session">The session from an earlier sign in.</param>
+    /// <param name="cancellation">Abandons the sign in.</param>
+    /// <returns>The owned games. A lookup that fails costs only its own games.</returns>
+    /// <exception cref="SteamLibraryException">
+    /// Steam could not be reached or refused a request. <see cref="SteamLibraryException.IsSessionRejected"/> tells
+    /// whether the session is no longer usable.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
+    Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default);
 }
 
 /// <inheritdoc />
@@ -65,6 +79,10 @@ internal sealed class SteamLibrary : ISteamLibrary
     /// <inheritdoc />
     public Task<SteamSignIn> Resume(SteamSession session, IProgress<string>? progress = null, Action<SteamSignIn>? early = null, CancellationToken cancellation = default)
         => Connect((client, loggedOn, licenses, abandon) => Load(client, loggedOn, licenses, session, progress, early, abandon), progress, cancellation);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default)
+        => Connect((client, loggedOn, licenses, abandon) => LoadOwned(client, loggedOn, licenses, session, abandon), null, cancellation);
 
     /// <summary>Converts Steam's response entries to games sorted by name.</summary>
     /// <param name="games">The entries Steam returned.</param>
@@ -177,7 +195,32 @@ internal sealed class SteamLibrary : ISteamLibrary
     {
         SteamUser user = client.GetHandler<SteamUser>()!;
         SteamUnifiedMessages messages = client.GetHandler<SteamUnifiedMessages>()!;
+        SteamUser.LoggedOnCallback logon = await LogOn(user, loggedOn, session, progress, cancellation);
+        IReadOnlyList<OwnedGame> reported = await Reported(messages, logon.ClientSteamID!, progress, cancellation);
+        SteamSignIn first = new()
+        {
+            Games = reported,
+            Web = await SignInToWeb(client, logon.ClientSteamID!, session.RefreshToken, cancellation),
+            Country = string.IsNullOrEmpty(logon.IPCountryCode) ? "US" : logon.IPCountryCode
+        };
+        cancellation.ThrowIfCancellationRequested();
+        early?.Invoke(first);
 
+        progress?.Report("Checking your licenses and shared games...");
+        (IReadOnlyList<OwnedGame> games, string? problem) = await Complete(
+            reported,
+            licenses,
+            logon.ClientSteamID!,
+            client.GetHandler<SteamApps>()!,
+            messages,
+            true,
+            cancellation);
+        user.LogOff();
+        return first with { Games = games, Problem = problem };
+    }
+
+    private async Task<SteamUser.LoggedOnCallback> LogOn(SteamUser user, Task<SteamUser.LoggedOnCallback> loggedOn, SteamSession session, IProgress<string>? progress, CancellationToken cancellation = default)
+    {
         progress?.Report("Signing in...");
         user.LogOn(new SteamUser.LogOnDetails
         {
@@ -205,11 +248,16 @@ internal sealed class SteamLibrary : ISteamLibrary
             throw SteamLibraryException.FromSessionResult(logon.Result);
         }
 
+        return logon;
+    }
+
+    private async Task<IReadOnlyList<OwnedGame>> Reported(SteamUnifiedMessages messages, SteamID steamId, IProgress<string>? progress, CancellationToken cancellation = default)
+    {
         progress?.Report("Loading owned games...");
         Player player = messages.CreateService<Player>();
         SteamUnifiedMessages.ServiceMethodResponse<CPlayer_GetOwnedGames_Response> response = await player.GetOwnedGames(new CPlayer_GetOwnedGames_Request
         {
-            steamid = logon.ClientSteamID!.ConvertToUInt64(),
+            steamid = steamId.ConvertToUInt64(),
             include_appinfo = true,
             include_played_free_games = true,
             skip_unvetted_apps = false,
@@ -221,26 +269,23 @@ internal sealed class SteamLibrary : ISteamLibrary
             throw SteamLibraryException.FromResult(response.Result);
         }
 
-        IReadOnlyList<OwnedGame> reported = Convert(response.Body.games);
-        SteamSignIn first = new()
-        {
-            Games = reported,
-            Web = await SignInToWeb(client, logon.ClientSteamID!, session.RefreshToken, cancellation),
-            Country = string.IsNullOrEmpty(logon.IPCountryCode) ? "US" : logon.IPCountryCode
-        };
-        cancellation.ThrowIfCancellationRequested();
-        early?.Invoke(first);
+        return Convert(response.Body.games);
+    }
 
-        progress?.Report("Checking your licenses and shared games...");
-        (IReadOnlyList<OwnedGame> games, string? problem) = await Complete(
-            reported,
-            licenses,
-            logon.ClientSteamID!,
-            client.GetHandler<SteamApps>()!,
-            messages,
-            cancellation);
+    private async Task<IReadOnlyList<OwnedGame>> LoadOwned(
+        SteamClient client,
+        Task<SteamUser.LoggedOnCallback> loggedOn,
+        Task<IReadOnlyList<PackageLicense>> licenses,
+        SteamSession session,
+        CancellationToken cancellation = default)
+    {
+        SteamUser user = client.GetHandler<SteamUser>()!;
+        SteamUnifiedMessages messages = client.GetHandler<SteamUnifiedMessages>()!;
+        SteamUser.LoggedOnCallback logon = await LogOn(user, loggedOn, session, null, cancellation);
+        IReadOnlyList<OwnedGame> reported = await Reported(messages, logon.ClientSteamID!, null, cancellation);
+        (IReadOnlyList<OwnedGame> games, _) = await Complete(reported, licenses, logon.ClientSteamID!, client.GetHandler<SteamApps>()!, messages, false, cancellation);
         user.LogOff();
-        return first with { Games = games, Problem = problem };
+        return games;
     }
 
     // Steam's list of owned games leaves some out and has none that are only shared, so both are looked up as well.
@@ -251,6 +296,7 @@ internal sealed class SteamLibrary : ISteamLibrary
         SteamID steamId,
         SteamApps apps,
         SteamUnifiedMessages messages,
+        bool includesShared,
         CancellationToken cancellation = default)
     {
         List<string> problems = [];
@@ -265,7 +311,7 @@ internal sealed class SteamLibrary : ISteamLibrary
             "Some owned games may be missing, because your licenses could not be checked.",
             problems,
             cancellation);
-        IReadOnlyDictionary<uint, string> shared = await Attempt(
+        IReadOnlyDictionary<uint, string> shared = !includesShared ? none : await Attempt(
             () => sharedGames.Read(messages, steamId.ConvertToUInt64(), cancellation),
             none,
             "Shared games are missing, because your Steam Family could not be read.",

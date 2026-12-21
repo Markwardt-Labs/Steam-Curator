@@ -49,7 +49,10 @@ internal sealed partial class DetailsView : UserControl
     {
         if (DataContext is IGameDetails current && TopLevel.GetTopLevel(this) is TopLevel window)
         {
-            await window.Launcher.LaunchUriAsync(current.StoreUrl);
+            if (await window.Launcher.LaunchUriAsync(current.StoreUrl))
+            {
+                current.StoreOpened();
+            }
         }
     }
 }

@@ -494,6 +494,13 @@ The app reads from Steam when it starts, and again when you choose `Refresh` fro
 name or press F5. Do that after changing your games, wishlist or ignored games elsewhere, or when an error asks for
 it.
 
+A purchase needs no refresh. After you open a game's store page from the app, either in Steam (`Open Store Page In Steam`) or from the
+`Details` screen, and come back to the window, the app looks for new games in your library. A game you bought shows as owned at
+once, with its `Install` option, and loses its price. Steam can take a while to list a new purchase, so the app looks
+again after 5, 15 and 45 seconds, and when you come back again for the next ten minutes if it still found nothing. A game
+Steam has installed that the app does not know as owned also prompts one such look. These looks only add games, and
+leave out games shared with you.
+
 You can keep using the app meanwhile; the top bar says what is being read. Your games as last read show at once,
 and games appear in, move within and leave the shown list as answers arrive, without losing your place. The
 cards on screen are brought up to date too. Owned games come first, and the ones found

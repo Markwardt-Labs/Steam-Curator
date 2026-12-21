@@ -103,6 +103,12 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 
     /// <summary>Abandons all work and forgets the account, leaving what is saved of it on this machine.</summary>
     void Close();
+
+    /// <summary>
+    /// Tells that the window has come to the front again. If the user has since looked at the store page of a game that is not owned, the
+    /// games Steam says are owned are read to see whether it was bought, and a purchase is shown on its game's entry at once.
+    /// </summary>
+    void Reactivate();
 }
 
 /// <inheritdoc cref="ILibraryViewModel" />
@@ -148,6 +154,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly ISteamInstall install;
     private readonly ISteamLinks links;
     private readonly TimeSpan installInterval;
+    private readonly IReadOnlyList<TimeSpan> purchaseRetries;
+    private readonly TimeSpan purchaseWindow = TimeSpan.FromMinutes(10);
+    private readonly HashSet<uint> unexplained = [];
+    private DateTimeOffset? purchaseExpected;
+    private bool isLibraryRead;
+    private bool isLooking;
     private SteamInstallation installation = new();
     private bool areAppraisalsLoaded;
     private bool areTrackedLoaded;
@@ -189,7 +201,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="cardImages">Downloads the pictures of cards.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval)
+    /// <param name="purchaseRetries">How long to wait before each further look for a purchase that has not shown yet, five, fifteen and forty five seconds by default.</param>
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
     {
         this.library = library;
         this.store = store;
@@ -206,6 +219,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.videos = videos;
         this.searchDelay = searchDelay;
         this.installInterval = installInterval;
+        this.purchaseRetries = purchaseRetries ?? [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(45)];
         Sort = new SortChoice();
         Sort.Changed += Apply;
         Ownership = new OwnershipFilter();
@@ -471,6 +485,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         isCountryKnown = false;
         isCacheRead = false;
         isRefreshing = false;
+        isLibraryRead = false;
+        isLooking = false;
+        purchaseExpected = null;
+        unexplained.Clear();
         storeTags = [];
         lifetime.Cancel();
         lifetime = new();
@@ -960,7 +978,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details.Cancel();
         details = new();
         IGameDetails? previous = Details;
-        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails);
+        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails, ExpectPurchase);
         if (OpensOnDetails)
         {
             Details.ShowDetailsCommand.Execute(null);
@@ -987,6 +1005,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     break;
                 default:
                     await links.Run(action, entry.AppId);
+                    if (action == SteamAction.ShowStore)
+                    {
+                        ExpectPurchase(entry);
+                    }
+
                     break;
             }
         }
@@ -1039,6 +1062,98 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
 
         return isMade;
+    }
+
+    /// <inheritdoc />
+    public void Reactivate()
+    {
+        if (purchaseExpected is DateTimeOffset since && DateTimeOffset.Now - since > purchaseWindow)
+        {
+            purchaseExpected = null;
+        }
+
+        if (purchaseExpected is not null)
+        {
+            _ = Look(purchaseRetries);
+        }
+    }
+
+    private void ExpectPurchase(IGameEntry entry)
+    {
+        if (!entry.IsOwned)
+        {
+            purchaseExpected = DateTimeOffset.Now;
+        }
+    }
+
+    // Steam's list can trail a purchase, so a look that finds nothing new is repeated after each of the delays.
+    private async Task Look(IReadOnlyList<TimeSpan> delays)
+    {
+        if (session is not SteamSession current || isLooking)
+        {
+            return;
+        }
+
+        isLooking = true;
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            for (int attempt = 0; attempt <= delays.Count; attempt++)
+            {
+                if (attempt > 0)
+                {
+                    await Task.Delay(delays[attempt - 1], cancellation);
+                }
+
+                if (!isRefreshing && await Read(current, cancellation))
+                {
+                    purchaseExpected = null;
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            isLooking = false;
+        }
+    }
+
+    // Adds what is newly owned, never removes anything: this read leaves out the shared games, so it is not all of the library.
+    private async Task<bool> Read(SteamSession current, CancellationToken cancellation = default)
+    {
+        try
+        {
+            IReadOnlyList<OwnedGame> owned = await library.ReadOwned(current, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            OwnedGame[] bought = [.. owned.Where(x => !entries.TryGetValue(x.AppId, out IGameEntry? entry) || entry.Owned is null || (entry.Owned.IsShared && !x.IsShared))];
+            if (bought.Length == 0)
+            {
+                return false;
+            }
+
+            foreach (OwnedGame game in bought)
+            {
+                Entry(game.AppId).Owned = game;
+            }
+
+            SetEditable();
+            Sync();
+            await ReadLists([], cancellation);
+            await Save(current, cancellation);
+            return true;
+        }
+        catch (SteamLibraryException exception) when (exception.IsSessionRejected)
+        {
+            SessionRejected?.Invoke(exception.Message);
+            throw new OperationCanceledException();
+        }
+        catch (SteamLibraryException)
+        {
+            return false;
+        }
     }
 
     private async Task Refresh(CancellationToken cancellation = default)
@@ -1394,6 +1509,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         if (isComplete)
         {
+            isLibraryRead = true;
             HashSet<uint> held = [.. signIn.Games.Select(x => x.AppId)];
             foreach (IGameEntry entry in entries.Values.Where(x => !held.Contains(x.AppId)))
             {
@@ -1587,6 +1703,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     foreach (IGameEntry entry in entries.Values)
                     {
                         Install(entry);
+                    }
+
+                    // Steam only installs what the account has, so a game installed that is not owned was bought elsewhere.
+                    if (isLibraryRead && entries.Values.Where(x => x.Installed is not null && !x.IsOwned).ToList().Count(x => unexplained.Add(x.AppId)) > 0)
+                    {
+                        _ = Look([]);
                     }
                 }
             }

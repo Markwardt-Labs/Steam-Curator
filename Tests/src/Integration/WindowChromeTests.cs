@@ -67,6 +67,29 @@ public sealed class WindowChromeTests
         Assert.True(isClosed);
     }
 
+    [AvaloniaFact]
+    public async Task TheWindowComingToTheFrontLooksForAPurchaseAfterAStoreVisit()
+    {
+        TestLibrary test = new();
+        test.Add(5, "Epsilon");
+        test.Wishlist.Add(5);
+        test.Resumes(test.SignIn());
+        test.Library.Setup(x => x.ReadOwned(test.Session, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        LibraryViewModel library = test.Create();
+        await library.Open(test.Session);
+        library.Show(GameOwnership.Backburner);
+        await ((IGameActions)library).Steam(library.Games.Single(), SteamAction.ShowStore);
+        MainWindow window = new() { DataContext = new MainViewModel(Mock.Of<ISteamLibrary>(), new SteamGuardPrompt(new UiDispatcher()), Mock.Of<ISessionStore>(), library) };
+
+        window.Show();
+        window.Activate();
+        Dispatcher.UIThread.RunJobs();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        test.Library.Verify(x => x.ReadOwned(test.Session, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        window.Close();
+    }
+
     private MainWindow Open()
     {
         MainWindow window = new()
