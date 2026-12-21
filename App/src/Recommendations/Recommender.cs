@@ -127,8 +127,9 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         NumberRange reviewCount = filters.ReviewCount.Value;
         ReleaseWindow release = filters.Release.Value;
         NumberRange price = filters.Price.Value;
+        NumberRange discount = filters.Discount.Value;
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
-        bool isNarrowed = requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None || !rating.IsEmpty || !reviewCount.IsEmpty || !release.IsEmpty || !price.IsEmpty;
+        bool isNarrowed = requiredTraits != GameTraits.None || forbiddenTraits != GameTraits.None || !rating.IsEmpty || !reviewCount.IsEmpty || !release.IsEmpty || !price.IsEmpty || !discount.IsEmpty;
         int count = isNarrowed ? similarCountNarrowed : similarCount;
         string narrowing = included.Count + excluded.Count == 0 ? string.Empty : $"{string.Join(',', included.Order())}|{string.Join(',', excluded.Order())}";
         HashSet<uint> skipped = appraised.Concat(picked).Select(x => x.AppId).ToHashSet();
@@ -140,7 +141,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         bool Passes(StoreGame game)
             => !skipped.Contains(game.AppId) && !isExcluded(game.AppId) && !game.IsComingSoon && included.All(game.TagIds.Contains) && !excluded.Any(game.TagIds.Contains)
                 && (game.Traits & requiredTraits) == requiredTraits && (game.Traits & forbiddenTraits) == GameTraits.None
-                && rating.Contains(game.ReviewPercent) && reviewCount.Contains(game.ReviewCount) && release.Contains(game, today) && price.Contains(game.Price);
+                && rating.Contains(game.ReviewPercent) && reviewCount.Contains(game.ReviewCount) && release.Contains(game, today) && price.Contains(game.Price) && discount.Contains(game.Discount);
 
         void Add(StoreGame game, string? seed, double weight, int position)
         {

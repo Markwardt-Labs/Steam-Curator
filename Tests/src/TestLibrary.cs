@@ -249,6 +249,12 @@ internal sealed class TestLibrary
             IsComingSoon = isComingSoon
         };
 
+    /// <summary>Puts a game in the catalog on sale.</summary>
+    /// <param name="appId">The game.</param>
+    /// <param name="percent">How much is taken off its price.</param>
+    public void Discount(uint appId, int percent)
+        => catalog[appId] = catalog[appId] with { PriceText = "$5.00", OriginalPriceText = "$10.00", DiscountPercent = percent };
+
     /// <summary>Builds what reading from Steam returns.</summary>
     /// <param name="games">The owned games.</param>
     /// <returns>The result.</returns>

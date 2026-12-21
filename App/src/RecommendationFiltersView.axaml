@@ -128,6 +128,28 @@
         </StackPanel>
       </Expander>
 
+      <Expander Name="DiscountSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="DISCOUNT" />
+            <TextBlock Classes="summary" Text="{Binding Discount.Summary}" ToolTip.Tip="{Binding Discount.Summary}"
+                       IsVisible="{Binding Discount.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="DiscountShortcuts" ItemsSource="{Binding Discount.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <TextBox Name="DiscountMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Discount.IsMinimumInvalid}"
+                     AutomationProperties.Name="Smallest discount" PlaceholderText="Any Discount" Text="{Binding Discount.MinimumText}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <TextBox Name="DiscountMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Discount.IsMaximumInvalid}"
+                     AutomationProperties.Name="Largest discount" PlaceholderText="Any Discount" Text="{Binding Discount.MaximumText}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
       <Expander Name="TagSection" Classes="filter">
         <Expander.Header>
           <StackPanel Margin="0,4">

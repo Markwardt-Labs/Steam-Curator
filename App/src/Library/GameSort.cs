@@ -31,5 +31,8 @@ internal enum GameSort
     Size,
 
     /// <summary>In an order that is chosen by chance when this sort is chosen and kept until it is chosen again.</summary>
-    Random
+    Random,
+
+    /// <summary>Biggest discount first, games not on sale last.</summary>
+    Discount
 }

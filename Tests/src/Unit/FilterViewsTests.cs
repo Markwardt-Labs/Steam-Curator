@@ -348,6 +348,7 @@ public sealed class FilterViewsTests
         library.Rating.MinimumText = "80";
         library.Release.Shortcuts.Single(x => x.Label == "This Year").ToggleCommand.Execute(null);
         library.Price.MaximumText = "20";
+        library.Discount.MinimumText = "40";
         library.Traits.Choices.Single(x => x.Name == "Cooperative").ExcludeCommand.Execute(null);
         library.Hide(GameOwnership.Backburner);
         TagChoice("Puzzle").ExcludeCommand.Execute(null);
@@ -360,6 +361,7 @@ public sealed class FilterViewsTests
         Assert.Equal(new NumberRange { Minimum = 80 }, saved.Rating);
         Assert.Equal(new ReleaseWindow { Period = ReleasePeriod.ThisYear }, saved.Release);
         Assert.Equal(new NumberRange { Maximum = 20 }, saved.Price);
+        Assert.Equal(new NumberRange { Minimum = 40 }, saved.Discount);
         Assert.Equal(GameTraits.CoOp, saved.ExcludedTraits);
         Assert.Equal(GameOwnership.Backburner, saved.ExcludedOwnership);
         Assert.Equal([Tag(2, "Puzzle")], saved.ExcludedTags);
@@ -367,9 +369,10 @@ public sealed class FilterViewsTests
         library.ClearFilters();
         Choose("Default");
 
-        Assert.Equal(7, library.ChosenFilterCount);
+        Assert.Equal(8, library.ChosenFilterCount);
         Assert.Equal("80", library.Rating.MinimumText);
         Assert.Equal("20", library.Price.MaximumText);
+        Assert.Equal("40", library.Discount.MinimumText);
         Assert.Equal("This Year", library.Release.Summary);
     }
 

@@ -32,4 +32,7 @@ internal interface IFilterChoices
 
     /// <summary>Gets the price filter.</summary>
     IRangeFilter Price { get; }
+
+    /// <summary>Gets the filter on the percentage off that games are on sale at.</summary>
+    IRangeFilter Discount { get; }
 }

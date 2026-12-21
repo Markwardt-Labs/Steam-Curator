@@ -89,6 +89,7 @@ order above. Games that are equal are listed by name.
 | `Appraisal` | `Favorite`, then down to `Hate` | Unappraised |
 | `Tracking` | `Priority`, then `Tracked`, then `Backburner` | Untracked |
 | `Rating` | Highest rated | Unreviewed |
+| `Discount` | Biggest discount | Not on sale |
 | `Last Played` | Most recently played | Never played |
 | `Playtime` | Most hours played | Unplayed |
 | `Size On Disk` | Largest installed game | Not installed |
@@ -97,7 +98,7 @@ order above. Games that are equal are listed by name.
 | `Random` | In an order chosen by chance | |
 
 A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
-the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed, those that pass
+the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed and `Discount` those the app knows to be on sale, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
 Under `Appraisal` and `Tracking` each level is headed by its icon and name, with a horizontal bar along the rest of the row, so the
@@ -171,6 +172,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | `Review Count` | Fewest and most reviews | `10+`, `100+`, `1k+`, `10k+` |
 | `Release Date` | Earliest and latest release date | `This Year`, `This Month`, `This Week`, `Upcoming` |
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
+| `Discount` | Smallest and largest percentage off | `20%+`, `40%+`, `60%+`, `80%+` |
 | `Custom Tags` | Your own tags to require or hide | |
 | `Tags` | Store tags to require or hide | |
 
@@ -181,12 +183,15 @@ what is chosen in it even while closed. Those below `Sort` filter:
   released, among those the other `+` ones allow. `−` on it hides them, on the store too.
 - Limits include the number itself, and either can be left open. Press a chosen shortcut again to undo it.
 - While a section filters anything, games for which the value is unknown are hidden: unappraised ones by
-  `Appraisal`, unreviewed ones by `Rating` or `Review Count`, and ones without a date or price by `Release Date` or `Price`.
+  `Appraisal`, unreviewed ones by `Rating` or `Review Count`, and ones without a date or price by `Release Date` or `Price`. A game that is not on sale is none off, so
+  `Discount` hides it from any limit above zero.
 - Review counts are whole numbers, and `k` stands for a thousand: `2.5k` is 2500.
 - Dates and the year, month and week shortcuts show released games only. `Upcoming` shows only games yet to be
   released. A picked date and a shortcut replace each other. Weeks start as your system's calendar has them.
 - Price is what the store asks now, sales included, and zero for free games. It is in the currency of your
   account's country whatever the `$` on the shortcuts says. A game no longer sold has no price.
+- Discount is the percentage the store has taken off the price, as the cards show it, and games you own count as none off.
+  It is read with the rest of what the store says about a game, so it is as old as that was last read.
 
 `Search By Name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
@@ -197,7 +202,7 @@ read further as you scroll down. Also:
 - Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
-  by the app, as are `Rating`, `Review Count`, `Release Date` and `Price`.
+  by the app, as are `Rating`, `Review Count`, `Release Date`, `Price` and `Discount`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
@@ -394,13 +399,13 @@ you are likeliest to enjoy first, each naming the games it is similar to or that
 loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
-- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price` and
+- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount` and
   `Tags`, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
   the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
   here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
 - `Type` and `Tags` apply to both sides: only your appraised games that pass them are compared against, and only games
   that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched. `Rating`,
-  `Review Count`, `Release Date` and `Price` apply only to the games suggested, as they say what to look at and not
+  `Review Count`, `Release Date`, `Price` and `Discount` apply only to the games suggested, as they say what to look at and not
   what you like, so a favorite that is old or dear still leads to suggestions.
 - The set, the games suggestions are similar to, is by default 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one
   appraisal cannot fill is made up from higher appraisals, the nearest first, and failing those from lower ones. With

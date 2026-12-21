@@ -42,6 +42,9 @@ internal sealed record StoreGame
     /// <summary>Gets whether the game is discounted, with the price it was and the price it is.</summary>
     public bool IsDiscounted => DiscountPercent > 0 && OriginalPriceText is not null;
 
+    /// <summary>Gets the percentage off the game is on sale at, none for a game that is not on sale.</summary>
+    public int Discount => IsDiscounted ? DiscountPercent : 0;
+
     /// <summary>Gets when the game was or is to be released, or null if the store does not say.</summary>
     public DateTimeOffset? ReleaseDate { get; init; }
 

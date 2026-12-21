@@ -19,6 +19,7 @@ public sealed class RecommendationFiltersTests
         Assert.False(filters.ReviewCount.IsActive);
         Assert.False(filters.Release.IsActive);
         Assert.False(filters.Price.IsActive);
+        Assert.False(filters.Discount.IsActive);
     }
 
     [Fact]
@@ -28,10 +29,12 @@ public sealed class RecommendationFiltersTests
         filters.ReviewCount.Shortcuts.Single(x => x.Label == "1k+").ToggleCommand.Execute(null);
         filters.Release.Shortcuts.Single(x => x.Label == "This Year").ToggleCommand.Execute(null);
         filters.Price.MaximumText = "20";
+        filters.Discount.Shortcuts.Single(x => x.Label == "60%+").ToggleCommand.Execute(null);
         filters.Tags.Choices.Single().IncludeCommand.Execute(null);
 
-        Assert.Equal(5, changes);
-        Assert.Equal(5, filters.ChosenCount);
+        Assert.Equal(6, changes);
+        Assert.Equal(6, filters.ChosenCount);
+        Assert.Equal(60, filters.Discount.Value.Minimum);
         Assert.Equal(80, filters.Rating.Value.Minimum);
         Assert.Equal(1000, filters.ReviewCount.Value.Minimum);
         Assert.Equal(ReleasePeriod.ThisYear, filters.Release.Value.Period);

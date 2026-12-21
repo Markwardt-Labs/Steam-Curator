@@ -23,6 +23,17 @@ public sealed class StoreGameTests
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
     }
 
+    [Theory]
+    [InlineData(50, "$10", 50)]
+    [InlineData(0, "$10", 0)]
+    [InlineData(50, null, 0)]
+    public void TheDiscountIsWhatIsTakenOffAndNoneForAGameNotOnSale(int percent, string? original, int expected)
+    {
+        StoreGame game = Game(90, 10) with { DiscountPercent = percent, OriginalPriceText = original };
+
+        Assert.Equal(expected, game.Discount);
+    }
+
     // So that a property added later cannot be left out of the comparison unnoticed.
     [Fact]
     public void EveryPropertyThatCanBeSetIsCompared()

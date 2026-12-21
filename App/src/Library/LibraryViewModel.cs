@@ -242,6 +242,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Release.Changed += Apply;
         Price = new PriceFilter();
         Price.Changed += Apply;
+        Discount = new DiscountFilter();
+        Discount.Changed += Apply;
         ToggleFiltersCommand = new RelayCommand(() => AreFiltersOpen = !AreFiltersOpen);
         ShowCommand = new RelayCommand<GameList>(Show);
         ToggleRecommendationsCommand = new RelayCommand(() => Show(IsRecommendedList && IsBrowsing ? GameList.All : GameList.Recommended));
@@ -323,6 +325,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public IRangeFilter Price { get; }
+
+    /// <inheritdoc />
+    public IRangeFilter Discount { get; }
 
     /// <inheritdoc />
     public int ChosenFilterCount => IsRecommendedList
@@ -446,11 +451,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // The store knows nothing of appraisals, tracking, playtime or what is installed, so a search ordered by any of them is led by the games this
     // machine knows them of, ahead of the store's matches.
-    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime or GameSort.Size;
+    private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime or GameSort.Size or GameSort.Discount;
 
     // The filters a view keeps, which are all but the name.
     private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
-        + new[] { Appraisals.IsActive, Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
+        + new[] { Appraisals.IsActive, Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive, Discount.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
     private bool IsByLastPlayed => IncludedKinds != GameOwnership.None
@@ -460,7 +465,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private GameOwnership IncludedKinds => Ownership.Included & ~GameOwnership.Unreleased;
 
     // The store search cannot apply these, or only roughly, so its count says nothing about how many games pass.
-    private bool IsSiftedHere => Rating.IsActive || ReviewCount.IsActive || Release.IsActive || Price.IsActive;
+    private bool IsSiftedHere => Rating.IsActive || ReviewCount.IsActive || Release.IsActive || Price.IsActive || Discount.IsActive;
 
     private DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
@@ -524,6 +529,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ReviewCount.Reset();
         Release.Reset();
         Price.Reset();
+        Discount.Reset();
         Recommendations.Page.IsDetailed = true;
         ((IViewHost)this).IsDetailed = true;
         OnPropertyChanged(nameof(IsDetailed));
@@ -1874,7 +1880,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // Whether a game of this machine passes the filters.
     private bool Passes(IGameEntry entry, string name)
         => entry.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Ownership.Matches(entry.Ownership) && Tags.Matches(entry.Info?.TagIds ?? [])
-            && CustomTags.Matches(entry.CustomTags) && Traits.Matches(entry.Info?.Traits ?? GameTraits.None) && PassesAppraisal(entry) && PassesRanges(entry.Info);
+            && CustomTags.Matches(entry.CustomTags) && Traits.Matches(entry.Info?.Traits ?? GameTraits.None) && PassesAppraisal(entry) && PassesRanges(entry);
 
     private List<IGameEntry> Sorted(IEnumerable<IGameEntry> games)
         => Order(games).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -1885,6 +1891,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Appraisal => games.OrderByDescending(x => x.Appraisal is Appraisal appraisal ? (int)appraisal : 0),
             GameSort.Tracking => games.OrderByDescending(x => x.Tracking is Tracking level ? (int)level : 0),
             GameSort.Rating => ByRating(games),
+            GameSort.Discount => games.OrderByDescending(DiscountOf),
             GameSort.LastPlayed => ByLastPlayed(games),
             GameSort.Playtime => games.OrderByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero),
             GameSort.Size => games.OrderByDescending(x => x.Installed?.SizeOnDisk ?? 0),
@@ -1915,8 +1922,13 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool PassesAppraisal(IGameEntry entry)
         => Appraisals.Value.Contains(entry.Appraisal);
 
-    private bool PassesRanges(StoreGame? game)
-        => Rating.Value.Contains(game?.ReviewPercent) && ReviewCount.Value.Contains(game?.ReviewCount) && Release.Value.Contains(game, Today) && Price.Value.Contains(game?.Price);
+    private bool PassesRanges(IGameEntry entry)
+        => Rating.Value.Contains(entry.Info?.ReviewPercent) && ReviewCount.Value.Contains(entry.Info?.ReviewCount) && Release.Value.Contains(entry.Info, Today)
+            && Price.Value.Contains(entry.Info?.Price) && Discount.Value.Contains(entry.Info is null ? null : DiscountOf(entry));
+
+    // What the card shows: a game that is owned is not on sale to its owner.
+    private int DiscountOf(IGameEntry entry)
+        => entry.IsDiscounted ? entry.Info!.DiscountPercent : 0;
 
     // Which games lead the search results. A game kept in the list stays on the side of the store's matches it was on, unless
     // a change of the user's has made the order lead with it.
@@ -1939,6 +1951,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Tracking => entry.IsTracked,
             GameSort.Playtime => entry.Owned?.Playtime > TimeSpan.Zero,
             GameSort.Size => entry.Installed is not null,
+            GameSort.Discount => entry.IsDiscounted,
             _ => entry.Owned?.LastPlayed is not null
         };
 
@@ -2125,7 +2138,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     bool isNameless = query.Order == StoreSearchOrder.Name && !info.ContainsKey(appId);
 
                     // The store can repeat a game on a later request when ratings move in between.
-                    if (!isNameless && !results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry.Info))
+                    if (!isNameless && !results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry))
                     {
                         results.Add(entry);
                     }

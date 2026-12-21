@@ -168,9 +168,9 @@ public sealed class LibraryViewTests
         Assert.All(gamesOnly, x => Assert.False(x.IsEffectivelyVisible));
         Assert.True(filters.IsEffectivelyVisible);
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
-        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection"], sections.Select(x => x.Name));
         Assert.All(sections, x => Assert.False(x.IsExpanded));
-        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "DISCOUNT", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
         Expand(filters, "TypeSection");
         Expand(filters, "TagSection");
         ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
@@ -342,8 +342,8 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
@@ -365,7 +365,7 @@ public sealed class LibraryViewTests
         Expand(filters, "SortSection");
         ItemsControl list = filters.FindControl<ItemsControl>("SortList")!;
         List<Button> choices = list.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical", "Random"], choices.Select(x => (string?)x.Content));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Discount", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical", "Random"], choices.Select(x => (string?)x.Content));
         Assert.NotEqual("Beta", library.Games[1].Name);
 
         Click(choices[5]);
@@ -448,10 +448,13 @@ public sealed class LibraryViewTests
         Expand(filters, "ReviewCountSection");
         Expand(filters, "ReleaseSection");
         Expand(filters, "PriceSection");
+        Expand(filters, "DiscountSection");
         Assert.Equal(["60%+", "70%+", "80%+", "90%+"], Texts(filters.FindControl<ItemsControl>("RatingShortcuts")!));
         Assert.Equal(["10+", "100+", "1k+", "10k+"], Texts(filters.FindControl<ItemsControl>("ReviewCountShortcuts")!));
         Assert.Equal(["This Year", "This Month", "This Week"], Texts(filters.FindControl<ItemsControl>("ReleaseShortcuts")!));
         Assert.Equal(["Under $10", "Under $20", "Under $40", "Under $60", "Over $10", "Over $20", "Over $40", "Over $60"], Texts(filters.FindControl<ItemsControl>("PriceShortcuts")!));
+
+        Assert.Equal(["20%+", "40%+", "60%+", "80%+"], Texts(filters.FindControl<ItemsControl>("DiscountShortcuts")!));
 
         Click(filters.FindControl<ItemsControl>("ReviewCountShortcuts")!.GetVisualDescendants().OfType<Button>().ElementAt(2));
         filters.FindControl<TextBox>("PriceMaximumBox")!.Text = "20";

@@ -45,6 +45,34 @@ public sealed class SortingTests
     }
 
     [Fact]
+    public async Task SortingByDiscountListsTheBiggestFirstAndGamesNotOnSaleLastByName()
+    {
+        test.Discount(2, 30);
+        test.Discount(4, 75);
+        await OpenWishlist();
+
+        Sort("Discount");
+
+        Assert.Equal(["Delta", "Beta", "Alpha", "Epsilon", "Gamma"], Names());
+        Assert.Equal("Discount", library.Sort.Summary);
+        Assert.All(library.Page.Cards, x => Assert.Null(x.Heading));
+    }
+
+    [Fact]
+    public async Task SortingByDiscountIgnoresTheSaleOfAGameThatIsOwned()
+    {
+        test.Discount(2, 30);
+        test.Discount(3, 90);
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 3, Name = "Gamma" }));
+        await library.Open(test.Session);
+        library.Show(GameOwnership.Backburner | GameOwnership.Owned);
+
+        Sort("Discount");
+
+        Assert.Equal(["Beta", "Alpha", "Delta", "Epsilon", "Gamma"], Names());
+    }
+
+    [Fact]
     public async Task SortingByTrackingHeadsASectionForEachLevel()
     {
         test.Tracked[3] = Tracking.Priority;

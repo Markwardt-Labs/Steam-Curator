@@ -70,6 +70,35 @@ public sealed class RangeFilteringTests
     }
 
     [Fact]
+    public async Task ListsAreFilteredByTheDiscountAndAGameNotOnSaleIsNoneOff()
+    {
+        test.Discount(2, 50);
+        test.Discount(3, 85);
+        await OpenWishlist();
+        Assert.Equal(["20%+", "40%+", "60%+", "80%+"], library.Discount.Shortcuts.Select(x => x.Label));
+
+        Press(library.Discount, "40%+");
+        Assert.Equal(["Gamma", "Beta"], Names());
+        Assert.Equal(2, library.ChosenFilterCount);
+        Assert.Equal("40% And Up", library.Discount.Summary);
+
+        Press(library.Discount, "80%+");
+        Assert.Equal(["Gamma"], Names());
+
+        library.Discount.MinimumText = string.Empty;
+        library.Discount.MaximumText = "0";
+        Assert.Equal(["Delta", "Alpha"], Names());
+
+        library.Discount.MaximumText = "120";
+        Assert.True(library.Discount.IsMaximumInvalid);
+
+        library.ClearFilters();
+        Assert.Equal(0, library.ChosenFilterCount);
+        library.Show(GameOwnership.Backburner);
+        Assert.Equal(4, library.Games.Count);
+    }
+
+    [Fact]
     public async Task ListsAreFilteredByTheNumberOfReviews()
     {
         await OpenWishlist();

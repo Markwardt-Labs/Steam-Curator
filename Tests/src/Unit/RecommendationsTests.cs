@@ -166,6 +166,21 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task TheDiscountFilterKeepsOnlySuggestionsOnSaleAtLeastThatMuchOff()
+    {
+        test.Discount(100, 50);
+        test.Discount(101, 30);
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+
+        recommendations.Filters.Discount.MinimumText = "40";
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Suggestion 100"], recommendations.Page.Cards.Select(x => x.Entry.Name));
+        Assert.Equal(1, library.ChosenFilterCount);
+    }
+
+    [Fact]
     public async Task ClearingForgetsTheSuggestionsButKeepsTheFiltersSeedsAndPins()
     {
         await Open();
