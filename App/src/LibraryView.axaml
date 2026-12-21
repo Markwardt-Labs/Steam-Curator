@@ -31,7 +31,7 @@
               </StackPanel>
             </Button>
 
-            <DockPanel Name="SidebarContent" Width="212" MinWidth="182" MaxWidth="472" Margin="8,10,0,0" IsVisible="{Binding AreFiltersOpen}">
+            <DockPanel Name="SidebarContent" Width="212" MinWidth="182" MaxWidth="470" Margin="8,10,0,0" IsVisible="{Binding AreFiltersOpen}">
               <!-- The recommendations have a few filters of their own, and neither views nor a search by name. -->
               <StackPanel DockPanel.Dock="Top" IsVisible="{Binding !IsRecommendedList}">
                 <app:ViewBarView x:Name="ViewBar" Margin="0,0,10,8" DataContext="{Binding Views}" />

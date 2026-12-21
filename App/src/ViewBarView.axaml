@@ -23,9 +23,12 @@
           </MenuFlyout.ItemContainerTheme>
           <MenuFlyout.ItemTemplate>
             <DataTemplate x:DataType="app:IViewChoice">
-              <Grid ColumnDefinitions="18,*" MinWidth="160">
+              <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="8" MinWidth="160">
                 <TextBlock Text="✓" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                <Path Name="DefaultViewMark" Grid.Column="2" Classes="start" Width="14" Height="14" IsVisible="{Binding IsStart}"
+                      ToolTip.Tip="The default view, selected when the app starts" AutomationProperties.Name="Default view"
+                      Data="M1.5,7 L7,2 L12.5,7 M3,6 V12.5 H11 V6" />
               </Grid>
             </DataTemplate>
           </MenuFlyout.ItemTemplate>
@@ -34,7 +37,7 @@
     </Button>
 
     <!-- A spacing that divides the sidebar's widths into whole columns, so that none comes out a pixel wider. -->
-    <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="3">
+    <Grid ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="2">
       <Button Name="SaveAsViewButton" Classes="icon add" ToolTip.Tip="Save as new view" ToolTip.ShowOnDisabled="True"
               AutomationProperties.Name="Save as a new view" Command="{Binding SaveAsCommand}">
         <Path Data="M7,2 V12 M2,7 H12" />
@@ -47,11 +50,15 @@
               AutomationProperties.Name="Reset the filters to what this view has saved" Command="{Binding RevertCommand}">
         <Path Data="M2.7,4.7 A5,5 0 1 1 2.2,8.2 M2.2,1.7 L2.7,4.7 L5.7,4.4" />
       </Button>
-      <Button Name="RenameViewButton" Grid.Column="3" Classes="icon rename" ToolTip.Tip="Rename" ToolTip.ShowOnDisabled="True"
+      <Button Name="DefaultViewButton" Grid.Column="3" Classes="icon start" ToolTip.Tip="Make default" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Make this the default view, selected when the app starts" Command="{Binding MakeDefaultCommand}">
+        <Path Data="M1.5,7 L7,2 L12.5,7 M3,6 V12.5 H11 V6" />
+      </Button>
+      <Button Name="RenameViewButton" Grid.Column="4" Classes="icon rename" ToolTip.Tip="Rename" ToolTip.ShowOnDisabled="True"
               AutomationProperties.Name="Rename this view" Command="{Binding RenameCommand}">
         <Path Data="M2,12 L2.8,9 L9.8,2 L12,4.2 L5,11.2 Z M8.5,3.3 L10.7,5.5" />
       </Button>
-      <Button Name="DeleteViewButton" Grid.Column="4" Classes="icon delete" ToolTip.Tip="Delete" ToolTip.ShowOnDisabled="True"
+      <Button Name="DeleteViewButton" Grid.Column="5" Classes="icon delete" ToolTip.Tip="Delete" ToolTip.ShowOnDisabled="True"
               AutomationProperties.Name="Delete this view" Command="{Binding DeleteCommand}">
         <Path Data="M2,3.5 H12 M5,3.5 V1.5 H9 V3.5 M3.5,3.5 L4.2,12.5 H9.8 L10.5,3.5 M6,6 V10 M8,6 V10" />
       </Button>

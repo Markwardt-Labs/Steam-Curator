@@ -280,6 +280,81 @@ public sealed class FilterViewsTests
     }
 
     [Fact]
+    public async Task TheDefaultViewIsTheDefaultOneUntilAnotherIsMade()
+    {
+        test.Views = test.Views with { Named = [View("Mine")] };
+        await Open();
+
+        Assert.Equal("Default", Views.StartName);
+        Assert.Equal([true, false], Views.Choices.Select(x => x.IsStart));
+        Assert.False(Views.MakeDefaultCommand.CanExecute(null));
+
+        Choose("Mine");
+        Assert.True(Views.MakeDefaultCommand.CanExecute(null));
+        Views.MakeDefaultCommand.Execute(null);
+
+        Assert.Equal("Mine", Assert.Single(saves).Start);
+        Assert.Equal("Mine", Views.StartName);
+        Assert.Equal("Mine", Views.Name);
+        Assert.Equal([false, true], Views.Choices.Select(x => x.IsStart));
+        Assert.False(Views.MakeDefaultCommand.CanExecute(null));
+
+        Choose("Default");
+        Assert.True(Views.MakeDefaultCommand.CanExecute(null));
+        Views.MakeDefaultCommand.Execute(null);
+
+        Assert.Null(saves[^1].Start);
+        Assert.Equal([true, false], Views.Choices.Select(x => x.IsStart));
+    }
+
+    [Fact]
+    public async Task TheAppStartsOnTheDefaultViewAndItsFilters()
+    {
+        test.Defaults = new() { IncludedOwnership = GameOwnership.Owned };
+        test.Views = test.Views with { Start = "Mine", Named = [View("Mine", Own() with { IncludedTags = [Tag(2, "Puzzle")] })] };
+
+        await Open();
+
+        Assert.Equal("Mine", Views.Name);
+        Assert.Equal([false, true], Views.Choices.Select(x => x.IsCurrent));
+        Assert.Equal(["Beta"], Names());
+        Assert.False(Views.IsChanged);
+    }
+
+    [Fact]
+    public async Task ADefaultViewThatIsGoneFallsBackToTheDefaultOne()
+    {
+        test.Views = test.Views with { Start = "Gone", Named = [View("Mine")] };
+
+        await Open();
+
+        Assert.Equal("Default", Views.Name);
+        Assert.Equal("Default", Views.StartName);
+        Assert.Equal([true, false], Views.Choices.Select(x => x.IsStart));
+    }
+
+    [Fact]
+    public async Task RenamingTheDefaultViewKeepsItDefaultAndDeletingItGoesBackToTheDefaultOne()
+    {
+        test.Views = test.Views with { Start = "Mine", Named = [View("Mine"), View("Other")] };
+        await Open();
+
+        Views.RenameCommand.Execute(null);
+        Views.Prompt!.Name = "Renamed";
+        await Views.Prompt.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal("Renamed", Assert.Single(saves).Start);
+        Assert.Equal("Renamed", Views.StartName);
+
+        Views.DeleteCommand.Execute(null);
+        await Views.Prompt!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(saves[^1].Start);
+        Assert.Equal("Default", Views.StartName);
+        Assert.Equal("Default", Views.Name);
+    }
+
+    [Fact]
     public async Task DeletingAViewGoesBackToTheDefaultOne()
     {
         test.Defaults = Own();

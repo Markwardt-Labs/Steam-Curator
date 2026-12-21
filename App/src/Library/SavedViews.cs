@@ -6,6 +6,9 @@ internal sealed record SavedViews
     /// <summary>Gets what the Default view, which every account has, filters by.</summary>
     public FilterSet Default { get; init; } = new();
 
+    /// <summary>Gets the name of the view that is selected when the app starts, or null for the Default view.</summary>
+    public string? Start { get; init; }
+
     /// <summary>Gets the views the user made.</summary>
     public IReadOnlyList<SavedView> Named { get; init; } = [];
 

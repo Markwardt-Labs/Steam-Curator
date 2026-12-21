@@ -350,6 +350,13 @@
   <Style Selector="Button.icon.reset Path">
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
+  <Style Selector="Button.icon.start Path">
+    <Setter Property="Stroke" Value="{DynamicResource CustomTagBrush}" />
+  </Style>
+  <Style Selector="Path.start">
+    <Setter Property="Stroke" Value="{DynamicResource CustomTagBrush}" />
+    <Setter Property="StrokeThickness" Value="1.4" />
+  </Style>
   <Style Selector="Button.icon.rename Path">
     <Setter Property="Stroke" Value="{DynamicResource WarningBrush}" />
   </Style>

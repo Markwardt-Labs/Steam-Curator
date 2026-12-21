@@ -210,8 +210,8 @@ read further as you scroll down. Also:
 ## Views
 
 A view is a set of filters, a sort and how games are shown, under a name. The dropdown at the top of the filter sidebar
-selects one and applies it. `Default` is listed first and the others by name. The app starts with `Default` selected,
-as it does after signing in.
+selects one and applies it. `Default` is listed first and the others by name. The app starts with the default view selected,
+as it does after signing in. That is the one marked with a house in the dropdown, and is `Default` until you choose another.
 
 Changing a filter or the games' `Details` switch leaves the view as it was saved: an amber dot then marks it until you save.
 Resetting, or choosing a view, the selected one included, discards the change.
@@ -223,10 +223,13 @@ The colored buttons under the dropdown:
 | Green plus | Saves what is chosen as a new view and selects it | For its name |
 | Blue disk | Replaces what the selected view has saved | To confirm |
 | Grey circling arrow | Puts the filters, sort and `Details` switch back to what the selected view has saved | No |
+| Purple house | Makes the selected view the default one, which the app starts on | No |
 | Amber pencil | Renames the selected view | For the new name |
 | Red bin | Deletes the selected view, then selects `Default` | To confirm |
 
-`Default` can be saved to, but not renamed or deleted. The disk and the arrow are dimmed while nothing differs from
+The house is dimmed while the selected view already is the default. It only marks the view: what the app starts with is what the
+view has saved, so save any changes first. Renaming the default view keeps it the default, and deleting it makes `Default` the default
+again. `Default` can be saved to, but not renamed or deleted. The disk and the arrow are dimmed while nothing differs from
 what is saved. Names
 differ by more than their casing. In these prompts Enter goes ahead from the name field and Escape cancels;
 confirmations start on `Cancel`.

@@ -9,6 +9,9 @@ internal interface IFilterViews : INotifyPropertyChanged
     /// <summary>Gets the name of the selected view.</summary>
     string Name { get; }
 
+    /// <summary>Gets the name of the default view, which is selected when the app starts and after signing in.</summary>
+    string StartName { get; }
+
     /// <summary>Gets whether what is filtered by is no longer what the selected view has.</summary>
     bool IsChanged { get; }
 
@@ -26,6 +29,9 @@ internal interface IFilterViews : INotifyPropertyChanged
 
     /// <summary>Gets the command that filters by what the selected view has again, discarding unsaved changes.</summary>
     IRelayCommand RevertCommand { get; }
+
+    /// <summary>Gets the command that makes the selected view the default view, which is not asked about and does nothing when it already is.</summary>
+    IRelayCommand MakeDefaultCommand { get; }
 
     /// <summary>Gets the command that asks for a new name of the selected view, which Default cannot be given.</summary>
     IRelayCommand RenameCommand { get; }
@@ -75,6 +81,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         SaveAsCommand = new RelayCommand(AskSaveAs, () => IsFree);
         SaveCommand = new RelayCommand(AskSave, () => IsFree && IsChanged);
         RevertCommand = new RelayCommand(Revert, () => IsFree && IsChanged);
+        MakeDefaultCommand = new RelayCommand(MakeDefault, () => IsFree && Name != StartName);
         RenameCommand = new RelayCommand(AskRename, () => IsFree && !IsDefault);
         DeleteCommand = new RelayCommand(AskDelete, () => IsFree && !IsDefault);
         Name = defaultName;
@@ -88,6 +95,9 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     /// <inheritdoc />
     [ObservableProperty]
     public partial string Name { get; private set; }
+
+    /// <inheritdoc />
+    public string StartName => saved.Start is string start && saved.Named.Any(x => x.Name == start) ? start : defaultName;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -109,6 +119,9 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
     /// <inheritdoc />
     public IRelayCommand RevertCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand MakeDefaultCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand RenameCommand { get; }
@@ -135,16 +148,19 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         this.account = account;
         saved = read;
         IsLoaded = true;
-        Offer();
 
         // What was chosen while the views could not be read is the user's, and stays.
         if (host.HasViewChoices)
         {
+            Offer();
             Reconsider();
         }
         else
         {
-            host.FilterBy(saved.Default);
+            Name = StartName;
+            Offer();
+            host.FilterBy(Current);
+            Reconsider();
         }
     }
 
@@ -155,6 +171,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         SaveAsCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
         RevertCommand.NotifyCanExecuteChanged();
+        MakeDefaultCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
     }
@@ -181,7 +198,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         => Choices = saved.Named.Select(x => x.Name)
             .Order(StringComparer.CurrentCultureIgnoreCase)
             .Prepend(defaultName)
-            .Select(x => new ViewChoice(x, x == Name, () => Choose(x)))
+            .Select(x => new ViewChoice(x, x == Name, x == StartName, () => Choose(x)))
             .ToList<IViewChoice>();
 
     private void Choose(string name)
@@ -201,6 +218,12 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     {
         host.FilterBy(Current);
         Reconsider();
+    }
+
+    private void MakeDefault()
+    {
+        string target = Name;
+        _ = Keep(saved with { Start = target == defaultName ? null : target }, target);
     }
 
     private void AskSaveAs()
@@ -234,7 +257,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
             target,
             name => Refuse(name, target) is string refusal
                 ? Task.FromResult<string?>(refusal)
-                : Keep(Replace(target, x => x with { Name = name }), name));
+                : Keep(Renamed(target, name), name));
     }
 
     private void AskDelete()
@@ -246,7 +269,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
             "Delete",
             null,
             // The games are then filtered by Default, so that what is shown is what the selected view says.
-            _ => Keep(saved with { Named = saved.Named.Where(x => x.Name != target).ToList() }, defaultName, true));
+            _ => Keep(saved with { Named = saved.Named.Where(x => x.Name != target).ToList(), Start = saved.Start == target ? null : saved.Start }, defaultName, true));
     }
 
     private void Ask(string title, string message, string confirmText, string? name, Func<string, Task<string?>> confirm)
@@ -263,6 +286,12 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         bool isTaken = name.Equals(defaultName, StringComparison.CurrentCultureIgnoreCase)
             || saved.Named.Any(x => x.Name != renamed && x.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
         return isTaken ? "There is already a view with that name." : null;
+    }
+
+    private SavedViews Renamed(string target, string name)
+    {
+        SavedViews views = Replace(target, x => x with { Name = name });
+        return views with { Start = views.Start == target ? name : views.Start };
     }
 
     private SavedViews Replace(string target, Func<SavedView, SavedView> change)

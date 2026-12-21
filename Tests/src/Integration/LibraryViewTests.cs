@@ -551,6 +551,35 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void TheDefaultViewButtonMakesTheSelectedViewTheDefaultAndTheMenuMarksIt()
+    {
+        Open();
+        ViewBarView bar = Find<ViewBarView>("ViewBar");
+        ViewPromptView prompt = window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
+        Button makeDefault = bar.FindControl<Button>("DefaultViewButton")!;
+        List<string> Marked(List<MenuItem> items)
+            => [.. items.Where(x => x.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Any(y => y.Name == "DefaultViewMark" && y.IsEffectivelyVisible)).Select(x => ((IViewChoice)x.DataContext!).Name)];
+
+        Assert.False(makeDefault.IsEffectivelyEnabled);
+        Assert.Equal(["Default"], Marked(OpenViews(bar)));
+        Press(PhysicalKey.Escape);
+
+        Click(bar.FindControl<Button>("SaveAsViewButton")!);
+        window.KeyTextInput("mine");
+        Press(PhysicalKey.Enter);
+        Assert.False(prompt.IsEffectivelyVisible);
+        Assert.True(makeDefault.IsEffectivelyEnabled);
+
+        Click(makeDefault);
+
+        Assert.False(makeDefault.IsEffectivelyEnabled);
+        Assert.Equal("mine", library.Views.StartName);
+        Assert.Equal(["mine"], Marked(OpenViews(bar)));
+        Press(PhysicalKey.Escape);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheViewMenuAlwaysOffersEveryViewAndTicksOnlyTheSelectedOne()
     {
         Open();
@@ -599,6 +628,7 @@ public sealed class LibraryViewTests
         Button reset = bar.FindControl<Button>("ResetViewButton")!;
         Button rename = bar.FindControl<Button>("RenameViewButton")!;
         Button delete = bar.FindControl<Button>("DeleteViewButton")!;
+        Button makeDefault = bar.FindControl<Button>("DefaultViewButton")!;
         ViewPromptView prompt = window.FindControl<LibraryView>("Lists")!.FindControl<ViewPromptView>("Prompt")!;
         Assert.True(bar.TranslatePoint(default, window)!.Value.Y < Find<FilterPanelView>("Filters").TranslatePoint(default, window)!.Value.Y);
         Assert.Equal("Default", name.Text);
@@ -608,8 +638,8 @@ public sealed class LibraryViewTests
         Assert.False(rename.IsEffectivelyEnabled);
         Assert.False(delete.IsEffectivelyEnabled);
 
-        // The five buttons share the width of the dropdown above them equally.
-        Button[] buttons = [bar.FindControl<Button>("SaveAsViewButton")!, save, reset, rename, delete];
+        // The six buttons share the width of the dropdown above them equally.
+        Button[] buttons = [bar.FindControl<Button>("SaveAsViewButton")!, save, reset, makeDefault, rename, delete];
         Button dropdown = bar.FindControl<Button>("ViewButton")!;
         double Left(Control control)
             => control.TranslatePoint(default, bar)!.Value.X;
@@ -764,17 +794,17 @@ public sealed class LibraryViewTests
 
         Drag(grip, 100);
 
-        Assert.Equal(320, sidebar.Bounds.Width);
-        Assert.Equal(list - 100, Games().Bounds.Width);
+        Assert.Equal(322, sidebar.Bounds.Width);
+        Assert.Equal(list - 102, Games().Bounds.Width);
         Assert.Equal(sidebar.Bounds.Width, grip.TranslatePoint(default, window)!.Value.X - sidebar.TranslatePoint(default, window)!.Value.X);
 
         // The view buttons go on sharing the width equally, whatever it is dragged to.
         Drag(grip, 7);
-        Assert.Equal(325, sidebar.Bounds.Width);
+        Assert.Equal(328, sidebar.Bounds.Width);
         Assert.Single(ViewButtonWidths());
 
         Drag(grip, 600);
-        Assert.Equal(480, sidebar.Bounds.Width);
+        Assert.Equal(478, sidebar.Bounds.Width);
         Assert.Single(ViewButtonWidths());
         Drag(grip, -400);
         Assert.Equal(190, sidebar.Bounds.Width);
@@ -787,7 +817,7 @@ public sealed class LibraryViewTests
 
         Click(Find<Button>("ShowFiltersButton"));
         Assert.True(grip.IsEffectivelyVisible);
-        Assert.Equal(300, sidebar.Bounds.Width);
+        Assert.Equal(304, sidebar.Bounds.Width);
         window.Close();
     }
 
