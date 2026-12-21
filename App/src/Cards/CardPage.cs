@@ -16,10 +16,11 @@ internal interface ICardPage : INotifyPropertyChanged
     ICardRows Rows { get; }
 
     /// <summary>
-    /// Gets or sets what puts a game in a section of the grid, or null for no sections. A card whose game is in another section than the
-    /// card before it starts one, which the grid sets apart. Sections are only ever told apart, so they are expected to follow one another.
+    /// Gets or sets what puts a game in a section of the grid, as the header the section has, or null for no sections. The first card, and
+    /// each card whose game is in another section than the card before it, starts one, which the grid heads. Sections are only ever told
+    /// apart, so they are expected to follow one another.
     /// </summary>
-    Func<IGameEntry, object?>? SectionOf { get; set; }
+    Func<IGameEntry, SectionHeader>? SectionOf { get; set; }
 
     /// <summary>
     /// Gets or sets whether cards give their games' details, rather than only their posters. Changing it makes the cards
@@ -87,7 +88,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public ICardRows Rows { get; } = new CardRows();
 
     /// <inheritdoc />
-    public Func<IGameEntry, object?>? SectionOf
+    public Func<IGameEntry, SectionHeader>? SectionOf
     {
         get;
         set
@@ -182,7 +183,8 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     {
         for (int i = 0; i < cards.Count; i++)
         {
-            cards[i].StartsSection = i > 0 && SectionOf is Func<IGameEntry, object?> sectionOf && !Equals(sectionOf(cards[i].Entry), sectionOf(cards[i - 1].Entry));
+            SectionHeader? heading = SectionOf?.Invoke(cards[i].Entry);
+            cards[i].Heading = heading is not null && (i == 0 || heading != SectionOf!(cards[i - 1].Entry)) ? heading : null;
         }
     }
 

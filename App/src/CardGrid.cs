@@ -3,52 +3,51 @@ namespace Markwardt.SteamCurator;
 /// <summary>
 /// Lays out cards in equal columns. Detailed cards take as many as fit and always fill the width. Posters are half as
 /// big again as columns of their own narrower minimum would be if they filled it, and so are centered in what they
-/// leave. Cards in a row share the height of the tallest.
+/// leave. Cards in a row share the height of the tallest. A card with a heading starts a row of its own, under the
+/// heading, which spans the width and is set well apart from the rows before it.
 /// </summary>
 internal sealed class CardGrid : Panel
 {
     /// <summary>Defines <see cref="IsDetailed"/>.</summary>
     public static readonly StyledProperty<bool> IsDetailedProperty = AvaloniaProperty.Register<CardGrid, bool>(nameof(IsDetailed), true);
 
+    /// <summary>Defines <see cref="HeadingTemplate"/>.</summary>
+    public static readonly StyledProperty<IDataTemplate?> HeadingTemplateProperty = AvaloniaProperty.Register<CardGrid, IDataTemplate?>(nameof(HeadingTemplate));
+
+    /// <summary>Defines the attached property of a card that starts a section, which is the section's header.</summary>
+    public static readonly AttachedProperty<SectionHeader?> HeadingProperty = AvaloniaProperty.RegisterAttached<CardGrid, Control, SectionHeader?>("Heading");
+
     private readonly double detailedWidth = 300;
     private readonly double posterWidth = 160;
     private readonly double posterScale = 1.5;
     private readonly double spacing = 12;
     private readonly double sectionSpacing = 32;
-    private readonly double separatorThickness = 2;
-    private readonly List<Border> bars = [];
-
-    /// <summary>Defines the attached property of a card that is the first of a section, which starts a row set apart by a bar.</summary>
-    public static readonly AttachedProperty<bool> StartsSectionProperty = AvaloniaProperty.RegisterAttached<CardGrid, Control, bool>("StartsSection");
-
-    /// <summary>Defines <see cref="SeparatorBrush"/>.</summary>
-    public static readonly StyledProperty<IBrush?> SeparatorBrushProperty = AvaloniaProperty.Register<CardGrid, IBrush?>(nameof(SeparatorBrush));
+    private readonly List<ContentControl> headings = [];
 
     static CardGrid()
     {
-        AffectsMeasure<CardGrid>(IsDetailedProperty);
-        AffectsArrange<CardGrid>(SeparatorBrushProperty);
-        StartsSectionProperty.Changed.AddClassHandler<Control>((control, _) => (control.GetVisualParent() as CardGrid)?.InvalidateMeasure());
+        AffectsMeasure<CardGrid>(IsDetailedProperty, HeadingTemplateProperty);
+        HeadingProperty.Changed.AddClassHandler<Control>((control, _) => (control.GetVisualParent() as CardGrid)?.InvalidateMeasure());
     }
 
-    /// <summary>Gets or sets the colour of the bars between sections.</summary>
-    public IBrush? SeparatorBrush
+    /// <summary>Gets or sets what draws the header of a section.</summary>
+    public IDataTemplate? HeadingTemplate
     {
-        get => GetValue(SeparatorBrushProperty);
-        set => SetValue(SeparatorBrushProperty, value);
+        get => GetValue(HeadingTemplateProperty);
+        set => SetValue(HeadingTemplateProperty, value);
     }
 
-    /// <summary>Gets whether a card is the first of a section.</summary>
+    /// <summary>Gets what heads the section a card starts.</summary>
     /// <param name="card">The card.</param>
-    /// <returns>Whether it starts a row of its own, set apart from those before it.</returns>
-    public static bool GetStartsSection(Control card)
-        => card.GetValue(StartsSectionProperty);
+    /// <returns>The header, or null if the card starts no section.</returns>
+    public static SectionHeader? GetHeading(Control card)
+        => card.GetValue(HeadingProperty);
 
-    /// <summary>Sets whether a card is the first of a section.</summary>
+    /// <summary>Sets what heads the section a card starts.</summary>
     /// <param name="card">The card.</param>
-    /// <param name="value">Whether it is.</param>
-    public static void SetStartsSection(Control card, bool value)
-        => card.SetValue(StartsSectionProperty, value);
+    /// <param name="value">The header, or null if the card starts no section.</param>
+    public static void SetHeading(Control card, SectionHeader? value)
+        => card.SetValue(HeadingProperty, value);
 
     /// <summary>Gets or sets whether the cards give details, rather than being posters alone.</summary>
     public bool IsDetailed
@@ -68,15 +67,26 @@ internal sealed class CardGrid : Panel
     {
         double width = double.IsInfinity(availableSize.Width) ? detailedWidth : availableSize.Width;
         (int columns, double columnWidth, double _) = Columns(width);
+        List<(Control[] Cards, SectionHeader? Heading)> rows = Rows(columns);
+        Head(rows.Select(x => x.Heading).OfType<SectionHeader>().ToList());
         double height = 0;
-        foreach ((Control[] row, bool startsSection) in Rows(columns))
+        int next = 0;
+        foreach ((Control[] row, SectionHeader? heading) in rows)
         {
+            height += Gap(height, heading);
+            if (heading is not null)
+            {
+                ContentControl header = headings[next++];
+                header.Measure(new(width, double.PositiveInfinity));
+                height += header.DesiredSize.Height + spacing;
+            }
+
             foreach (Control card in row)
             {
                 card.Measure(new(columnWidth, double.PositiveInfinity));
             }
 
-            height += Gap(height, startsSection) + row.Max(x => x.DesiredSize.Height);
+            height += row.Max(x => x.DesiredSize.Height);
         }
 
         return new(width, height);
@@ -89,16 +99,17 @@ internal sealed class CardGrid : Panel
         double top = 0;
         double previous = 0;
         double last = 0;
-        List<double> lines = [];
-        foreach ((Control[] row, bool startsSection) in Rows(columns))
+        int next = 0;
+        foreach ((Control[] row, SectionHeader? heading) in Rows(columns))
         {
-            double gap = Gap(top, startsSection);
-            if (top > 0 && startsSection)
+            top += Gap(top, heading);
+            if (heading is not null)
             {
-                lines.Add(top + (gap / 2));
+                ContentControl header = headings[next++];
+                header.Arrange(new(0, top, finalSize.Width, header.DesiredSize.Height));
+                top += header.DesiredSize.Height + spacing;
             }
 
-            top += gap;
             previous = last;
             last = top;
             double height = row.Max(x => x.DesiredSize.Height);
@@ -112,56 +123,58 @@ internal sealed class CardGrid : Panel
 
         ColumnCount = columns;
         SecondToLastRowTop = previous;
-        Separate(lines, finalSize.Width);
         return finalSize;
     }
 
-    // The bars are visuals of the grid alone, after the cards, which the panel keeps at the positions of its children.
-    private void Separate(List<double> lines, double width)
+    // The headers are visuals of the grid alone, after the cards, which the panel keeps at the positions of its children. They are
+    // logical children of it too, so that they find the grid's resources and styles.
+    private void Head(List<SectionHeader> wanted)
     {
-        while (bars.Count < lines.Count)
+        while (headings.Count < wanted.Count)
         {
-            Border bar = new() { IsHitTestVisible = false, Height = separatorThickness };
-            bars.Add(bar);
-            VisualChildren.Add(bar);
+            ContentControl header = new() { IsHitTestVisible = false };
+            headings.Add(header);
+            VisualChildren.Add(header);
+            ((ISetLogicalParent)header).SetParent(this);
         }
 
-        while (bars.Count > lines.Count)
+        while (headings.Count > wanted.Count)
         {
-            VisualChildren.Remove(bars[^1]);
-            bars.RemoveAt(bars.Count - 1);
+            ContentControl header = headings[^1];
+            ((ISetLogicalParent)header).SetParent(null);
+            VisualChildren.Remove(header);
+            headings.RemoveAt(headings.Count - 1);
         }
 
-        for (int i = 0; i < bars.Count; i++)
+        for (int i = 0; i < headings.Count; i++)
         {
-            bars[i].Background = SeparatorBrush;
-            bars[i].Measure(new(width, separatorThickness));
-            bars[i].Arrange(new(0, lines[i] - (separatorThickness / 2), width, separatorThickness));
+            headings[i].ContentTemplate = HeadingTemplate;
+            headings[i].Content = wanted[i];
         }
     }
 
-    // Nothing comes before the first row, and a row that starts a section is set well apart from the one before it.
-    private double Gap(double top, bool startsSection)
-        => top == 0 ? 0 : startsSection ? sectionSpacing : spacing;
+    // Nothing comes before the first row, and a section is set well apart from the rows before it.
+    private double Gap(double top, SectionHeader? heading)
+        => top == 0 ? 0 : heading is not null ? sectionSpacing : spacing;
 
     // Cards fill a row, which a card that starts a section leaves unfinished.
-    private List<(Control[] Cards, bool StartsSection)> Rows(int columns)
+    private List<(Control[] Cards, SectionHeader? Heading)> Rows(int columns)
     {
-        List<(Control[] Cards, bool StartsSection)> rows = [];
+        List<(Control[] Cards, SectionHeader? Heading)> rows = [];
         List<Control> row = [];
-        bool startsSection = false;
+        SectionHeader? heading = null;
         foreach (Control card in Children)
         {
-            bool starts = GetStartsSection(card);
-            if (row.Count > 0 && (row.Count == columns || starts))
+            SectionHeader? starts = GetHeading(card);
+            if (row.Count > 0 && (row.Count == columns || starts is not null))
             {
-                rows.Add(([.. row], startsSection));
+                rows.Add(([.. row], heading));
                 row.Clear();
             }
 
             if (row.Count == 0)
             {
-                startsSection = starts;
+                heading = starts;
             }
 
             row.Add(card);
@@ -169,7 +182,7 @@ internal sealed class CardGrid : Panel
 
         if (row.Count > 0)
         {
-            rows.Add(([.. row], startsSection));
+            rows.Add(([.. row], heading));
         }
 
         return rows;

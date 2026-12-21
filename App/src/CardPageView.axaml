@@ -24,15 +24,21 @@
 
     <ScrollViewer Name="CardScroller" HorizontalScrollBarVisibility="Disabled">
       <ItemsControl Name="CardList" ItemsSource="{Binding Cards}" Margin="0,0,14,8">
-        <!-- The grid starts a row of its own for the first card of a section, and sets it apart from the rows before. -->
+        <!-- The grid starts a row of its own, under the heading, for the first card of a section, and sets it apart from the rows before. -->
         <ItemsControl.Styles>
           <Style Selector="ContentPresenter" x:DataType="app:IGameCard">
-            <Setter Property="(app:CardGrid.StartsSection)" Value="{Binding StartsSection}" />
+            <Setter Property="(app:CardGrid.Heading)" Value="{Binding Heading}" />
           </Style>
         </ItemsControl.Styles>
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <app:CardGrid IsDetailed="{Binding IsDetailed}" SeparatorBrush="{DynamicResource MutedBrush}" />
+            <app:CardGrid IsDetailed="{Binding IsDetailed}">
+              <app:CardGrid.HeadingTemplate>
+                <DataTemplate x:DataType="app:SectionHeader">
+                  <app:SectionHeaderView />
+                </DataTemplate>
+              </app:CardGrid.HeadingTemplate>
+            </app:CardGrid>
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

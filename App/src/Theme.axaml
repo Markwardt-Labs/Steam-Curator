@@ -13,6 +13,25 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#E0B050" />
     <SolidColorBrush x:Key="CustomTagBrush" Color="#C79BFF" />
     <SolidColorBrush x:Key="PageBrush" Color="#171A21" />
+    <SolidColorBrush x:Key="FavoriteBrush" Color="#F5C542" />
+    <SolidColorBrush x:Key="LoveBrush" Color="#FF6FA5" />
+    <SolidColorBrush x:Key="LikeBrush" Color="#7BC043" />
+    <SolidColorBrush x:Key="DislikeBrush" Color="#F08C32" />
+    <SolidColorBrush x:Key="HateBrush" Color="#F0483E" />
+    <SolidColorBrush x:Key="PriorityBrush" Color="#F5A623" />
+    <SolidColorBrush x:Key="TrackedBrush" Color="#5CC48A" />
+    <SolidColorBrush x:Key="BackburnerBrush" Color="#6FA8DC" />
+
+    <!-- Drawn in 16 by 16, as the icons of appraisals and of tracking, which cards mark and sections of the grid are headed by. -->
+    <StreamGeometry x:Key="FavoriteGeometry">M8,0.5 L10.2,5.3 L15.5,5.9 L11.6,9.5 L12.7,14.8 L8,12.1 L3.3,14.8 L4.4,9.5 L0.5,5.9 L5.8,5.3 Z</StreamGeometry>
+    <StreamGeometry x:Key="LoveGeometry">M8,14.5 C3,10.8 1,8.3 1,5.5 C1,3.4 2.6,2 4.5,2 C6,2 7.3,2.9 8,4.2 C8.7,2.9 10,2 11.5,2 C13.4,2 15,3.4 15,5.5 C15,8.3 13,10.8 8,14.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="LikeGeometry">M1,7 H4 V15 H1 Z M5,7 L8,1 C9.5,0.8 10.6,2 10.2,3.6 L9.6,6 H13.5 C14.6,6 15.3,7 15,8 L13.4,14 C13.2,14.6 12.6,15 12,15 H5 Z</StreamGeometry>
+    <StreamGeometry x:Key="DislikeGeometry">M1,1 H4 V9 H1 Z M5,9 L8,15 C9.5,15.2 10.6,14 10.2,12.4 L9.6,10 H13.5 C14.6,10 15.3,9 15,8 L13.4,2 C13.2,1.4 12.6,1 12,1 H5 Z</StreamGeometry>
+    <StreamGeometry x:Key="HateGeometry">M3.5,1 L8,5.5 L12.5,1 L15,3.5 L10.5,8 L15,12.5 L12.5,15 L8,10.5 L3.5,15 L1,12.5 L5.5,8 L1,3.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="PriorityGeometry">M3,1 H5 V15 H3 Z M5,1 H13 L11,4.5 L13,8 H5 Z</StreamGeometry>
+    <StreamGeometry x:Key="TrackedGeometry">M3,1 H13 V15 L8,11 L3,15 Z</StreamGeometry>
+    <StreamGeometry x:Key="BackburnerGeometry">M3,2 H7 V14 H3 Z M9,2 H13 V14 H9 Z</StreamGeometry>
+
     <LinearGradientBrush x:Key="PrimaryBrush" StartPoint="0%,0%" EndPoint="100%,0%">
       <GradientStop Color="#06BFFF" Offset="0" />
       <GradientStop Color="#2D73FF" Offset="1" />

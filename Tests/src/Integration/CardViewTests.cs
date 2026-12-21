@@ -170,6 +170,29 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
+    public void SectionsAreHeadedByTheNameAndIconOfTheirLevelWithABarAlongTheRow()
+    {
+        GameEntry loved = new(1, actions.Object) { Appraisal = Appraisal.Favorite };
+        GameEntry other = new(2, actions.Object);
+        page.SectionOf = x => new() { Name = x.Appraisal?.ToString() ?? "Unappraised", Appraisal = x.Appraisal };
+        details.SetResult([]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(loved, string.Empty), (other, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Favorite", "Unappraised"], Visible<TextBlock>("SectionName").Select(x => x.Text));
+        Assert.Single(Visible<Avalonia.Controls.Shapes.Path>("SectionFavorite"));
+        Assert.Empty(Visible<Avalonia.Controls.Shapes.Path>("SectionLike"));
+        Assert.Single(Visible<Panel>("SectionIcon"));
+        Assert.Equal(2, Visible<Border>("SectionBar").Count);
+        CardGrid grid = view.GetVisualDescendants().OfType<CardGrid>().Single();
+        Assert.Equal(40, Named<Border>("Card")[0].TranslatePoint(default, grid)!.Value.Y, 1.0);
+        Assert.Equal(0, Visible<Border>("SectionBar")[0].TranslatePoint(default, grid)!.Value.Y, 14.0);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ACardTellsTheSizeOnDiskOfAnInstalledGameNextToTheHoursPlayed()
     {
         GameEntry entry = new(1, actions.Object) { Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromHours(12) } };

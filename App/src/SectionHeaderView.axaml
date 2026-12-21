@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.SectionHeaderView"
+             x:ClassModifier="internal"
+             x:DataType="app:SectionHeader">
+  <!-- Shapes of their own as well as colors, as on the cards, so that no two levels are told apart by color alone. -->
+  <Grid ColumnDefinitions="Auto,Auto,*" Height="28">
+    <Panel Name="SectionIcon" Width="20" Height="20" Margin="0,0,8,0" IsVisible="{Binding HasIcon}">
+      <Path Name="SectionFavorite" Fill="{DynamicResource FavoriteBrush}" Data="{DynamicResource FavoriteGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Favorite}}" />
+      <Path Name="SectionLove" Fill="{DynamicResource LoveBrush}" Data="{DynamicResource LoveGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Love}}" />
+      <Path Name="SectionLike" Fill="{DynamicResource LikeBrush}" Data="{DynamicResource LikeGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Like}}" />
+      <Path Name="SectionDislike" Fill="{DynamicResource DislikeBrush}" Data="{DynamicResource DislikeGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Dislike}}" />
+      <Path Name="SectionHate" Fill="{DynamicResource HateBrush}" Data="{DynamicResource HateGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Hate}}" />
+      <Path Name="SectionPriority" Fill="{DynamicResource PriorityBrush}" Data="{DynamicResource PriorityGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Priority}}" />
+      <Path Name="SectionTracked" Fill="{DynamicResource TrackedBrush}" Data="{DynamicResource TrackedGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Tracked}}" />
+      <Path Name="SectionBackburner" Fill="{DynamicResource BackburnerBrush}" Data="{DynamicResource BackburnerGeometry}" Stretch="Uniform"
+            IsVisible="{Binding Tracking, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Tracking.Backburner}}" />
+    </Panel>
+    <TextBlock Name="SectionName" Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="White"
+               VerticalAlignment="Center" />
+    <Border Name="SectionBar" Grid.Column="2" Height="2" Margin="12,0,0,0" VerticalAlignment="Center" Background="{DynamicResource MutedBrush}" />
+  </Grid>
+</UserControl>

@@ -27,23 +27,25 @@ public sealed class SortingTests
     }
 
     [Fact]
-    public async Task SortingByAppraisalStartsASectionAtEachLevelAndOtherSortsHaveNone()
+    public async Task SortingByAppraisalHeadsASectionForEachLevelAndOtherSortsHaveNone()
     {
         await OpenWishlist();
-        Assert.All(library.Page.Cards, x => Assert.False(x.StartsSection));
+        Assert.All(library.Page.Cards, x => Assert.Null(x.Heading));
 
         Sort("Appraisal");
 
         Assert.Equal(["Beta", "Alpha", "Gamma", "Delta", "Epsilon"], library.Page.Cards.Select(x => x.Entry.Name));
-        Assert.Equal([false, true, true, true, false], library.Page.Cards.Select(x => x.StartsSection));
+        Assert.Equal(["Favorite", "Like", "Hate", "Unappraised", null], library.Page.Cards.Select(x => x.Heading?.Name));
+        Assert.Equal([Appraisal.Favorite, Appraisal.Like, Appraisal.Hate, null, null], library.Page.Cards.Select(x => x.Heading?.Appraisal));
+        Assert.Equal([true, true, true, false, false], library.Page.Cards.Select(x => x.Heading?.HasIcon ?? false));
 
         Sort("Rating");
 
-        Assert.All(library.Page.Cards, x => Assert.False(x.StartsSection));
+        Assert.All(library.Page.Cards, x => Assert.Null(x.Heading));
     }
 
     [Fact]
-    public async Task SortingByTrackingStartsASectionAtEachLevel()
+    public async Task SortingByTrackingHeadsASectionForEachLevel()
     {
         test.Tracked[3] = Tracking.Priority;
         test.Tracked[1] = Tracking.Tracked;
@@ -54,7 +56,8 @@ public sealed class SortingTests
         Sort("Tracking");
 
         Assert.Equal([Tracking.Priority, Tracking.Priority, Tracking.Tracked, Tracking.Backburner, Tracking.Backburner], library.Page.Cards.Select(x => x.Entry.Tracking));
-        Assert.Equal([false, false, true, true, false], library.Page.Cards.Select(x => x.StartsSection));
+        Assert.Equal(["Priority", null, "Tracked", "Backburner", null], library.Page.Cards.Select(x => x.Heading?.Name));
+        Assert.Equal(Tracking.Priority, library.Page.Cards[0].Heading!.Tracking);
     }
 
     [Theory]

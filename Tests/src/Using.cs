@@ -7,6 +7,7 @@ global using Avalonia;
 global using Avalonia.Controls;
 global using Avalonia.Controls.Documents;
 global using Avalonia.Controls.Primitives;
+global using Avalonia.Controls.Templates;
 global using Avalonia.Headless;
 global using Avalonia.Headless.XUnit;
 global using Avalonia.Input;

@@ -32,47 +32,63 @@ public sealed class CardGridTests
     }
 
     [AvaloniaFact]
-    public void ACardThatStartsASectionStartsARowSetApartByABar()
+    public void ACardWithAHeadingStartsARowUnderItAndTheSectionIsSetWellApart()
     {
-        CardGrid grid = new() { SeparatorBrush = Brushes.Gray };
-        grid.Children.AddRange(Enumerable.Range(0, 8).Select(_ => new Border { Height = 100 }));
-        CardGrid.SetStartsSection((Control)grid.Children[4], true);
-        CardGrid.SetStartsSection((Control)grid.Children[5], true);
-        grid.Measure(new(940, double.PositiveInfinity));
-        grid.Arrange(new(0, 0, 940, grid.DesiredSize.Height));
+        (Window window, CardGrid grid) = Show(940, 8, 0, 4, 5);
 
-        // Rows of 0 to 2, 3, 4, 5 to 7: a section starts at 4 and at 5, and 4 is alone in its row.
+        // Rows of 0 to 2, 3, 4, 5 to 7: a section starts at 0, at 4 and at 5, and 4 is alone in its row.
+        ContentControl[] headers = Headers(grid);
+        Assert.Equal(["A", "B", "C"], headers.Select(x => ((SectionHeader)x.Content!).Name));
+        Assert.All(headers, x => Assert.Equal(940, x.Bounds.Width));
+        Assert.Equal(0, headers[0].Bounds.Y);
+        Assert.Equal(headers[0].Bounds.Bottom + 12, grid.Children[0].Bounds.Y, 1.0);
+        Assert.Equal(940, grid.Children[2].Bounds.Right, 1.0);
+        Assert.Equal(grid.Children[2].Bounds.Bottom + 12, grid.Children[3].Bounds.Y, 1.0);
         Assert.Equal(0, grid.Children[3].Bounds.X);
-        Assert.Equal(grid.Children[3].Bounds.Bottom + 32, grid.Children[4].Bounds.Y, 1.0);
-        Assert.Equal(0, grid.Children[4].Bounds.X);
-        Assert.Equal(grid.Children[4].Bounds.Bottom + 32, grid.Children[5].Bounds.Y, 1.0);
+        Assert.Equal(grid.Children[3].Bounds.Bottom + 32, headers[1].Bounds.Y, 1.0);
+        Assert.Equal(headers[1].Bounds.Bottom + 12, grid.Children[4].Bounds.Y, 1.0);
+        Assert.Equal(grid.Children[4].Bounds.Bottom + 32, headers[2].Bounds.Y, 1.0);
+        Assert.Equal(headers[2].Bounds.Bottom + 12, grid.Children[5].Bounds.Y, 1.0);
         Assert.Equal(0, grid.Children[5].Bounds.X);
         Assert.Equal(grid.Children[5].Bounds.Right + 12, grid.Children[6].Bounds.X, 1.0);
         Assert.Equal(grid.Children[5].Bounds.Bottom, grid.DesiredSize.Height, 1.0);
-        Border[] bars = [.. grid.GetVisualChildren().Except(grid.Children).OfType<Border>()];
-        Assert.Equal(2, bars.Length);
-        Assert.All(bars, x => Assert.Equal(940, x.Bounds.Width));
-        Assert.Equal(grid.Children[3].Bounds.Bottom + 16, bars[0].Bounds.Y + (bars[0].Bounds.Height / 2), 1.0);
-        Assert.Equal(grid.Children[4].Bounds.Bottom + 16, bars[1].Bounds.Y + (bars[1].Bounds.Height / 2), 1.0);
+        window.Close();
     }
 
     [AvaloniaFact]
-    public void NoSectionsMeansNoBarsAndTheBarsGoWhenTheSectionsDo()
+    public void NoHeadingsMeansNoHeadersAndTheHeadersGoWhenTheHeadingsDo()
     {
-        CardGrid grid = Arrange(940, true);
-        Assert.Empty(grid.GetVisualChildren().Except(grid.Children));
+        (Window window, CardGrid grid) = Show(940, 8, 4);
+        Assert.Single(Headers(grid));
 
-        CardGrid.SetStartsSection((Control)grid.Children[4], true);
-        grid.Measure(new(940, double.PositiveInfinity));
-        grid.Arrange(new(0, 0, 940, grid.DesiredSize.Height));
-        Assert.Single(grid.GetVisualChildren().Except(grid.Children));
-
-        CardGrid.SetStartsSection((Control)grid.Children[4], false);
-        grid.Measure(new(940, double.PositiveInfinity));
-        grid.Arrange(new(0, 0, 940, grid.DesiredSize.Height));
-        Assert.Empty(grid.GetVisualChildren().Except(grid.Children));
+        CardGrid.SetHeading((Control)grid.Children[4], null);
+        window.UpdateLayout();
+        Assert.Empty(Headers(grid));
         Assert.Equal(grid.Children[2].Bounds.Bottom + 12, grid.Children[3].Bounds.Y, 1.0);
+        Assert.Equal(0, grid.Children[0].Bounds.Y);
+        window.Close();
     }
+
+    private static (Window Window, CardGrid Grid) Show(double width, int count, params int[] headed)
+    {
+        CardGrid grid = new()
+        {
+            HeadingTemplate = new FuncDataTemplate<SectionHeader>((_, _) => new Border { Height = 24 })
+        };
+        grid.Children.AddRange(Enumerable.Range(0, count).Select(_ => new Border { Height = 100 }));
+        foreach (int index in headed)
+        {
+            CardGrid.SetHeading((Control)grid.Children[index], new() { Name = ((char)('A' + Array.IndexOf(headed, index))).ToString() });
+        }
+
+        Window window = new() { Width = width, Height = 900, Content = grid };
+        window.Show();
+        window.UpdateLayout();
+        return (window, grid);
+    }
+
+    private static ContentControl[] Headers(CardGrid grid)
+        => [.. grid.GetVisualChildren().Except(grid.Children).OfType<ContentControl>()];
 
     private static CardGrid Arrange(double width, bool isDetailed)
     {

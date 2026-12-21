@@ -100,8 +100,9 @@ A sort never hides a game. Steam's store knows nothing of your appraisals, track
 the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
 
-Under `Appraisal` and `Tracking` each level starts a new row and a horizontal bar separates it from the level above, so the levels
-do not run together (games with no appraisal or tracking form a level of their own). Rows before a bar can be left partly empty.
+Under `Appraisal` and `Tracking` each level is headed by its icon and name, with a horizontal bar along the rest of the row, so the
+levels do not run together. The first level is headed too, at the top. Games with no appraisal or tracking form a level of their own,
+`Unappraised` or `Untracked`, without an icon. Each level starts a new row, so the last row of a level can be left partly empty.
 
 `Random` shuffles the games each time it is chosen and keeps that order until it is chosen again, so games do not move when you
 appraise or track one, scroll or filter further. Press it again to go back to the usual order, and once more for a new shuffle. A view
