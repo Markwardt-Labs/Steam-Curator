@@ -63,6 +63,14 @@ internal sealed class TestLibrary
             .ReturnsAsync(() => Steam);
         Links.Setup(x => x.Run(It.IsAny<SteamAction>(), It.IsAny<uint>())).Returns(Task.CompletedTask);
         Links.Setup(x => x.OpenFolder(It.IsAny<string>())).Returns(Task.CompletedTask);
+        PreferenceStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Preferences);
+        PreferenceStore.Setup(x => x.Save("user", It.IsAny<Preferences>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, Preferences preferences, CancellationToken _) =>
+            {
+                Preferences = preferences;
+                return Task.CompletedTask;
+            });
         DismissalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new HashSet<uint>(Dismissed));
         DismissalStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
@@ -141,6 +149,12 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked dismissed games file.</summary>
     public Mock<IDismissalStore> DismissalStore { get; } = new();
 
+    /// <summary>Gets the preference store, which keeps what it is given.</summary>
+    public Mock<IPreferenceStore> PreferenceStore { get; } = new();
+
+    /// <summary>Gets the preferences the store holds.</summary>
+    public Preferences Preferences { get; set; } = new();
+
     /// <summary>Gets what reading Steam's files on this computer answers.</summary>
     public Mock<ISteamInstall> Install { get; } = new();
 
@@ -185,7 +199,7 @@ internal sealed class TestLibrary
     /// <param name="installInterval">How often Steam's files are read again, which is hardly ever by default.</param>
     /// <returns>The view model, which searches without delay.</returns>
     public LibraryViewModel Create(TimeSpan? installInterval = null)
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1));
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1));
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

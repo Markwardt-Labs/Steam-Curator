@@ -30,6 +30,8 @@
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
               <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}" />
+              <MenuItem Name="OpensOnDetailsItem" Header="Open Games On Details" ToggleType="CheckBox" IsChecked="{Binding Library.OpensOnDetails, Mode=TwoWay}" />
+              <Separator />
               <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
             </MenuFlyout>
           </Button.Flyout>

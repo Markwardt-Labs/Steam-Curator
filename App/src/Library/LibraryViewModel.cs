@@ -69,6 +69,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the views that keep sets of filters.</summary>
     IFilterViews Views { get; }
 
+    /// <summary>Gets or sets whether a game's information screen opens on its details tab rather than its overview. It is kept for the account.</summary>
+    bool OpensOnDetails { get; set; }
+
     /// <summary>Gets whether a list is shown, rather than an information screen.</summary>
     bool IsBrowsing { get; }
 
@@ -112,6 +115,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IAppraisalStore appraisalStore;
     private readonly ITrackedStore trackedStore;
     private readonly IDismissalStore dismissalStore;
+    private readonly IPreferenceStore preferenceStore;
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
 
@@ -147,6 +151,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private SteamInstallation installation = new();
     private bool areAppraisalsLoaded;
     private bool areTrackedLoaded;
+    private bool arePreferencesLoaded;
     private readonly Dictionary<uint, Tracking> tracked = [];
     private bool isCountryKnown;
     private bool isCacheRead;
@@ -176,6 +181,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="customTagStore">Keeps the user's custom tags.</param>
     /// <param name="trackedStore">Keeps the games the user tracks.</param>
     /// <param name="dismissalStore">Keeps the games the user has dismissed.</param>
+    /// <param name="preferenceStore">Keeps the user's preferences.</param>
     /// <param name="install">Reads what Steam on this computer has installed and set.</param>
     /// <param name="links">Asks Steam on this computer to do things with a game.</param>
     /// <param name="databases">The accounts' databases, told which one is in use.</param>
@@ -183,7 +189,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="cardImages">Downloads the pictures of cards.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval)
     {
         this.library = library;
         this.store = store;
@@ -192,6 +198,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.appraisalStore = appraisalStore;
         this.trackedStore = trackedStore;
         this.dismissalStore = dismissalStore;
+        this.preferenceStore = preferenceStore;
         this.install = install;
         this.links = links;
         this.cache = cache;
@@ -317,6 +324,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     [ObservableProperty]
     public partial bool AreFiltersOpen { get; private set; } = true;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial bool OpensOnDetails { get; set; }
 
     /// <inheritdoc />
     public bool IsDetailed
@@ -471,6 +482,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         appraisals.Clear();
         areAppraisalsLoaded = false;
         areTrackedLoaded = false;
+        arePreferencesLoaded = false;
+        OpensOnDetails = false;
         tracked.Clear();
         dismissed.Clear();
         kept.Clear();
@@ -924,6 +937,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details = new();
         IGameDetails? previous = Details;
         Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails);
+        if (OpensOnDetails)
+        {
+            Details.ShowDetailsCommand.Execute(null);
+        }
+
         previous?.Close();
         _ = Details.Load(details.Token);
     }
@@ -1017,6 +1035,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             // First, so that a list is already filtered when it first has games. The tags before the views, which name them.
             await ReadCustomTags(current, problems, cancellation);
+            await ReadPreferences(current, problems, cancellation);
             await ReadViews(current, problems, cancellation);
             await ReadAppraisals(current, problems, cancellation);
             await ReadTracked(current, problems, cancellation);
@@ -1085,6 +1104,56 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             problems.Add($"Your views could not be read. {exception.Message}");
+        }
+    }
+
+    // Read once per account: only this app changes them.
+    private async Task ReadPreferences(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        if (arePreferencesLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            Preferences saved = await preferenceStore.Load(current.AccountName, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            OpensOnDetails = saved.OpensOnDetails;
+            arePreferencesLoaded = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            problems.Add($"Your preferences could not be read. {exception.Message}");
+        }
+    }
+
+    partial void OnOpensOnDetailsChanged(bool value)
+    {
+        if (arePreferencesLoaded)
+        {
+            _ = SavePreferences(value);
+        }
+    }
+
+    private async Task SavePreferences(bool opensOnDetails)
+    {
+        if (session is not SteamSession current)
+        {
+            return;
+        }
+
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            await preferenceStore.Save(current.AccountName, new() { OpensOnDetails = opensOnDetails }, cancellation);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"Your preferences could not be saved. {exception.Message}";
         }
     }
 

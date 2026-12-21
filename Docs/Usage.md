@@ -232,8 +232,9 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Track` and `Open store page`. Under the bar are two tabs, and every game's screen opens on the first,
-at the top; switching tabs also returns to the top.
+`Appraise`, `Track` and `Open store page`. Under the bar are two tabs, and every game's screen opens on `Overview`,
+at the top, unless `Open Games On Details` is checked in the menu under your account name, when it opens on `Details`.
+The choice is kept for the account, and changing it leaves a screen already open as it is. Switching tabs returns to the top.
 
 - `Overview` has the videos and screenshots on the left, and the banner, summary and facts on the right: release
   date, developer, publisher, price, then, for a game in your library, how long you have played it, and what the store

@@ -37,6 +37,7 @@ internal sealed partial class App : Application
                 new CustomTagStore(databases, earlier),
                 new TrackedStore(databases),
                 new DismissalStore(databases),
+                new PreferenceStore(databases),
                 new SteamInstall(),
                 new SteamLinks(new UriOpener()),
                 databases,

@@ -219,19 +219,46 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Open Games On Details", "Sign out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
+        Assert.Equal(MenuItemToggleType.CheckBox, items[1].ToggleType);
+        Assert.False(items[1].IsChecked);
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[1]);
+        Choose(items[2]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
         Assert.False(account.IsEffectivelyVisible);
         Assert.False(Find<Button>("RecommendButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheAccountOptionsToggleWhichTabAGameOpensOn()
+    {
+        Open();
+        Button account = Find<Button>("AccountButton");
+        Click(account);
+        MenuItem item = Assert.IsType<MenuFlyout>(account.Flyout).Items.OfType<MenuItem>().Single(x => x.Name == "OpensOnDetailsItem");
+
+        item.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(library.OpensOnDetails);
+        Assert.True(test.Preferences.OpensOnDetails);
+        library.Games[0].OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(library.Details!.IsDetailsShown);
+        Assert.Contains("active", Find<LibraryView>("Lists").FindControl<DetailsView>("DetailsPage")!.FindControl<Button>("DetailsTab")!.Classes);
+
+        item.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(library.OpensOnDetails);
         window.Close();
     }
 
