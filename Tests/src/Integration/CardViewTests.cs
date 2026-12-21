@@ -142,6 +142,33 @@ public sealed class CardViewTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACardShowsThePriceOfAGameNotOwnedWithTheOldPriceAndDiscountWhenItIsOnSale(bool isDetailed)
+    {
+        page.IsDetailed = isDetailed;
+        GameEntry sale = new(1, actions.Object) { Info = new() { AppId = 1, Name = "Sale", PriceText = "$7.49", OriginalPriceText = "$14.99", DiscountPercent = 50 } };
+        GameEntry full = new(2, actions.Object) { Info = new() { AppId = 2, Name = "Full", PriceText = "$14.99" } };
+        GameEntry unpriced = new(3, actions.Object) { Info = new() { AppId = 3, Name = "Unpriced" } };
+        GameEntry owned = new(4, actions.Object) { Owned = new() { AppId = 4, Name = "Owned" }, Info = new() { AppId = 4, Name = "Owned", PriceText = "$9.99" } };
+        details.SetResult([]);
+        arrival.SetResult();
+        window.Show();
+        page.Show([(sale, string.Empty), (full, string.Empty), (unpriced, string.Empty), (owned, string.Empty)], "US", true);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["$7.49", "$14.99"], Visible<TextBlock>("PriceMarkText").Select(x => x.Text));
+        Assert.Equal(["$14.99"], Visible<TextBlock>("PriceMarkOriginal").Select(x => x.Text));
+        Assert.Equal(["-50%"], Visible<Border>("PriceMarkDiscount").Select(x => ((TextBlock)x.Child!).Text));
+
+        owned.Owned = null;
+        owned.Info = owned.Info! with { PriceText = "$9.99" };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["$7.49", "$14.99", "$9.99"], Visible<TextBlock>("PriceMarkText").Select(x => x.Text));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void ACardTellsTheSizeOnDiskOfAnInstalledGameNextToTheHoursPlayed()
     {
@@ -366,6 +393,10 @@ public sealed class CardViewTests
 
     private double[] Heights()
         => [.. Named<Border>("Card").Select(x => x.Bounds.Height)];
+
+    private List<T> Visible<T>(string name)
+        where T : Control
+        => [.. Named<T>(name).Where(x => x.IsEffectivelyVisible)];
 
     private List<T> Named<T>(string name)
         where T : Control

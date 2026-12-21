@@ -105,6 +105,21 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the share and number of positive reviews.</summary>
     string RatingText { get; }
 
+    /// <summary>Gets what the game costs now, as the store words it, or nothing when the store names no price or the game is owned.</summary>
+    string PriceText { get; }
+
+    /// <summary>Gets whether the game is for sale at a discount, which an owned game never is.</summary>
+    bool IsDiscounted { get; }
+
+    /// <summary>Gets the size of the discount, such as <c>-25%</c>, or nothing without one.</summary>
+    string DiscountText { get; }
+
+    /// <summary>Gets the price before the discount, or nothing without one.</summary>
+    string OriginalPriceText { get; }
+
+    /// <summary>Gets whether there is a price to show.</summary>
+    bool HasPrice { get; }
+
     /// <summary>Gets the most relevant tag names.</summary>
     string TagsText { get; }
 
@@ -346,6 +361,21 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public string RatingText => Info?.RatingText ?? "-";
+
+    /// <inheritdoc />
+    public string PriceText => IsOwned ? string.Empty : Info?.PriceText ?? string.Empty;
+
+    /// <inheritdoc />
+    public bool IsDiscounted => !IsOwned && Info is { IsDiscounted: true };
+
+    /// <inheritdoc />
+    public string DiscountText => IsDiscounted ? string.Create(CultureInfo.InvariantCulture, $"-{Info!.DiscountPercent}%") : string.Empty;
+
+    /// <inheritdoc />
+    public string OriginalPriceText => IsDiscounted ? Info!.OriginalPriceText! : string.Empty;
+
+    /// <inheritdoc />
+    public bool HasPrice => PriceText.Length > 0;
 
     /// <inheritdoc />
     public string TagsText => string.Join(", ", (Info?.TagIds ?? []).Select(actions.TagName).OfType<string>().Take(6));

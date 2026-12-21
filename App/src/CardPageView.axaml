@@ -152,6 +152,7 @@
                           <app:PlaytimeMark DataContext="{Binding Entry}" />
                           <app:SizeMark DataContext="{Binding Entry}" />
                         </StackPanel>
+                        <app:PriceMark Name="PosterPrice" DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" />
                       </Panel>
                     </Border>
                   </app:RatioBox>
@@ -202,6 +203,7 @@
                           <Run Text=" " />
                           <Run Text="{Binding Entry.RatingText}" />
                         </TextBlock>
+                        <app:PriceMark Name="CardPrice" DockPanel.Dock="Top" DataContext="{Binding Entry}" />
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.OwnershipText}" Classes="label accent"
                                    IsVisible="{Binding Entry.IsOwned}" />
                         <TextBlock DockPanel.Dock="Top" Text="{Binding Entry.PlayedText}" FontSize="12" Foreground="{DynamicResource MutedBrush}"

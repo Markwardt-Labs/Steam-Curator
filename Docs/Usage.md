@@ -144,7 +144,7 @@ The `Details` switch at the foot of the filter sidebar chooses how the shown gam
 recommendations each have a switch of their own, and it shows the one of the list in view. The recommendations'
 switch is on whenever the app starts, and is no part of a view. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
-marks in the top right corner and the hours played in the top left. Clicking and right clicking work as before, and pointing at a cover tells the
+marks in the top right corner, the hours played in the top left and the price in the bottom left. Clicking and right clicking work as before, and pointing at a cover tells the
 game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
 name.
 
@@ -312,6 +312,10 @@ A card shows its game's appraisal as an icon in its top right corner, and none f
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
 game, a grey crossed circle a dismissed one and a red one an expelled one. A violet clock, furthest left, marks a game the store says is not
 released yet.
+
+A game not in your library shows its price in a dark pill, under the rating on a detailed card and in the bottom left corner of
+a cover. On sale, the pill also has the percentage off and the price before the discount struck through. Games the store names no price for,
+and games you own, show none.
 
 A game with playtime shows the hours played in a dark pill in the card's top left corner, rounded to the nearest hour
 and at least `1`, followed by `HR`. From a thousand hours it is rounded to the nearest thousand and written with a `k`, so 2058 hours

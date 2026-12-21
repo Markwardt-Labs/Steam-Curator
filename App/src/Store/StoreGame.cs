@@ -30,6 +30,18 @@ internal sealed record StoreGame
     /// </summary>
     public decimal? Price { get; init; }
 
+    /// <summary>Gets the price as the store words it, such as "$7.49" or "Free", or null when the store names none.</summary>
+    public string? PriceText { get; init; }
+
+    /// <summary>Gets the price before the discount, as the store words it, or null when the game is not discounted.</summary>
+    public string? OriginalPriceText { get; init; }
+
+    /// <summary>Gets the size of the discount in percent, or zero when the game is not discounted.</summary>
+    public int DiscountPercent { get; init; }
+
+    /// <summary>Gets whether the game is discounted, with the price it was and the price it is.</summary>
+    public bool IsDiscounted => DiscountPercent > 0 && OriginalPriceText is not null;
+
     /// <summary>Gets when the game was or is to be released, or null if the store does not say.</summary>
     public DateTimeOffset? ReleaseDate { get; init; }
 
@@ -67,9 +79,10 @@ internal sealed record StoreGame
     public bool Equals(StoreGame? other)
         => other is not null && AppId == other.AppId && Name == other.Name && TagIds.SequenceEqual(other.TagIds) && Traits == other.Traits
             && ReviewPercent == other.ReviewPercent && ReviewCount == other.ReviewCount && ReviewLabel == other.ReviewLabel && Price == other.Price
+            && PriceText == other.PriceText && OriginalPriceText == other.OriginalPriceText && DiscountPercent == other.DiscountPercent
             && ReleaseDate == other.ReleaseDate && IsComingSoon == other.IsComingSoon;
 
     /// <inheritdoc />
     public override int GetHashCode()
-        => HashCode.Combine(AppId, Name, ReviewPercent, ReviewCount, Price, ReleaseDate);
+        => HashCode.Combine(AppId, Name, ReviewPercent, ReviewCount, Price, ReleaseDate, DiscountPercent);
 }

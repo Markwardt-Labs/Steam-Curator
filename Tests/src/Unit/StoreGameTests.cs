@@ -37,6 +37,9 @@ public sealed class StoreGameTests
             [nameof(StoreGame.ReviewCount)] = 11,
             [nameof(StoreGame.ReviewLabel)] = "Mixed",
             [nameof(StoreGame.Price)] = 1.5m,
+            [nameof(StoreGame.PriceText)] = "$1.50",
+            [nameof(StoreGame.OriginalPriceText)] = "$3.00",
+            [nameof(StoreGame.DiscountPercent)] = 50,
             [nameof(StoreGame.ReleaseDate)] = DateTimeOffset.UnixEpoch,
             [nameof(StoreGame.IsComingSoon)] = true
         };

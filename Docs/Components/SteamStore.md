@@ -10,8 +10,8 @@ clients, so catalog requests can never carry the sign in.
 - Names, tags, ratings, prices, release dates and details come from `IStoreBrowseService/GetItems`. It takes at most 100 games per
   request and silently drops the rest. Games the store no longer shows come back unsuccessful and unnamed.
 - The price is `best_purchase_option.final_price_in_cents`, sent as a string, in hundredths of the country's
-  currency even where it has no such unit. Free games have `is_free` instead. A detailed game's discount is
-  `discount_pct` with `formatted_original_price` and the end in `active_discounts`, unless
+  currency even where it has no such unit. Free games have `is_free` instead. The price as worded is `formatted_final_price`. A discount, on lists as well as
+  on detail, is `discount_pct` with `formatted_original_price`, and its end is in `active_discounts` on detail, unless
   `hide_discount_pct_for_compliance` or `price_cannot_be_displayed_as_discount` forbids showing it as one. Release data needs
   `include_release`. Games still to come mostly lack a price, and many a date.
 - How a game is played comes with it, as player category ids (2 singleplayer, 1 multiplayer, 9 cooperative) and

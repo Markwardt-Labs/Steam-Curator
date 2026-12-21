@@ -449,6 +449,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
     {
         JsonElement reviews = Child(Child(item, "reviews"), "summary_filtered");
         JsonElement release = Child(item, "release");
+        JsonElement option = Child(item, "best_purchase_option");
+        int percent = DiscountPercent(option);
         int count = Number(reviews, "review_count") ?? 0;
         return new()
         {
@@ -460,10 +462,18 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             ReviewCount = count,
             ReviewLabel = Text(reviews, "review_score_label"),
             Price = ReadPrice(item),
+            PriceText = Flag(item, "is_free") ? "Free" : Text(option, "formatted_final_price"),
+            OriginalPriceText = percent > 0 ? Text(option, "formatted_original_price") : null,
+            DiscountPercent = percent,
             ReleaseDate = ReadReleaseDate(release),
             IsComingSoon = Flag(item, "is_coming_soon") || Flag(release, "is_coming_soon")
         };
     }
+
+    private int DiscountPercent(JsonElement option)
+        => Number(option, "discount_pct") is int percent && percent > 0 && !Flag(option, "hide_discount_pct_for_compliance") && !Flag(option, "price_cannot_be_displayed_as_discount")
+            ? percent
+            : 0;
 
     // The amount is in hundredths of the currency whatever the currency, and is sent as text.
     private decimal? ReadPrice(JsonElement item)
@@ -520,8 +530,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         JsonElement info = Child(item, "basic_info");
         JsonElement assets = Child(item, "assets");
         JsonElement option = Child(item, "best_purchase_option");
-        int percent = Number(option, "discount_pct") ?? 0;
-        bool discounted = percent > 0 && !Flag(option, "hide_discount_pct_for_compliance") && !Flag(option, "price_cannot_be_displayed_as_discount");
+        int percent = DiscountPercent(option);
+        bool discounted = percent > 0;
         string? format = Text(assets, "asset_url_format");
         string? banner = Text(assets, "library_hero") ?? Text(assets, "header");
         return new()

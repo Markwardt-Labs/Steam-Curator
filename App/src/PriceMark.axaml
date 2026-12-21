@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.PriceMark"
+             x:ClassModifier="internal"
+             x:DataType="app:IGameEntry">
+  <Border Name="PriceMarkBox" CornerRadius="3" Padding="6,3" Background="#E6171A21" HorizontalAlignment="Left"
+          IsVisible="{Binding HasPrice}">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Border Name="PriceMarkDiscount" Classes="discount" IsVisible="{Binding IsDiscounted}">
+        <TextBlock Text="{Binding DiscountText}" FontSize="12" FontWeight="Bold" Foreground="White" />
+      </Border>
+      <TextBlock Name="PriceMarkOriginal" Text="{Binding OriginalPriceText}" FontSize="12" TextDecorations="Strikethrough"
+                 VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" IsVisible="{Binding IsDiscounted}" />
+      <TextBlock Name="PriceMarkText" Text="{Binding PriceText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                 Foreground="White" />
+    </StackPanel>
+  </Border>
+</UserControl>

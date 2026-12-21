@@ -227,6 +227,32 @@ public sealed class SteamStoreTests
     }
 
     [Theory]
+    [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50}""", "$7.49", "$14.99", 50)]
+    [InlineData("""{"formatted_final_price":"$14.99","formatted_original_price":"$14.99","discount_pct":0}""", "$14.99", null, 0)]
+    [InlineData("""{"formatted_final_price":"$7.49","formatted_original_price":"$14.99","discount_pct":50,"price_cannot_be_displayed_as_discount":true}""", "$7.49", null, 0)]
+    public async Task ReadsThePriceTheGamePlaysAtAndWhatItWasBeforeADiscount(string option, string price, string? original, int percent)
+    {
+        SteamStore store = Create($$$"""{"response":{"store_items":[{"success":1,"appid":1,"name":"Game","best_purchase_option":{{{option}}}}]}}""", out FakeHttp _);
+
+        StoreGame game = Assert.Single(await store.GetGames([1], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal(price, game.PriceText);
+        Assert.Equal(original, game.OriginalPriceText);
+        Assert.Equal(percent, game.DiscountPercent);
+        Assert.Equal(percent > 0, game.IsDiscounted);
+    }
+
+    [Fact]
+    public async Task AFreeGameIsPricedAsFree()
+    {
+        SteamStore store = Create("""{"response":{"store_items":[{"success":1,"appid":1,"name":"Game","is_free":true}]}}""", out FakeHttp _);
+
+        StoreGame game = Assert.Single(await store.GetGames([1], "US", TestContext.Current.CancellationToken));
+
+        Assert.Equal("Free", game.PriceText);
+    }
+
+    [Theory]
     [InlineData("\"best_purchase_option\":{\"final_price_in_cents\":\"599\"}", "5.99", false)]
     [InlineData("\"is_free\":true", "0", false)]
     [InlineData("\"best_purchase_option\":{}", null, false)]
