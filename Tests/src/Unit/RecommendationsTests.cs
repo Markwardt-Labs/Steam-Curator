@@ -132,6 +132,40 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
+    public async Task TheRatingReviewCountReleaseAndPriceFiltersNarrowTheSuggestionsAndAreCounted()
+    {
+        await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
+        await recommendations.FindCommand.ExecuteAsync(null);
+        recommendations.Page.Rows.ReachEnd();
+        int all = recommendations.Page.Cards.Count;
+        Assert.False(recommendations.IsStale);
+
+        recommendations.Filters.ReviewCount.MinimumText = "10k";
+
+        Assert.True(recommendations.IsStale);
+        Assert.Equal(1, library.ChosenFilterCount);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.Empty(recommendations.Page.Cards);
+        Assert.Equal("No similar games pass these filters.", recommendations.Message);
+
+        recommendations.Filters.ReviewCount.MinimumText = string.Empty;
+        recommendations.Filters.Rating.MinimumText = "10";
+        recommendations.Filters.Price.MaximumText = "100";
+        library.ShowCommand.Execute(GameList.All);
+        Assert.Equal(0, library.ChosenFilterCount);
+        library.ShowCommand.Execute(GameList.Recommended);
+        Assert.Equal(2, library.ChosenFilterCount);
+
+        library.Close();
+
+        Assert.Equal(0, recommendations.Filters.ChosenCount);
+        Assert.True(all > 0);
+    }
+
+    [Fact]
     public async Task HasSeedsThatStartAtTheDefaultAndNoteWhenTheyChange()
     {
         await Open();

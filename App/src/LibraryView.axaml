@@ -53,11 +53,13 @@
               </Grid>
               <Panel>
                 <app:FilterPanelView x:Name="Filters" IsVisible="{Binding !IsRecommendedList}" />
-                <DockPanel IsVisible="{Binding IsRecommendedList}">
-                  <app:SeedsView x:Name="RecommendationSeeds" DockPanel.Dock="Top" DataContext="{Binding Recommendations.Seeds}" />
-                  <app:TasteView x:Name="RecommendationTaste" DockPanel.Dock="Top" DataContext="{Binding Recommendations.Taste}" />
-                  <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
-                </DockPanel>
+                <ScrollViewer Name="RecommendationScroll" IsVisible="{Binding IsRecommendedList}" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <app:SeedsView x:Name="RecommendationSeeds" DataContext="{Binding Recommendations.Seeds}" />
+                    <app:TasteView x:Name="RecommendationTaste" DataContext="{Binding Recommendations.Taste}" />
+                    <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
+                  </StackPanel>
+                </ScrollViewer>
               </Panel>
             </DockPanel>
           </Panel>

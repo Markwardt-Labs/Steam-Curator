@@ -4,15 +4,33 @@
              x:Class="Markwardt.SteamCurator.RecommendationFiltersView"
              x:ClassModifier="internal"
              x:DataType="app:IRecommendationFilters">
-  <!-- With only two sections, they stay open and the tags take whatever height is left. -->
-  <Grid RowDefinitions="Auto,*" RowSpacing="4" Margin="0,0,10,0">
-    <Border Name="TypeSection" Classes="filterSection">
-      <StackPanel Spacing="6">
-        <StackPanel>
-          <TextBlock Classes="label" Text="TYPE" />
-          <TextBlock Classes="summary" Text="{Binding Traits.Summary}" ToolTip.Tip="{Binding Traits.Summary}"
-                     IsVisible="{Binding Traits.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
+  <UserControl.Resources>
+    <!-- The sidebar is narrow, so the sections are drawn tighter than Expanders usually are. -->
+    <x:Double x:Key="ExpanderMinHeight">32</x:Double>
+    <Thickness x:Key="ExpanderHeaderPadding">8,0,0,0</Thickness>
+    <Thickness x:Key="ExpanderContentPadding">6,8</Thickness>
+    <Thickness x:Key="ExpanderChevronMargin">4,0,2,0</Thickness>
+    <x:Double x:Key="ExpanderChevronButtonSize">24</x:Double>
+
+    <DataTemplate x:Key="Shortcut" x:DataType="app:IFilterShortcut">
+      <Button Classes="chip" Classes.active="{Binding IsChosen}" Content="{Binding Label}" Command="{Binding ToggleCommand}" />
+    </DataTemplate>
+
+    <ItemsPanelTemplate x:Key="Shortcuts">
+      <WrapPanel ItemSpacing="4" LineSpacing="4" />
+    </ItemsPanelTemplate>
+  </UserControl.Resources>
+
+  <StackPanel Spacing="4" Margin="0,0,10,10">
+      <Expander Name="TypeSection" Classes="filter">
+        <Expander.Header>
+          <!-- The summary has a line of its own, the sidebar being too narrow for it beside the name. -->
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="TYPE" />
+            <TextBlock Classes="summary" Text="{Binding Traits.Summary}" ToolTip.Tip="{Binding Traits.Summary}"
+                       IsVisible="{Binding Traits.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
         <ItemsControl Name="TraitList" ItemsSource="{Binding Traits.Choices}" ItemTemplate="{StaticResource FilterChoice}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -20,21 +38,111 @@
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
         </ItemsControl>
-      </StackPanel>
-    </Border>
+      </Expander>
 
-    <Border Name="TagSection" Grid.Row="1" Classes="filterSection">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-          <TextBlock Classes="label" Text="TAGS" />
-          <TextBlock Classes="summary" Text="{Binding Tags.Summary}" ToolTip.Tip="{Binding Tags.Summary}"
-                     IsVisible="{Binding Tags.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <Expander Name="RatingSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="RATING" />
+            <TextBlock Classes="summary" Text="{Binding Rating.Summary}" ToolTip.Tip="{Binding Rating.Summary}"
+                       IsVisible="{Binding Rating.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="RatingShortcuts" ItemsSource="{Binding Rating.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <TextBox Name="RatingMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Rating.IsMinimumInvalid}"
+                     AutomationProperties.Name="Lowest percentage of positive reviews" PlaceholderText="Any %" Text="{Binding Rating.MinimumText}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <TextBox Name="RatingMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Rating.IsMaximumInvalid}"
+                     AutomationProperties.Name="Highest percentage of positive reviews" PlaceholderText="Any %" Text="{Binding Rating.MaximumText}" />
+          </Grid>
         </StackPanel>
-        <TextBox Name="TagSearchBox" DockPanel.Dock="Top" Classes="filter" Margin="0,0,0,6" AutomationProperties.Name="Find a tag"
-                 PlaceholderText="Find A Tag" Text="{Binding Tags.Search}" />
-        <ListBox Name="TagList" Classes="tags" ItemsSource="{Binding Tags.Choices}" ItemTemplate="{StaticResource FilterChoice}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
-      </DockPanel>
-    </Border>
-  </Grid>
+      </Expander>
+
+      <Expander Name="ReviewCountSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="REVIEW COUNT" />
+            <TextBlock Classes="summary" Text="{Binding ReviewCount.Summary}" ToolTip.Tip="{Binding ReviewCount.Summary}"
+                       IsVisible="{Binding ReviewCount.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="ReviewCountShortcuts" ItemsSource="{Binding ReviewCount.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <TextBox Name="ReviewCountMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding ReviewCount.IsMinimumInvalid}"
+                     AutomationProperties.Name="Fewest reviews" PlaceholderText="Any Count" Text="{Binding ReviewCount.MinimumText}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <TextBox Name="ReviewCountMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding ReviewCount.IsMaximumInvalid}"
+                     AutomationProperties.Name="Most reviews" PlaceholderText="Any Count" Text="{Binding ReviewCount.MaximumText}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
+      <Expander Name="ReleaseSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="RELEASE DATE" />
+            <TextBlock Classes="summary" Text="{Binding Release.Summary}" ToolTip.Tip="{Binding Release.Summary}"
+                       IsVisible="{Binding Release.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="ReleaseShortcuts" ItemsSource="{Binding Release.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <CalendarDatePicker Name="ReleaseFromPicker" Grid.Column="1" Classes="filter" AutomationProperties.Name="Earliest release date"
+                                PlaceholderText="Any Date" SelectedDate="{Binding Release.From}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <CalendarDatePicker Name="ReleaseToPicker" Grid.Row="1" Grid.Column="1" Classes="filter" AutomationProperties.Name="Latest release date"
+                                PlaceholderText="Any Date" SelectedDate="{Binding Release.To}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
+      <Expander Name="PriceSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="PRICE" />
+            <TextBlock Classes="summary" Text="{Binding Price.Summary}" ToolTip.Tip="{Binding Price.Summary}"
+                       IsVisible="{Binding Price.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="8">
+          <ItemsControl Name="PriceShortcuts" ItemsSource="{Binding Price.Shortcuts}" ItemTemplate="{StaticResource Shortcut}"
+                        ItemsPanel="{StaticResource Shortcuts}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+            <TextBlock Classes="bound" Text="Min" />
+            <TextBox Name="PriceMinimumBox" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Price.IsMinimumInvalid}"
+                     AutomationProperties.Name="Lowest price" PlaceholderText="Any Price" Text="{Binding Price.MinimumText}" />
+            <TextBlock Grid.Row="1" Classes="bound" Text="Max" />
+            <TextBox Name="PriceMaximumBox" Grid.Row="1" Grid.Column="1" Classes="filter" Classes.invalid="{Binding Price.IsMaximumInvalid}"
+                     AutomationProperties.Name="Highest price" PlaceholderText="Any Price" Text="{Binding Price.MaximumText}" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
+      <Expander Name="TagSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="TAGS" />
+            <TextBlock Classes="summary" Text="{Binding Tags.Summary}" ToolTip.Tip="{Binding Tags.Summary}"
+                       IsVisible="{Binding Tags.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="6">
+          <TextBox Name="TagSearchBox" Classes="filter" AutomationProperties.Name="Find a tag" PlaceholderText="Find A Tag"
+                   Text="{Binding Tags.Search}" />
+          <!-- Given a height of its own, so that only the tags on screen are built however many there are. -->
+          <ListBox Name="TagList" Classes="tags" MaxHeight="340" ItemsSource="{Binding Tags.Choices}"
+                   ItemTemplate="{StaticResource FilterChoice}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+        </StackPanel>
+      </Expander>
+  </StackPanel>
 </UserControl>

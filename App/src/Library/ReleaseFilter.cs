@@ -14,13 +14,17 @@ internal interface IReleaseFilter : IChoiceFilter<ReleaseWindow>
 internal sealed class ReleaseFilter : ChoiceFilter<ReleaseWindow>, IReleaseFilter
 {
     /// <summary>Initializes a new instance of the <see cref="ReleaseFilter"/> class.</summary>
-    public ReleaseFilter()
+    /// <param name="offersUpcoming">Whether there is a shortcut for games yet to be released.</param>
+    public ReleaseFilter(bool offersUpcoming = true)
         : base(new())
     {
         OfferPeriod("This Year", ReleasePeriod.ThisYear);
         OfferPeriod("This Month", ReleasePeriod.ThisMonth);
         OfferPeriod("This Week", ReleasePeriod.ThisWeek);
-        OfferPeriod("Upcoming", ReleasePeriod.Upcoming);
+        if (offersUpcoming)
+        {
+            OfferPeriod("Upcoming", ReleasePeriod.Upcoming);
+        }
     }
 
     /// <inheritdoc />

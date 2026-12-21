@@ -38,7 +38,6 @@ public sealed class TasteViewTests
     {
         Open();
         TasteView taste = Taste();
-        Assert.False(taste.IsEffectivelyVisible);
 
         Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
 

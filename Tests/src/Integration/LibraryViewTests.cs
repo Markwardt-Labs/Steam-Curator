@@ -152,7 +152,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TheRecommendationsSidebarHasRunAndAlwaysOpenTypeAndTagSections()
+    public void TheRecommendationsSidebarHasRunAndTheFilterSectionsInAScrollingList()
     {
         Open();
         library.NameFilter = "a";
@@ -167,23 +167,26 @@ public sealed class LibraryViewTests
         Assert.True(run.IsEffectivelyEnabled);
         Assert.All(gamesOnly, x => Assert.False(x.IsEffectivelyVisible));
         Assert.True(filters.IsEffectivelyVisible);
-        Assert.Empty(filters.GetVisualDescendants().OfType<Expander>());
-        Assert.Equal(["TYPE", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
+        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.All(sections, x => Assert.False(x.IsExpanded));
+        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        Expand(filters, "TypeSection");
+        Expand(filters, "TagSection");
         ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
         ListBox tags = filters.FindControl<ListBox>("TagList")!;
         Assert.Equal(["Singleplayer", "Multiplayer", "Cooperative", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
         Assert.Equal(["Action", "Horror", "Puzzle"], Texts(tags).Where(x => x is not ("+" or "−" or null)));
         Assert.DoesNotContain(filters.GetVisualDescendants().OfType<Button>(), x => x.Classes.Contains("active"));
 
-        // Run leads, and the tags take what is left down to the switch.
+        // Run leads, and the sections scroll in what is left down to the switch.
         double Top(Control control)
             => control.TranslatePoint(default, window)!.Value.Y;
         ToggleSwitch details = Find<ToggleSwitch>("DetailToggle");
-        Assert.True(Top(run) + run.Bounds.Height <= Top(filters));
+        ScrollViewer scroll = Find<ScrollViewer>("RecommendationScroll");
+        Assert.True(Top(run) + run.Bounds.Height <= Top(scroll));
         Assert.True(details.IsEffectivelyVisible);
-        Assert.InRange(Top(details) - (Top(filters) + filters.Bounds.Height), 0, 10);
-        Border section = filters.FindControl<Border>("TagSection")!;
-        Assert.Equal(Top(filters) + filters.Bounds.Height, Top(section) + section.Bounds.Height, 1.0);
+        Assert.True(Top(scroll) + scroll.Bounds.Height <= Top(details));
 
         Click(tags.GetVisualDescendants().OfType<Button>()
             .First(x => x.Classes.Contains("exclude") && x.DataContext is ITagChoice { Name: "Puzzle" }));
@@ -378,6 +381,43 @@ public sealed class LibraryViewTests
         Assert.Equal("lots", maximum.Text);
         Assert.Contains("invalid", maximum.Classes);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheRecommendationSidebarHasTheRangeSectionsWithShortcutsAndTypedBounds()
+    {
+        Open();
+        Click(Find<Button>("RecommendButton"));
+        RecommendationFiltersView filters = Find<RecommendationFiltersView>("RecommendationFilters");
+        IRecommendationFilters chosen = library.Recommendations.Filters;
+
+        Expand(filters, "RatingSection");
+        Expand(filters, "ReviewCountSection");
+        Expand(filters, "ReleaseSection");
+        Expand(filters, "PriceSection");
+        Assert.Equal(["60%+", "70%+", "80%+", "90%+"], Texts(filters.FindControl<ItemsControl>("RatingShortcuts")!));
+        Assert.Equal(["10+", "100+", "1k+", "10k+"], Texts(filters.FindControl<ItemsControl>("ReviewCountShortcuts")!));
+        Assert.Equal(["This Year", "This Month", "This Week"], Texts(filters.FindControl<ItemsControl>("ReleaseShortcuts")!));
+        Assert.Equal(["Under $10", "Under $20", "Under $40", "Under $60", "Over $10", "Over $20", "Over $40", "Over $60"], Texts(filters.FindControl<ItemsControl>("PriceShortcuts")!));
+
+        Click(filters.FindControl<ItemsControl>("ReviewCountShortcuts")!.GetVisualDescendants().OfType<Button>().ElementAt(2));
+        filters.FindControl<TextBox>("PriceMaximumBox")!.Text = "20";
+        Dispatcher.UIThread.RunJobs();
+        filters.FindControl<TextBox>("RatingMinimumBox")!.Text = "lots";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1000, chosen.ReviewCount.Value.Minimum);
+        Assert.Equal(20, chosen.Price.Value.Maximum);
+        Assert.Null(chosen.Rating.Value.Minimum);
+        Assert.Contains("invalid", filters.FindControl<TextBox>("RatingMinimumBox")!.Classes);
+        Assert.Equal(2, library.ChosenFilterCount);
+
+        Click(Find<Button>("RecommendButton"));
+
+        Assert.False(library.Rating.IsActive);
+        Assert.False(library.ReviewCount.IsActive);
+        Assert.False(library.Price.IsActive);
         window.Close();
     }
 
@@ -1281,7 +1321,7 @@ public sealed class LibraryViewTests
     private IEnumerable<string?> Texts(Control control)
         => control.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text);
 
-    private void Expand(FilterPanelView filters, string section)
+    private void Expand(Control filters, string section)
     {
         Dispatcher.UIThread.RunJobs();
         Expander expander = filters.FindControl<Expander>(section)!;

@@ -88,6 +88,44 @@ public sealed class RecommenderTests
         Verify(2, Times.Never());
     }
 
+    [Fact]
+    public async Task OnlyTheSuggestionsPassTheRatingReviewCountReleaseAndPriceFilters()
+    {
+        choices.Rating.MinimumText = "80";
+        choices.ReviewCount.MinimumText = "100";
+        choices.Release.Choose(new() { Period = ReleasePeriod.ThisYear });
+        choices.Price.MaximumText = "20";
+        DateTimeOffset recent = DateTimeOffset.Now.AddDays(-1);
+        StoreGame good = Game(100, "Good") with { ReviewPercent = 90, ReviewCount = 500, ReleaseDate = recent, Price = 10 };
+        Similar(
+            1,
+            good,
+            good with { AppId = 101, Name = "Disliked", ReviewPercent = 50 },
+            good with { AppId = 102, Name = "Obscure", ReviewCount = 5 },
+            good with { AppId = 103, Name = "Old", ReleaseDate = recent.AddYears(-3) },
+            good with { AppId = 104, Name = "Dear", Price = 60 },
+            good with { AppId = 105, Name = "Unpriced", Price = null },
+            good with { AppId = 106, Name = "Unreleased", IsComingSoon = true });
+        IGameEntry seed = Seed(1, "Poor and old", Appraisal.Favorite);
+        seed.Info = seed.Info! with { ReviewPercent = 10, ReviewCount = 1, ReleaseDate = recent.AddYears(-9), Price = 99 };
+
+        RecommendationResult result = await Recommend(seed);
+
+        Assert.Equal(["Good"], result.Games.Select(x => x.Game.Name));
+        Assert.Equal(1, result.SeedCount);
+        store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 500, "US", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task NoMoreGamesAreAskedForWithoutOneOfTheFiltersThatIsSiftedHere()
+    {
+        Similar(1, Game(100, "Any"));
+
+        await Recommend(Seed(1, "Seed", Appraisal.Favorite));
+
+        store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 200, "US", It.IsAny<CancellationToken>()));
+    }
+
     // Games appraised Favorite, Love and Like, then how many of each are drawn from.
     [Theory]
     [InlineData(30, 30, 30, 12, 6, 4)]

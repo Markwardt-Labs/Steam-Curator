@@ -14,7 +14,7 @@
    in the last three days. It cannot filter by type, so more are asked for when a type is chosen.
 5. Search the store for games with the user's two or four most telling liked tags, two at a time, together with the
    tags chosen as filters, and read the games found.
-6. Drop appraised, dismissed and unreleased games and anything that does not pass the tag and type filters.
+6. Drop appraised, dismissed and unreleased games and anything that does not pass the tag, type, rating, review count, release date and price filters.
 7. Merge the lists into one ranking, scoring each game by its matches, its tags, its reviews, how common it is and a
    little chance.
 8. Spread the first of the ranking, so that games most like one seed do not take all of it.
@@ -23,9 +23,12 @@
 
 ## Choices
 
+- The rating, review count, release date and price filters are applied to the suggestions only, on this machine as in the lists. The seeds are not
+  filtered by them, since they would otherwise cut the user's taste down to games of one price or age. Like a type, they leave fewer
+  of the similar games passing, so more are asked for while any is chosen. The store's similar lists are not narrowed by them, so the cache is shared.
 - The filters are the recommendations' own, apart from those of the lists, so that what was chosen to browse the
-  games does not silently narrow what is suggested. Only tags and types are offered: they say what kind of game is
-  wanted, so they narrow what a suggestion is drawn from as well as what is suggested.
+  games does not silently narrow what is suggested. Tags and types say what kind of game is wanted, so they narrow what
+  a suggestion is drawn from as well as what is suggested.
 - Similarity is Steam's own "more like this", which supplies the candidates. Comparing tags alone was rejected: it needs
   a candidate pool and would rank worse than the store, which also knows what players of a game go on to buy and play.
   The user's tags are used on top of it, as a nudge and as one more place to look.

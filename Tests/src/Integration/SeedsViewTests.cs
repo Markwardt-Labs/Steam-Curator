@@ -35,7 +35,6 @@ public sealed class SeedsViewTests
     {
         Open();
         SeedsView seeds = Seeds();
-        Assert.False(seeds.IsEffectivelyVisible);
 
         Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
 

@@ -373,17 +373,20 @@ them in place. If they cannot be read, the app says why and disables changing ta
 
 ## Recommendations
 
-Press `Recommend` in the title bar, choose any types and tags, and press `Run` at the top of the sidebar. Games like
+Press `Recommend` in the title bar, choose any filters, and press `Run` at the top of the sidebar. Games like
 a set of those you appraised `Like` or higher, and of games with the tags you like best, are shown as cards, the ones
 you are likeliest to enjoy first, each naming the games it is similar to or that it has tags you like, more of them
 loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
-- The sidebar holds `Seeds` and `Taste`, sections that start closed (see below), and `Type` and `Tags`, always open, with no
-  views, sort or search by name. Their `+` and `−` work as for the games, but are chosen separately: nothing is chosen
-  to begin with, and what filters the games has no effect here. They are kept until you sign out or close the app.
-- Both apply to both sides: only your appraised games that pass them are compared against, and only games that pass
-  them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched.
+- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price` and
+  `Tags`, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
+  the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
+  here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
+- `Type` and `Tags` apply to both sides: only your appraised games that pass them are compared against, and only games
+  that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched. `Rating`,
+  `Review Count`, `Release Date` and `Price` apply only to the games suggested, as they say what to look at and not
+  what you like, so a favorite that is old or dear still leads to suggestions.
 - The set, the games suggestions are similar to, is by default 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one
   appraisal cannot fill is made up from higher appraisals, the nearest first, and failing those from lower ones. With
   fewer appraised games to choose from, the set is made up from your tracked games, those of `Priority` first, then

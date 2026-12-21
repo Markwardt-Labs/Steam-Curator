@@ -12,7 +12,19 @@ internal interface IRecommendationFilters
     /// <summary>Gets the trait filter.</summary>
     ITraitFilter Traits { get; }
 
-    /// <summary>Gets how many tags and traits are chosen.</summary>
+    /// <summary>Gets the filter on the percentage of positive reviews.</summary>
+    IRangeFilter Rating { get; }
+
+    /// <summary>Gets the filter on the number of reviews.</summary>
+    IRangeFilter ReviewCount { get; }
+
+    /// <summary>Gets the release date filter, which has no shortcut for games yet to be released, as none is suggested.</summary>
+    IReleaseFilter Release { get; }
+
+    /// <summary>Gets the price filter.</summary>
+    IRangeFilter Price { get; }
+
+    /// <summary>Gets how many filters are chosen, counting each tag and trait and each of the others that is set.</summary>
     int ChosenCount { get; }
 
     /// <summary>Unchooses everything, without raising <see cref="Changed"/>.</summary>
@@ -29,6 +41,14 @@ internal sealed class RecommendationFilters : IRecommendationFilters
         Tags.Changed += () => Changed?.Invoke();
         Traits = new TraitFilter();
         Traits.Changed += () => Changed?.Invoke();
+        Rating = new RatingFilter();
+        Rating.Changed += () => Changed?.Invoke();
+        ReviewCount = new ReviewCountFilter();
+        ReviewCount.Changed += () => Changed?.Invoke();
+        Release = new ReleaseFilter(false);
+        Release.Changed += () => Changed?.Invoke();
+        Price = new PriceFilter();
+        Price.Changed += () => Changed?.Invoke();
     }
 
     /// <inheritdoc />
@@ -41,12 +61,28 @@ internal sealed class RecommendationFilters : IRecommendationFilters
     public ITraitFilter Traits { get; }
 
     /// <inheritdoc />
-    public int ChosenCount => Tags.ChosenCount + Traits.ChosenCount;
+    public IRangeFilter Rating { get; }
+
+    /// <inheritdoc />
+    public IRangeFilter ReviewCount { get; }
+
+    /// <inheritdoc />
+    public IReleaseFilter Release { get; }
+
+    /// <inheritdoc />
+    public IRangeFilter Price { get; }
+
+    /// <inheritdoc />
+    public int ChosenCount => Tags.ChosenCount + Traits.ChosenCount + new[] { Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive }.Count(x => x);
 
     /// <inheritdoc />
     public void Reset()
     {
         Tags.Reset();
         Traits.Reset();
+        Rating.Reset();
+        ReviewCount.Reset();
+        Release.Reset();
+        Price.Reset();
     }
 }
