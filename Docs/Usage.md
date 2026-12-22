@@ -407,7 +407,7 @@ Once descriptors are set up (see below), the suggestions show at once and their 
 the first 300. The top bar says how far that has got, and `Update Order`, over the top of the cards, then puts them in
 the order the descriptors give. Cards placed by descriptors alone say `Matches by descriptors`.
 
-- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`,
+- The sidebar holds `Seeds` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`,
   `Tags` and the three descriptor sections, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
   the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
   here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
@@ -443,7 +443,7 @@ the order the descriptors give. Cards placed by descriptors alone say `Matches b
   can be.
 - Results stay as they are until you press `Run` again, which takes in changed filters, seeds and appraisals.
 - `Clear`, under `Run` once a search has been made, stops any search still under way and forgets the suggestions, leaving the
-  filters, seeds and pinned tags, and what `Taste` has learned, as they are.
+  filters and seeds as they are.
 
 ### Seeds
 
@@ -463,18 +463,6 @@ what differs, such as `10/6/4 Drawn, 2 Added`.
   it clears the filters. If the seeds leave no game to draw from, the screen says so.
 - Seeds shape only which games are compared against. What you have appraised, dismissed or disliked still shapes the
   ranking as before.
-
-### Taste
-
-The `Taste` section, below `Seeds` and closed to begin with, shows what your games say about tags and lets you overrule it. Its
-heading says `Learned`, or how many tags are pinned, such as `2 Liked, 1 Disliked`.
-
-- After a run, `Your Games Lean Toward` and `And Away From` list up to ten tags each, the most leaning first, with a
-  tooltip saying how far. A tag appears once at least two of your games have it. Before a run, it says to press `Run`.
-- `Find A Tag To Pin` lists up to eight matching tags with `Like` and `Dislike`, marked for what a tag is. A pinned tag
-  leans as strongly as the strongest learned tags, whatever your games say, and a liked one is searched for by tag first.
-  `Pinned` lists them, each with `✕`, and `Unpin All` appears once any is pinned.
-- Pinning, like the filters, says the results are old. Pins and what was learned are cleared on sign out, and are not saved.
 
 ## Descriptors
 

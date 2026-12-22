@@ -213,28 +213,6 @@ public sealed class TasteProfileTests
     }
 
     [Fact]
-    public void APinnedTagLeansWhateverTheGamesSayAndIsListedAndFlaggedAsPinned()
-    {
-        TasteProfile profile = new(
-            [Entry(1, Appraisal.Favorite, 10), Entry(2, Appraisal.Favorite, 10), Entry(3, Appraisal.Like, 20), Entry(4, Appraisal.Like, 20)],
-            [],
-            null,
-            new Dictionary<int, bool> { [20] = true, [10] = false, [50] = true, [51] = false });
-
-        Assert.True(profile.Affinity([20]) > 0);
-        Assert.Equal(0, profile.Aversion([20]));
-        Assert.True(profile.Aversion([10]) > 0);
-        Assert.Equal(0, profile.Affinity([10]));
-        Assert.True(profile.Affinity([50]) > 0);
-        Assert.True(profile.Aversion([51]) > 0);
-        Assert.Equal(profile.Affinity([50]), profile.Affinity([20]), 10);
-        Assert.Equal([20, 50], profile.Favorites(5).Take(2));
-        Assert.Equal([20, 50], profile.Strongest(true, 5).Where(x => x.IsPinned).Select(x => x.TagId).Order());
-        Assert.Equal([10, 51], profile.Strongest(false, 5).Where(x => x.IsPinned).Select(x => x.TagId).Order());
-        Assert.DoesNotContain(profile.Strongest(true, 5), x => x.TagId == 10);
-    }
-
-    [Fact]
     public void AllLikedGamesStillSeparateTheFavoritesFromTheLikes()
     {
         TasteProfile profile = new(

@@ -58,9 +58,9 @@
   taken from the weights ranked a liked game above a disliked one 64% of the time against 67%, and 8 to 20 tags managed
   65 to 66%, ranking liked games above dismissed ones worse the more there were (56% at 20 against 62%). No mix of the two
   was better by more than chance would explain.
-- A pinned tag leans 0.3, as strongly as the strongest learned tags, replacing what was learned. Liked pins come first
-  among the tags searched for. Tags that lean down are not left out of that search, only ranked last, so a small profile
-  still has tags to search by. The cosine comparison of tag vectors survives only as the likeness of two games, which
+- Tags that lean down are not left out of the search by tag, only ranked last, so a small profile still has tags to
+  search by. The tags named to the AI when it makes a descriptor tree are the most leaning of those in two or more games,
+  as one game's tag is noise. The cosine comparison of tag vectors survives only as the likeness of two games, which
   spreads the seeds.
 - Games Steam lists as similar to many games are often just well known. Once eight lists have been kept, a game in all
   of them loses 40% of its score, in proportion to how many it is in. The lists counted are those not narrowed by tags,
@@ -86,9 +86,6 @@
   that adding a game never costs another its place. They weigh as their appraisal does, and as a Like when they have
   none or a lower one. A removed game is only left out of the draw: it still counts in the taste profile and is still
   not suggested if appraised. The choice is kept until sign out, like the recommendation filters, and is not saved.
-- The taste is shown read only, with pins as the one way to change it, rather than letting the user set a weight per tag: the
-  learned leans are many and small, and pinning is the rare correction of a tag the games misjudge. The lists name only
-  tags in two or more games, as one game's tag is noise. Pins are kept until sign out, not saved, as the seeds are.
 - Tracking is a weaker verdict than an appraisal, so a tracked game counts only without one. In the taste profile a Priority
   counts as a Love, Tracked as a Like and Backburner as the slight lean above, small because a wishlist is long and its games are
   only wanted. Backburner games do not count among the tags that liked games share, which choose what is searched for by tag.

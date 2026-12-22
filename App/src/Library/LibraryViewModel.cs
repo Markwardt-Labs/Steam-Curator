@@ -1377,7 +1377,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         IReadOnlyList<IGameEntry> appraised = await host.GetAppraised(cancellation);
         IReadOnlyList<IGameEntry> dismissedGames = host.GetDismissed();
         IReadOnlyList<IGameEntry> trackedGames = host.GetTracked();
-        TasteProfile profile = new(appraised, dismissedGames, trackedGames, Recommendations.Taste.Pins);
+        TasteProfile profile = new(appraised, dismissedGames, trackedGames);
 
         // Best first and each kind capped on its own, so that no kind crowds out another.
         List<(IGameEntry Entry, string Verdict, bool? IsWanted)> judged =
@@ -1851,7 +1851,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         storeTags = tags;
         Tags.SetTags(tags);
         Recommendations.Filters.Tags.SetTags(tags);
-        Recommendations.Taste.SetTags(tags);
         foreach (IGameEntry entry in entries.Values)
         {
             entry.RefreshTags();

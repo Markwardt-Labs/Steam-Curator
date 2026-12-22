@@ -43,7 +43,7 @@
                 <Button Name="RunButton" Classes="primary" Content="Run" HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center" MinHeight="36" FontSize="13" Command="{Binding Recommendations.FindCommand}" />
                 <Button Name="ClearButton" Content="Clear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12"
-                        ToolTip.Tip="Clears the suggestions, leaving the filters, seeds and pinned tags" Command="{Binding Recommendations.ClearCommand}"
+                        ToolTip.Tip="Clears the suggestions, leaving the filters and seeds" Command="{Binding Recommendations.ClearCommand}"
                         IsVisible="{Binding Recommendations.HasSearched}" />
               </StackPanel>
               <!-- Before the sections, which take what room is left between it and the search. -->
@@ -60,7 +60,6 @@
                 <ScrollViewer Name="RecommendationScroll" IsVisible="{Binding IsRecommendedList}" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
                     <app:SeedsView x:Name="RecommendationSeeds" DataContext="{Binding Recommendations.Seeds}" />
-                    <app:TasteView x:Name="RecommendationTaste" DataContext="{Binding Recommendations.Taste}" />
                     <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
                   </StackPanel>
                 </ScrollViewer>

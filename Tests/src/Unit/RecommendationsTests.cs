@@ -179,15 +179,13 @@ public sealed class RecommendationsTests
     }
 
     [Fact]
-    public async Task ClearingForgetsTheSuggestionsButKeepsTheFiltersSeedsAndPins()
+    public async Task ClearingForgetsTheSuggestionsButKeepsTheFiltersAndSeeds()
     {
         await Open();
         library.ShowCommand.Execute(GameList.Recommended);
         Assert.False(recommendations.HasSearched);
         recommendations.Filters.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
         recommendations.Seeds.Counts[0].DecreaseCommand.Execute(null);
-        recommendations.Taste.Search = "horror";
-        recommendations.Taste.Matches[0].LikeCommand.Execute(null);
         await recommendations.FindCommand.ExecuteAsync(null);
         Assert.True(recommendations.HasSearched);
         Assert.NotEmpty(recommendations.Page.Cards);
@@ -203,7 +201,6 @@ public sealed class RecommendationsTests
         Assert.False(recommendations.IsStale);
         Assert.Equal(2, recommendations.Filters.ChosenCount);
         Assert.False(recommendations.Seeds.IsDefault);
-        Assert.Equal(new Dictionary<int, bool> { [3] = true }, recommendations.Taste.Pins);
 
         recommendations.Filters.Tags.Choices.Single(x => x.Name == "Horror").ExcludeCommand.Execute(null);
         Assert.False(recommendations.IsStale);
@@ -565,58 +562,6 @@ public sealed class RecommendationsTests
         Assert.True(Assert.Single(downloads).IsCancellationRequested);
         Assert.Empty(card.Description);
         Assert.True(card.IsLoading);
-    }
-
-    [Fact]
-    public async Task HasATasteThatNamesTagsPinsThemAndNotesWhenTheyChange()
-    {
-        await Open();
-        library.ShowCommand.Execute(GameList.Recommended);
-        IRecommendationTaste taste = recommendations.Taste;
-
-        taste.Search = "puz";
-        taste.Matches[0].LikeCommand.Execute(null);
-
-        Assert.False(recommendations.IsStale);
-        Assert.Equal("1 Liked", taste.Summary);
-
-        await recommendations.FindCommand.ExecuteAsync(null);
-        taste.Matches[0].DislikeCommand.Execute(null);
-
-        Assert.True(recommendations.IsStale);
-        Assert.Equal("1 Disliked", taste.Summary);
-        Assert.Equal(0, library.ChosenFilterCount);
-
-        await recommendations.FindCommand.ExecuteAsync(null);
-        Assert.False(recommendations.IsStale);
-
-        taste.ResetCommand.Execute(null);
-        Assert.True(recommendations.IsStale);
-        Assert.False(taste.HasPinned);
-    }
-
-    [Fact]
-    public async Task FindingLearnsWhatTheGamesLeanTowardAndClosingTheLibraryForgetsItAndThePins()
-    {
-        await Open();
-        library.ShowCommand.Execute(GameList.Recommended);
-        IRecommendationTaste taste = recommendations.Taste;
-        Assert.False(taste.HasLearned);
-        taste.Search = "horror";
-        taste.Matches[0].LikeCommand.Execute(null);
-
-        await recommendations.FindCommand.ExecuteAsync(null);
-
-        Assert.True(taste.HasLearned);
-        Assert.Contains(taste.Liked, x => x is { Name: "Horror", IsPinned: true });
-        Assert.False(recommendations.IsStale);
-
-        library.Close();
-
-        Assert.False(taste.HasLearned);
-        Assert.False(taste.HasPinned);
-        Assert.Empty(taste.Search);
-        Assert.False(recommendations.IsStale);
     }
 
     // On the dispatcher, as in the app, where the describing that runs at once never does so on two threads.

@@ -21,7 +21,7 @@ internal interface ITasteProfile
 
     /// <summary>Gets the tags that set the games the user likes apart, the most telling first.</summary>
     /// <param name="count">The most to give.</param>
-    /// <returns>The tag ids, of tags that at least two liked games have, and of those the user pinned as liked.</returns>
+    /// <returns>The tag ids, of tags that at least two liked games have.</returns>
     IReadOnlyList<int> Favorites(int count);
 
     /// <summary>Gets the tags the user's games lean most toward liking or disliking.</summary>
@@ -47,9 +47,9 @@ internal sealed class TasteProfile : ITasteProfile
     private readonly double shrinkage = 3;
     private readonly double leanScale = 4;
 
-    // What a tag the user pinned leans, as strongly as the strongest tags learned, and how many games a tag must be in to be listed.
-    private readonly double pinnedLean = 0.3;
     private readonly double slightLean = 0.1;
+
+    // How many games a tag must be in to be listed.
     private readonly int listedAppearances = 2;
 
     // How much each kind of verdict counts for or against.
@@ -65,17 +65,14 @@ internal sealed class TasteProfile : ITasteProfile
     private readonly Dictionary<int, int> appearances = [];
     private readonly Dictionary<int, int> support = [];
     private readonly Dictionary<int, double> likedWeight = [];
-    private readonly Dictionary<int, bool> pins;
     private readonly double unseenWeight;
 
     /// <summary>Initializes a new instance of the <see cref="TasteProfile"/> class.</summary>
     /// <param name="appraised">The appraised games, with the store's information where it is known.</param>
     /// <param name="dismissed">The games dismissed without an appraisal, with the store's information where it is known.</param>
     /// <param name="tracked">The games tracked without an appraisal, with the store's information where it is known.</param>
-    /// <param name="pinned">Tags the user chose to like, true, or dislike, false, whatever their games say.</param>
-    public TasteProfile(IEnumerable<IGameEntry> appraised, IEnumerable<IGameEntry> dismissed, IEnumerable<IGameEntry>? tracked = null, IReadOnlyDictionary<int, bool>? pinned = null)
+    public TasteProfile(IEnumerable<IGameEntry> appraised, IEnumerable<IGameEntry> dismissed, IEnumerable<IGameEntry>? tracked = null)
     {
-        pins = pinned is null ? [] : new(pinned);
         List<Verdict> verdicts = [];
         foreach (IGameEntry entry in appraised)
         {
@@ -155,11 +152,6 @@ internal sealed class TasteProfile : ITasteProfile
                 leans[tag] = distance / (exposure[tag] + shrinkage);
             }
         }
-
-        foreach ((int tag, bool isLiked) in pins)
-        {
-            leans[tag] = isLiked ? pinnedLean : -pinnedLean;
-        }
     }
 
     /// <inheritdoc />
@@ -179,23 +171,22 @@ internal sealed class TasteProfile : ITasteProfile
 
     /// <inheritdoc />
     public IReadOnlyList<int> Favorites(int count)
-        => pins.Where(x => x.Value).Select(x => x.Key).Order()
-            .Concat(support.Where(x => x.Value >= 2 && !pins.ContainsKey(x.Key))
-                .OrderByDescending(x => Math.Round(leans.GetValueOrDefault(x.Key), 6))
-                .ThenByDescending(x => likedWeight.GetValueOrDefault(x.Key))
-                .ThenBy(x => x.Key)
-                .Select(x => x.Key))
+        => support.Where(x => x.Value >= 2)
+            .OrderByDescending(x => Math.Round(leans.GetValueOrDefault(x.Key), 6))
+            .ThenByDescending(x => likedWeight.GetValueOrDefault(x.Key))
+            .ThenBy(x => x.Key)
+            .Select(x => x.Key)
             .Take(count)
             .ToList();
 
     /// <inheritdoc />
     public IReadOnlyList<TagLean> Strongest(bool isLiked, int count)
         => leans.Where(x => isLiked ? x.Value > 0 : x.Value < 0)
-            .Where(x => pins.ContainsKey(x.Key) || appearances.GetValueOrDefault(x.Key) >= listedAppearances)
+            .Where(x => appearances.GetValueOrDefault(x.Key) >= listedAppearances)
             .OrderByDescending(x => Math.Abs(x.Value))
             .ThenBy(x => x.Key)
             .Take(count)
-            .Select(x => new TagLean { TagId = x.Key, Weight = x.Value, IsPinned = pins.ContainsKey(x.Key) })
+            .Select(x => new TagLean { TagId = x.Key, Weight = x.Value })
             .ToList();
 
     // How far a game's foremost tags lean, in all, toward what the user likes if above zero and away from it if below.

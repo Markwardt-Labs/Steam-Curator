@@ -35,8 +35,7 @@ the games they are `IFilterChoices`. `IFilterViews` is the named sets of
 them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
 questions as an `IViewPrompt`. `IRecommendations` holds the seeds the recommendations are drawn from as `IRecommendationSeeds`, with an `ISeedCount` for each
 positive appraisal, `ISeedGame`s added or removed by hand and `ISeedMatch`es from searching the games the library knows, and hands them
-to the recommender as a `SeedChoice`. It holds the tags the games lean toward as an `IRecommendationTaste`, whose `ITasteTag`s are learned from the
-recommender's `TagLean`s and pinned by the user from `ITasteMatch`es, and hands the pins to the recommender.
+to the recommender as a `SeedChoice`.
 `IGameDetails` is the state of an information screen, including which of its two tabs is shown, with an `IMediaGallery`
 for its videos and screenshots, an `IDescription` for its formatted description and an `IGameReviews` for its users'
 reviews, an `IReviewColumn` of `IReviewItem`s for each verdict. `ISteamGuardPrompt` is both the `IAuthenticator` Steam

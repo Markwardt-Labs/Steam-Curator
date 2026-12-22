@@ -9,9 +9,6 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets which games the suggestions are drawn from.</summary>
     IRecommendationSeeds Seeds { get; }
 
-    /// <summary>Gets what the user's games say about the tags they like, and the tags the user pinned.</summary>
-    IRecommendationTaste Taste { get; }
-
     /// <summary>Gets the cards of the loaded suggestions.</summary>
     ICardPage Page { get; }
 
@@ -27,7 +24,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether the filters, the seeds or the pinned tags have changed since the search.</summary>
+    /// <summary>Gets whether the filters or the seeds have changed since the search.</summary>
     bool IsStale { get; }
 
     /// <summary>Gets whether a search has been started and its results not cleared.</summary>
@@ -36,7 +33,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets the command that searches with the present filters.</summary>
     IAsyncRelayCommand FindCommand { get; }
 
-    /// <summary>Gets the command that abandons any search and forgets the suggestions, leaving the filters, the seeds and the pinned tags as they are.</summary>
+    /// <summary>Gets the command that abandons any search and forgets the suggestions, leaving the filters and the seeds as they are.</summary>
     IRelayCommand ClearCommand { get; }
 
     /// <summary>Gets whether games are being described for the suggestions shown.</summary>
@@ -60,7 +57,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Rereads whether a search can be started.</summary>
     void Reconsider();
 
-    /// <summary>Abandons any search, forgets the suggestions and clears the filters, the seeds and the pinned tags.</summary>
+    /// <summary>Abandons any search, forgets the suggestions and clears the filters and the seeds.</summary>
     void Reset();
 }
 
@@ -102,10 +99,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         descriptors.Described += OnDescribed;
         UpdateOrderCommand = new AsyncRelayCommand(UpdateOrder);
         Seeds = new RecommendationSeeds(host);
-        Taste = new RecommendationTaste();
         Filters.Changed += () => IsStale = HasSearched;
         Seeds.Changed += () => IsStale = HasSearched;
-        Taste.Changed += () => IsStale = HasSearched;
         Page = new CardPage(store, images, cache, sizes);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
@@ -118,9 +113,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
     /// <inheritdoc />
     public IRecommendationSeeds Seeds { get; }
-
-    /// <inheritdoc />
-    public IRecommendationTaste Taste { get; }
 
     /// <inheritdoc />
     public ICardPage Page { get; }
@@ -188,7 +180,6 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Clear();
         Filters.Reset();
         Seeds.Reset();
-        Taste.Reset();
         HasSearched = false;
         IsSearching = false;
         Reconsider();
@@ -240,14 +231,13 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), host.GetTracked(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), Taste.Pins, progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), host.GetTracked(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             Status = "Ordering by descriptors...";
             ranked = await Arrange(result, cancellation);
             cancellation.ThrowIfCancellationRequested();
             last = result;
             shownOrder = Foremost(ranked);
-            Taste.Learn(result.LikedTags, result.DislikedTags);
             ErrorMessage = result.Problem;
             if (result.SeedCount == 0)
             {
