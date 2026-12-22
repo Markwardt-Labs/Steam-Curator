@@ -434,7 +434,7 @@ the order the descriptors give. Cards placed by descriptors alone say `Matches b
 - Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
 - Reviews count against a game when they are below 70% positive, the more the lower, and for it above 70%, the more the
   higher, up to about a half more at 100%. The more reviews there are, the more they count. Few reviews count for
-  little, and none for nothing. Below 40% positive a game drops away sharply.
+  little, and none for nothing. Below 40% positive a game drops away sharply, more gently while it has under 10 reviews.
 - A game whose tags, especially its rarer ones, are like those of the games in the set ranks higher.
 - The first suggestions are spread out: when many in a row are most like the same game, the next ones from others come sooner.
 - The games similar to one of yours are kept for three days, so a new run only asks the store about games not read since.

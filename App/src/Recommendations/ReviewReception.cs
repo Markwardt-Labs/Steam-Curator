@@ -16,7 +16,8 @@ internal sealed class ReviewReception : IReviewReception
     private readonly double unharmedPercent = 70;
 
     // Below this rating the loss also grows exponentially, losing about two thirds more with every ten points. It goes by the
-    // rating itself, not the estimate below, but only with the reviews Steam asks for before it shows a rating.
+    // rating itself, not the estimate below. A single review counts for none of it, and each one after for an equal share more, up
+    // to all of it at as many as Steam asks for before it names a rating, so that no single review makes a cliff.
     private readonly double poorPercent = 40;
     private readonly double poorScale = 10;
     private readonly int ratedReviews = 10;
@@ -42,6 +43,7 @@ internal sealed class ReviewReception : IReviewReception
         double factor = estimate >= unharmedPercent
             ? 1 + (receptionBonusShare * (estimate - unharmedPercent) / (100 - unharmedPercent))
             : Math.Pow(estimate / unharmedPercent, 2);
-        return game.ReviewCount >= ratedReviews && percent < poorPercent ? factor * Math.Exp((percent - poorPercent) / poorScale) : factor;
+        double proof = Math.Clamp((game.ReviewCount - 1.0) / (ratedReviews - 1), 0, 1);
+        return percent < poorPercent ? factor * Math.Exp(proof * (percent - poorPercent) / poorScale) : factor;
     }
 }

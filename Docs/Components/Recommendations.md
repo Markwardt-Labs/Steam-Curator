@@ -71,8 +71,10 @@
   ranks about a half above a 70% one with the same matches. Better reviewed games are likelier to be enjoyed, but the bonus is
   kept below what a seed's own weight or a few matches more are worth, as the point is games like the user's, not the
   best known. Few reviews hardly move the percentage, and none leave it at 75%, which is neutral.
-- A game Steam rates below 40% (from 10 reviews, its percentage as it is) also falls exponentially, by a further factor
-  of e for each ten points, so that a game players reject is all but gone however well it matches.
+- A game rated below 40% (its percentage as it is) also falls exponentially, by a further factor of e for each ten
+  points, so that a game players reject is all but gone however well it matches. A single review brings none of that
+  fall, and each one after an equal share more of it, up to all of it at 10, where Steam starts to name a rating: one bad
+  review cannot bury a game, and there is no number of reviews at which it suddenly drops.
 - Each score then moves by up to 10% either way by chance: close games change places between runs, while clearly
   better matches stay ahead.
 - The ranking is then spread: each game is placed where its score is highest after 5% is taken off for each time its

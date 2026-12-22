@@ -21,11 +21,15 @@ public sealed class ReviewReceptionTests
     }
 
     [Fact]
-    public void ARatingBelowFortyCountsInFullOnceSteamWouldShowIt()
+    public void ARatingBelowFortyCountsInProportionToTheReviewsUntilSteamWouldNameIt()
     {
         double Factor(int percent, int reviews) => reception.Factor(new() { AppId = 1, Name = "Game", ReviewPercent = percent, ReviewCount = reviews });
 
         Assert.True(Factor(0, 14) < 0.01);
-        Assert.True(Factor(0, 9) > 0.1);
+        Assert.True(Factor(0, 9) < 0.02);
+        Assert.True(Factor(0, 9) < Factor(0, 10) * 2);
+        Assert.True(Factor(0, 4) < 0.25);
+        Assert.True(Factor(0, 1) > 1);
+        Assert.All(Enumerable.Range(1, 14), reviews => Assert.True(Factor(0, reviews + 1) < Factor(0, reviews)));
     }
 }
