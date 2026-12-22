@@ -43,6 +43,16 @@ internal interface ISteamLibrary
     /// </exception>
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
     Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Connects to Steam without signing in to any account, reads how much space games take to install and disconnects.
+    /// </summary>
+    /// <param name="appIds">The games.</param>
+    /// <param name="cancellation">Abandons the read.</param>
+    /// <returns>The size in bytes of every game asked about, zero where Steam does not say.</returns>
+    /// <exception cref="SteamLibraryException">Steam could not be reached or refused a request.</exception>
+    /// <exception cref="OperationCanceledException">The read was canceled.</exception>
+    Task<IReadOnlyDictionary<uint, long>> ReadSizes(IReadOnlyCollection<uint> appIds, CancellationToken cancellation = default);
 }
 
 /// <inheritdoc />
@@ -53,6 +63,7 @@ internal sealed class SteamLibrary : ISteamLibrary
     private readonly IOwnershipRules ownership = new OwnershipRules();
     private readonly ILicensedGames licensedGames = new LicensedGames(new OwnershipRules());
     private readonly ISharedGames sharedGames = new SharedGames(new OwnershipRules());
+    private readonly ISizeReader sizeReader = new SizeReader(new InstallSizeRules(), OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "macos" : "linux");
 
     /// <inheritdoc />
     public Task<SteamSession> SignIn(string username, string password, IAuthenticator authenticator, IProgress<string>? progress = null, CancellationToken cancellation = default)
@@ -83,6 +94,10 @@ internal sealed class SteamLibrary : ISteamLibrary
     /// <inheritdoc />
     public Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default)
         => Connect((client, loggedOn, licenses, abandon) => LoadOwned(client, loggedOn, licenses, session, abandon), null, cancellation);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<uint, long>> ReadSizes(IReadOnlyCollection<uint> appIds, CancellationToken cancellation = default)
+        => Connect((client, loggedOn, _, abandon) => LoadSizes(client, loggedOn, appIds, abandon), null, cancellation);
 
     /// <summary>Converts Steam's response entries to games sorted by name.</summary>
     /// <param name="games">The entries Steam returned.</param>
@@ -286,6 +301,27 @@ internal sealed class SteamLibrary : ISteamLibrary
         (IReadOnlyList<OwnedGame> games, _) = await Complete(reported, licenses, logon.ClientSteamID!, client.GetHandler<SteamApps>()!, messages, false, cancellation);
         user.LogOff();
         return games;
+    }
+
+    private async Task<IReadOnlyDictionary<uint, long>> LoadSizes(
+        SteamClient client,
+        Task<SteamUser.LoggedOnCallback> loggedOn,
+        IReadOnlyCollection<uint> appIds,
+        CancellationToken cancellation = default)
+    {
+        SteamUser user = client.GetHandler<SteamUser>()!;
+
+        // What anyone may read, so the user's account is left out of it.
+        user.LogOnAnonymous();
+        SteamUser.LoggedOnCallback logon = await loggedOn.WaitAsync(timeout, cancellation);
+        if (logon.Result != EResult.OK)
+        {
+            throw new SteamLibraryException($"Steam returned an error: {logon.Result}.");
+        }
+
+        IReadOnlyDictionary<uint, long> sizes = await sizeReader.Read(client.GetHandler<SteamApps>()!, appIds, cancellation);
+        user.LogOff();
+        return sizes;
     }
 
     // Steam's list of owned games leaves some out and has none that are only shared, so both are looked up as well.

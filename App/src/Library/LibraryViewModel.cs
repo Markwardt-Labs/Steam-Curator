@@ -144,6 +144,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IAccountDatabases databases;
     private readonly IDescriptorService descriptors;
     private readonly ICardCache cardCache;
+    private readonly IGameSizes sizes;
     private readonly IImageLoader cardImages;
     private readonly int evidenceLimit = 500;
     private readonly int evidenceOtherLimit = 200;
@@ -280,7 +281,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         BackCommand = new RelayCommand(() => Show(Details is null ? GameList.All : List));
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
-        Page = new CardPage(store, cardImages, cardCache);
+        sizes = new GameSizes(library, new SizeCache(databases, TimeProvider.System));
+        Page = new CardPage(store, cardImages, cardCache, sizes);
         Page.Rows.Refitted += () =>
         {
             if (List != GameList.Recommended)
@@ -292,7 +294,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         ShowTasteCommand = new RelayCommand(ShowTaste);
         ShowSettingsCommand = new RelayCommand(ShowSettings);
-        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors);
+        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors, sizes);
         Recommendations.PropertyChanged += OnRecommending;
         Recommendations.Filters.Changed += CountFilters;
         Views = new FilterViews(this, viewStore);
@@ -569,6 +571,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         IsSettingsShown = false;
         descriptors.Close();
         Page.Reset();
+        sizes.Reset();
         entries.Clear();
         appraisals.Clear();
         areAppraisalsLoaded = false;

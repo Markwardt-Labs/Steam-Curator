@@ -56,6 +56,7 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     private readonly ISteamStore store;
     private readonly IImageLoader images;
     private readonly ICardCache cache;
+    private readonly IGameSizes sizes;
 
     // How many cards download their pictures at once. One alone would leave most of the connections idle and hold up the
     // rest, and all of them at once would leave the first card waiting nearly as long as the last.
@@ -71,11 +72,13 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     /// <param name="store">Reads what cards show.</param>
     /// <param name="images">Downloads pictures.</param>
     /// <param name="cache">Keeps what the store says between runs.</param>
-    public CardPage(ISteamStore store, IImageLoader images, ICardCache cache)
+    /// <param name="sizes">Gives the games shown their sizes.</param>
+    public CardPage(ISteamStore store, IImageLoader images, ICardCache cache, IGameSizes sizes)
     {
         this.store = store;
         this.images = images;
         this.cache = cache;
+        this.sizes = sizes;
         turns = new(together, together);
         RetryCommand = new RelayCommand(Retry);
     }
@@ -227,6 +230,8 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
 
     private void Describe(IReadOnlyList<IGameCard> cards)
     {
+        sizes.Show(cards.Select(x => x.Entry).ToList());
+
         List<IGameCard> waiting = cards.Where(x => !x.IsDescribed).ToList();
 
         // Cards shown from what was saved, or before a refresh, that the store has yet to be asked about.

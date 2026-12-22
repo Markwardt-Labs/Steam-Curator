@@ -11,6 +11,10 @@
       <Setter Property="BorderThickness" Value="2" />
       <Setter Property="CornerRadius" Value="3" />
     </Style>
+    <!-- Before the pointer's edge, which takes its place while the pointer is over a game that is ready. -->
+    <Style Selector="Border.posterEdge.ready">
+      <Setter Property="BorderBrush" Value="{DynamicResource ReadyBrush}" />
+    </Style>
     <Style Selector="Button.card:pointerover Border.posterEdge">
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
@@ -108,19 +112,13 @@
                         <TextBlock Name="PosterName" Text="{Binding Entry.Name}" TextWrapping="Wrap" TextAlignment="Center"
                                    VerticalAlignment="Center" Margin="10" IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNull}}" />
                         <Image Name="Poster" Source="{Binding Banner}" Stretch="Uniform" />
-                        <Border Classes="posterEdge" />
+                        <Border Name="PosterEdge" Classes="posterEdge" Classes.ready="{Binding Entry.IsReadyToPlay}" />
                         <app:CardMarks DataContext="{Binding Entry}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
                         <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
                           <app:PlaytimeMark DataContext="{Binding Entry}" />
                           <app:SizeMark DataContext="{Binding Entry}" />
                         </StackPanel>
                         <app:PriceMark Name="PosterPrice" DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" />
-                        <Border Name="PosterReady" Width="30" Height="30" CornerRadius="15" Background="#E6171A21" HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom" Margin="6" IsVisible="{Binding Entry.IsReadyToPlay}" ToolTip.Tip="Ready to play"
-                                AutomationProperties.Name="Ready to play">
-                          <Path Width="16" Height="16" Stroke="{DynamicResource ReadyBrush}" StrokeThickness="2.5" StrokeLineCap="Round"
-                                StrokeJoin="Round" Data="M2.5,8.5 L6.2,12.2 L13.5,4.2" />
-                        </Border>
                       </Panel>
                     </Border>
                   </app:RatioBox>

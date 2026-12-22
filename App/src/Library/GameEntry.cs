@@ -42,6 +42,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets or sets the game as installed on this computer, or null if it is not installed.</summary>
     InstalledGame? Installed { get; set; }
 
+    /// <summary>Gets or sets the bytes Steam would take to install the game, or zero if not known.</summary>
+    long StoreSize { get; set; }
+
     /// <summary>Gets or sets what the user has set for the game in Steam on this computer, or null if nothing is known.</summary>
     SteamAppSettings? LocalSettings { get; set; }
 
@@ -126,8 +129,13 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether the game is installed on this computer.</summary>
     bool IsInstalled { get; }
 
-    /// <summary>Gets the space the installed game takes, for a corner mark, or empty if it is not installed or Steam has not counted it.</summary>
+    /// <summary>
+    /// Gets the space the game takes, or would take once installed, for a corner mark, or empty if that is not known.
+    /// </summary>
     string SizeText { get; }
+
+    /// <summary>Gets what <see cref="SizeText"/> is the size of, in words, or empty if there is nothing to say.</summary>
+    string SizeDescription { get; }
 
     /// <summary>Gets whether the installed game is waiting for an update, being updated, or has one paused.</summary>
     bool HasUpdate { get; }
@@ -284,6 +292,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial long StoreSize { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial SteamAppSettings? LocalSettings { get; set; }
 
     /// <inheritdoc />
@@ -378,7 +390,10 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public bool IsInstalled => Installed is not null;
 
     /// <inheritdoc />
-    public string SizeText => Installed?.SizeText ?? string.Empty;
+    public string SizeText => Installed?.SizeText ?? StoreSize.SizeText;
+
+    /// <inheritdoc />
+    public string SizeDescription => Installed?.Description ?? (StoreSize > 0 ? $"Not installed, {SizeText}" : string.Empty);
 
     /// <inheritdoc />
     public bool HasUpdate => Installed is { Update: not InstallUpdate.None };
@@ -491,6 +506,12 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     partial void OnInstalledChanged(InstalledGame? value)
         => OnPropertyChanged(string.Empty);
+
+    partial void OnStoreSizeChanged(long value)
+    {
+        OnPropertyChanged(nameof(SizeText));
+        OnPropertyChanged(nameof(SizeDescription));
+    }
 
     partial void OnLocalSettingsChanged(SteamAppSettings? value)
     {

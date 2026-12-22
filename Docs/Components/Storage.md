@@ -13,6 +13,7 @@ its own file, since signing out deletes it and nothing else.
 | Store tag names, whole | With the lists | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |
 | The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
+| The sizes games take to install, a row each, in a table made when it is first used | When Steam answers | When a card is shown |
 | Pictures, as downloaded | When downloaded | Before downloading |
 | The descriptor tree, up to 20 earlier ones to undo to and the describing settings, each whole as JSON | When changed | When the account is opened |
 | What games were found to have, notes, and the games waiting to be described, a row each | As games are described, and when changed | When the account is opened |
@@ -31,10 +32,11 @@ have been read, as the snapshot would lack them.
 
 ## Caches
 
-What cards show, their pictures and the games similar to games are only copies, the last dropped three days after they were read, so their failures are treated as nothing being kept. A picture's
-address changes whenever the picture does, so a kept one never needs to be checked. An account's pictures are
-limited to 300 MB, past which those longest unused are dropped down to nine tenths of that. Nothing else is ever
-dropped. Only the pictures of cards are kept, not the full size ones of the information screen.
+What cards show, their pictures, install sizes and the games similar to games are only copies, so their failures are
+treated as nothing being kept. The similar games are dropped three days after they were read, and a size is asked for
+again after a week. A picture's address changes whenever the picture does, so a kept one never needs to be checked. An
+account's pictures are limited to 300 MB, past which those longest unused are dropped down to nine tenths of that.
+Nothing else is ever dropped. Only the pictures of cards are kept, not the full size ones of the information screen.
 
 Pictures are in the database, not in files beside it, so that an account's data is one thing to keep or remove.
 

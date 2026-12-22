@@ -149,11 +149,10 @@ The `Details` switch at the foot of the filter sidebar chooses how the shown gam
 recommendations each have a switch of their own, and it shows the one of the list in view. The recommendations'
 switch is on whenever the app starts, and is no part of a view. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
-marks in the top right corner, the hours played in the top left and the price in the bottom left. A green checkmark in
-the bottom right marks a game that is ready to play: released, in your library, and installed with no update waiting,
-running or paused. Clicking and right clicking work as before, and pointing at a cover tells the
-game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
-name.
+marks in the top right corner, the hours played and size in the top left and the price in the bottom left. A green
+border marks a game that is ready to play: released, in your library, and installed with no update waiting, running or
+paused. Clicking and right clicking work as before, and pointing at a cover tells the game's name, and among
+recommendations what it is similar to. A game without cover art shows its banner, or else its name.
 
 Switching starts the grid again at the top. Views keep the games' switch, so the app starts as the `Default` view has it.
 
@@ -342,9 +341,12 @@ and games you own, show none.
 
 A game with playtime shows the hours played in a dark pill in the card's top left corner, rounded to the nearest hour
 and at least `1`, followed by `HR`. From a thousand hours it is rounded to the nearest thousand and written with a `k`, so 2058 hours
-shows `2k HR`. Point at it to see the exact playtime and last played date. An installed game (see `Steam on this computer`) shows
-the space it takes on disk in a pill beside it, such as `850 MB` or `8.9 GB`, in 1024-based units, and with an accent
-outline while Steam has an update waiting, running or paused; point at it to read which. Both also show with `Details` off.
+shows `2k HR`. Point at it to see the exact playtime and last played date. A pill beside it gives the game's size, such as
+`850 MB` or `8.9 GB`, in 1024-based units. For an installed game (see `Steam on this computer`) it is the space the game
+takes on disk, with an accent outline while Steam has an update waiting, running or paused. For any other it is the
+space Steam's file lists say installing it would take, in English and without add-ons, which can differ a little from
+what it ends up taking; a game Steam lists no files for shows none. Point at it to read which. Both also show with
+`Details` off.
 
 | Appraisal | Icon |
 | --- | --- |

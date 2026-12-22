@@ -27,7 +27,7 @@ internal sealed class LicensedGames(IOwnershipRules rules) : ILicensedGames
         foreach (PackageLicense[] batch in licenses.Chunk(batchSize))
         {
             IEnumerable<SteamApps.PICSRequest> packages = batch.Select(x => new SteamApps.PICSRequest(x.PackageId, x.AccessToken));
-            foreach (SteamApps.PICSProductInfoCallback.PICSProductInfo package in (await Fetch(apps, [], packages, cancellation)).SelectMany(x => x.Packages.Values))
+            foreach (SteamApps.PICSProductInfoCallback.PICSProductInfo package in (await apps.Describe([], packages, cancellation)).SelectMany(x => x.Packages.Values))
             {
                 appIds.UnionWith(rules.AppIds(package.KeyValues));
             }
@@ -58,7 +58,7 @@ internal sealed class LicensedGames(IOwnershipRules rules) : ILicensedGames
     private async Task<List<uint>> Collect(SteamApps apps, IEnumerable<SteamApps.PICSRequest> requests, Dictionary<uint, string> games, CancellationToken cancellation = default)
     {
         List<uint> locked = [];
-        foreach (SteamApps.PICSProductInfoCallback.PICSProductInfo app in (await Fetch(apps, requests, [], cancellation)).SelectMany(x => x.Apps.Values))
+        foreach (SteamApps.PICSProductInfoCallback.PICSProductInfo app in (await apps.Describe(requests, [], cancellation)).SelectMany(x => x.Apps.Values))
         {
             if (rules.GameName(app.KeyValues) is string name)
             {
@@ -71,19 +71,5 @@ internal sealed class LicensedGames(IOwnershipRules rules) : ILicensedGames
         }
 
         return locked;
-    }
-
-    private async Task<IReadOnlyList<SteamApps.PICSProductInfoCallback>> Fetch(
-        SteamApps apps,
-        IEnumerable<SteamApps.PICSRequest> appRequests,
-        IEnumerable<SteamApps.PICSRequest> packageRequests,
-        CancellationToken cancellation = default)
-    {
-        AsyncJobMultiple<SteamApps.PICSProductInfoCallback> job = apps.PICSGetProductInfo(appRequests, packageRequests);
-        job.Timeout = timeout;
-        AsyncJobMultiple<SteamApps.PICSProductInfoCallback>.ResultSet result = await job.ToTask().WaitAsync(cancellation);
-        return result is { Complete: true, Failed: false, Results: not null }
-            ? result.Results
-            : throw new SteamLibraryException("Steam did not send all of the product information.");
     }
 }

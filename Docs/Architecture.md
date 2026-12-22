@@ -257,6 +257,14 @@ What is installed and set is read from Steam's own files and never written: `ste
 therefore shown, not edited. The account's folder is found from `loginusers.vdf` by account name. Steam's folders are looked for in the usual places
 of each system. A polling timer rereads them, since watching files is unreliable across the several libraries, and updates entries only when a reading differs from the last.
 
+## Sizes from product information
+
+The store's catalog gives no install size, and the publisher's system requirements are free text, so the size of a
+game that is not installed is added up from the file lists in Steam's product information (PICS): the files for this
+system, or for Windows where the game is not made for it, since Proton runs those. It is read over an anonymous
+connection, which needs none of the account, at the cost of the few games Steam only describes to their owners.
+Only games on cards are asked about, and the answers are kept for a week.
+
 ## Only the refresh token is persisted
 
 Signing in automatically needs a credential on disk. It is the refresh token Steam issues for a persistent

@@ -23,7 +23,7 @@ public sealed class CardViewTests
             .Returns(() => Picture(240, 135));
         cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
-        page = new(store.Object, images.Object, cache.Object);
+        page = new(store.Object, images.Object, cache.Object, Mock.Of<IGameSizes>());
         view = new() { DataContext = page };
         window = new() { Content = view, Width = 1000, Height = 800 };
     }
@@ -193,7 +193,7 @@ public sealed class CardViewTests
     }
 
     [AvaloniaFact]
-    public void ACardTellsTheSizeOnDiskOfAnInstalledGameNextToTheHoursPlayed()
+    public void ACardTellsTheSizeOfAGameNextToTheHoursPlayed()
     {
         GameEntry entry = new(1, actions.Object) { Owned = new() { AppId = 1, Name = "Game", Playtime = TimeSpan.FromHours(12) } };
         details.SetResult([new() { Game = new() { AppId = 1, Name = "Game" }, HeaderUrl = "header" }]);
@@ -223,6 +223,20 @@ public sealed class CardViewTests
         entry.Installed = null;
         Dispatcher.UIThread.RunJobs();
         Assert.False(size.IsVisible);
+
+        // Not installed, it shows the size it would take.
+        entry.StoreSize = 4_000_000_000;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(size.IsEffectivelyVisible);
+        Assert.Equal("3.7 GB", Named<TextBlock>("SizeMarkText").Single().Text);
+        Assert.Equal("Not installed, 3.7 GB", ToolTip.GetTip(size));
+        Assert.DoesNotContain("updating", size.Classes);
+
+        // Installed, it shows what Steam counted on disk.
+        entry.Installed = new() { AppId = 1, Path = "/games/one", SizeOnDisk = 9_600_000_000 };
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("8.9 GB", Named<TextBlock>("SizeMarkText").Single().Text);
+        Assert.Equal("Installed, 8.9 GB", ToolTip.GetTip(size));
         window.Close();
     }
 

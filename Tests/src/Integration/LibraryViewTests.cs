@@ -980,7 +980,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void APosterMarksAGameThatIsReadyToPlayInItsBottomRightCorner()
+    public void APosterOfAGameThatIsReadyToPlayHasAGreenEdgeWhichThePointersTakesThePlaceOf()
     {
         test.Steam = new() { IsFound = true, Games = new Dictionary<uint, InstalledGame> { [1] = new() { AppId = 1, Path = "/games/alpha" } } };
         Open();
@@ -989,14 +989,34 @@ public sealed class LibraryViewTests
 
         List<Button> posters = CardButtons().Where(x => x.Name == "PosterButton" && x.IsEffectivelyVisible).ToList();
         Button alpha = posters.Single(x => ((IGameCard)x.DataContext!).Entry.AppId == 1);
-        Border mark = alpha.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PosterReady");
-        Assert.True(mark.IsEffectivelyVisible);
-        Point corner = mark.TranslatePoint(new(mark.Bounds.Width, mark.Bounds.Height), alpha)!.Value;
-        Assert.InRange(alpha.Bounds.Width - corner.X, 0, 10);
-        Assert.InRange(alpha.Bounds.Height - corner.Y, 0, 10);
-        Assert.All(
-            posters.Where(x => x != alpha),
-            x => Assert.False(x.GetVisualDescendants().OfType<Border>().Single(y => y.Name == "PosterReady").IsVisible));
+        Border Edge(Button poster)
+            => poster.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PosterEdge");
+        object? Color(string key)
+            => window.TryFindResource(key, window.ActualThemeVariant, out object? brush) ? brush : null;
+        Assert.Same(Color("ReadyBrush"), Edge(alpha).BorderBrush);
+        Assert.Equal(new Thickness(2), Edge(alpha).BorderThickness);
+        Assert.All(posters.Where(x => x != alpha), x => Assert.Null(Edge(x).BorderBrush));
+
+        window.MouseMove(alpha.TranslatePoint(new(alpha.Bounds.Width / 2, alpha.Bounds.Height / 2), window)!.Value);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Same(Color("AccentBrush"), Edge(alpha).BorderBrush);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void APosterTellsTheSizeOfAGameThatIsNotInstalled()
+    {
+        test.Library.Setup(x => x.ReadSizes(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<uint> ids, CancellationToken _) => ids.ToDictionary(x => x, _ => 4_000_000_000L));
+        Open();
+
+        Click(Find<ToggleSwitch>("DetailToggle"));
+        Dispatcher.UIThread.RunJobs();
+
+        List<Button> posters = CardButtons().Where(x => x.Name == "PosterButton" && x.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(posters);
+        Assert.All(posters, x => Assert.Equal("3.7 GB", x.GetVisualDescendants().OfType<TextBlock>().Single(y => y.Name == "SizeMarkText" && y.IsEffectivelyVisible).Text));
         window.Close();
     }
 

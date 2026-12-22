@@ -8,6 +8,8 @@ internal sealed class TestLibrary
     /// <summary>Initializes a new instance of the <see cref="TestLibrary"/> class.</summary>
     public TestLibrary()
     {
+        Library.Setup(x => x.ReadSizes(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<uint, long>());
         Store.Setup(x => x.GetTags(It.IsAny<CancellationToken>()))
             .ReturnsAsync([new StoreTag { Id = 1, Name = "Action" }, new StoreTag { Id = 2, Name = "Puzzle" }, new StoreTag { Id = 3, Name = "Horror" }]);
         Store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))

@@ -19,28 +19,7 @@ internal sealed record InstalledGame
     public string? PrefixPath { get; init; }
 
     /// <summary>Gets the size formatted for display, such as <c>9.6 GB</c>, or empty if Steam has not counted it.</summary>
-    public string SizeText
-    {
-        get
-        {
-            if (SizeOnDisk <= 0)
-            {
-                return string.Empty;
-            }
-
-            string[] units = ["B", "KB", "MB", "GB", "TB"];
-            double size = SizeOnDisk;
-            int unit = 0;
-            while (size >= 1024 && unit < units.Length - 1)
-            {
-                size /= 1024;
-                unit++;
-            }
-
-            // Whole numbers where there is no use in more digits than three.
-            return string.Create(CultureInfo.InvariantCulture, $"{(size < 10 && unit > 0 ? size.ToString("0.0", CultureInfo.InvariantCulture) : size.ToString("0", CultureInfo.InvariantCulture))} {units[unit]}");
-        }
-    }
+    public string SizeText => SizeOnDisk.SizeText;
 
     /// <summary>Gets what there is to say of the installation: the size, and any update.</summary>
     public string Description => (SizeText, Update) switch

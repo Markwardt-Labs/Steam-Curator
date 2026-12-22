@@ -5,6 +5,7 @@ public sealed class CardLoadingTests
     private readonly Mock<ISteamStore> store = new();
     private readonly Mock<IImageLoader> images = new();
     private readonly Mock<ICardCache> cache = new();
+    private readonly Mock<IGameSizes> sizes = new();
     private readonly List<uint[]> asked = [];
     private readonly ConcurrentQueue<(string Url, TaskCompletionSource<Bitmap?> Download)> downloads = new();
     private readonly CardPage page;
@@ -20,7 +21,15 @@ public sealed class CardLoadingTests
             .Returns((string url, int _, CancellationToken cancellation) => Download(url, cancellation));
         cache.Setup(x => x.Load(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, StoreGameDetails>());
-        page = new(store.Object, images.Object, cache.Object);
+        page = new(store.Object, images.Object, cache.Object, sizes.Object);
+    }
+
+    [Fact]
+    public void TheGamesShownAreGivenTheirSizes()
+    {
+        Show(1, 2);
+
+        sizes.Verify(x => x.Show(It.Is<IReadOnlyList<IGameEntry>>(y => y.Select(z => z.AppId).SequenceEqual(new uint[] { 1, 2 }))));
     }
 
     [Fact]

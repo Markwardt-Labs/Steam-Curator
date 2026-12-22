@@ -91,7 +91,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     /// <param name="images">Downloads pictures.</param>
     /// <param name="descriptors">Describes games, by which the suggestions are ordered.</param>
     /// <param name="cache">Keeps what the grid shows between runs.</param>
-    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images, ICardCache cache, IDescriptorService descriptors)
+    /// <param name="sizes">Gives the games shown their sizes.</param>
+    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images, ICardCache cache, IDescriptorService descriptors, IGameSizes sizes)
     {
         this.host = host;
         this.recommender = recommender;
@@ -105,7 +106,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Filters.Changed += () => IsStale = HasSearched;
         Seeds.Changed += () => IsStale = HasSearched;
         Taste.Changed += () => IsStale = HasSearched;
-        Page = new CardPage(store, images, cache);
+        Page = new CardPage(store, images, cache, sizes);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
