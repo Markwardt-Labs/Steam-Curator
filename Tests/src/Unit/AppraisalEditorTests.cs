@@ -83,11 +83,11 @@ public sealed class AppraisalEditorTests
         Assert.True(editor.CanWrite);
         Assert.Equal(["Portals", "Wit"], editor.Liked.Aspects.Select(x => x.Text));
         Assert.Equal(string.Empty, Assert.Single(editor.Disliked.Aspects).Text);
-        Assert.Null(editor.Status);
+        Assert.Null(editor.Failure);
     }
 
     [Fact]
-    public async Task SaysThatSavingFailed()
+    public async Task SaysThatSavingFailedUntilASaveSucceeds()
     {
         descriptors.Setup(x => x.Write(620, "Portals", string.Empty, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
         AppraisalEditor editor = Editor();
@@ -95,7 +95,12 @@ public sealed class AppraisalEditorTests
         editor.Liked.Aspects[0].Text = "Portals";
         await editor.Saving;
 
-        Assert.Equal("Your note could not be saved. Disk full.", editor.Status);
+        Assert.Equal("Your note could not be saved. Disk full.", editor.Failure);
+
+        editor.Liked.Aspects[0].Text = "Portals and wit";
+        await editor.Saving;
+
+        Assert.Null(editor.Failure);
     }
 
     [Fact]

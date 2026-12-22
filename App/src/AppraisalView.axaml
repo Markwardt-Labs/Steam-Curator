@@ -57,8 +57,8 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="18,10,18,14" Spacing="8">
-          <TextBlock Name="NoteStatus" Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                     IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Name="NoteFailure" Text="{Binding Failure}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                     IsVisible="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <ItemsControl Name="NoteChips" ItemsSource="{Binding Understood}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>

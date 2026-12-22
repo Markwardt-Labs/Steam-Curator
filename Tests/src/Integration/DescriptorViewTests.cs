@@ -216,7 +216,7 @@ public sealed class DescriptorViewTests
         Type("The traps");
 
         Assert.Equal(("The ghosts\nThe dark", "The traps"), (test.Descriptors.Note(1)!.Liked, test.Descriptors.Note(1)!.Disliked));
-        Assert.Equal("Saved. It is read once describing is allowed under Taste.", box.FindControl<TextBlock>("NoteStatus")!.Text);
+        Assert.False(box.FindControl<TextBlock>("NoteFailure")!.IsVisible);
 
         Click(box.FindControl<Button>("CloseAppraisalButton")!);
 

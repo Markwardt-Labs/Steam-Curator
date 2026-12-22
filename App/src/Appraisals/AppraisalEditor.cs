@@ -24,8 +24,8 @@ internal interface IAppraisalEditor : INotifyPropertyChanged
     /// <summary>Gets what the saved note was understood to say, each with whether it is liked.</summary>
     IReadOnlyList<NoteChip> Understood { get; }
 
-    /// <summary>Gets what there is to say about the note, or null when there is nothing.</summary>
-    string? Status { get; }
+    /// <summary>Gets why the note could not be saved, or null if it was.</summary>
+    string? Failure { get; }
 
     /// <summary>Gets the latest save of the note, completed when none is under way.</summary>
     Task Saving { get; }
@@ -95,7 +95,7 @@ internal sealed partial class AppraisalEditor : ObservableObject, IAppraisalEdit
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial string? Status { get; private set; }
+    public partial string? Failure { get; private set; }
 
     /// <inheritdoc />
     public Task Saving { get; private set; } = Task.CompletedTask;
@@ -167,11 +167,12 @@ internal sealed partial class AppraisalEditor : ObservableObject, IAppraisalEdit
         try
         {
             await descriptors.Write(Entry.AppId, Liked.Text, Disliked.Text, cancellation);
+            Failure = null;
             Follow();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Status = $"Your note could not be saved. {exception.Message}";
+            Failure = $"Your note could not be saved. {exception.Message}";
         }
     }
 
@@ -186,10 +187,5 @@ internal sealed partial class AppraisalEditor : ObservableObject, IAppraisalEdit
             .Where(x => x.Descriptor is not null)
             .Select(x => new NoteChip(x.Descriptor!.Name, x.IsLiked))
             .ToList();
-        Status = note is null || note.IsRead ? null
-            : descriptors.Tree.Descriptors.Count == 0 ? "Saved. It is read once there is a descriptor tree."
-            : !descriptors.Settings.IsAllowed ? "Saved. It is read once describing is allowed under Taste."
-            : isHeld ? "Saved. It is read once this box is closed."
-            : "Saved. Reading it...";
     }
 }
