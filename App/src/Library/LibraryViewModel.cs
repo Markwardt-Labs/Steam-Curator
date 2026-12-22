@@ -18,14 +18,11 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets or sets the text that game names must contain.</summary>
     string NameFilter { get; set; }
 
-    /// <summary>Gets the account's custom tags, as they are made, renamed and deleted.</summary>
-    ICustomTags TagEditor { get; }
-
-    /// <summary>Gets the question being asked about a view or a custom tag, or null.</summary>
+    /// <summary>Gets the question being asked about a view, or null.</summary>
     IViewPrompt? Prompt { get; }
 
     /// <summary>
-    /// Gets how many tags, custom tags, traits and kinds of ownership are chosen, counting each other filter in use, the name among
+    /// Gets how many tags, traits and kinds of ownership are chosen, counting each other filter in use, the name among
     /// them, as one more. While the recommendations are shown, how many of their tags and traits are chosen.
     /// </summary>
     int ChosenFilterCount { get; }
@@ -219,7 +216,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="cache">Keeps the lists between runs.</param>
     /// <param name="videos">Plays the videos of an information screen.</param>
     /// <param name="viewStore">Keeps the user's views.</param>
-    /// <param name="customTagStore">Keeps the user's custom tags.</param>
     /// <param name="trackedStore">Keeps the games the user tracks.</param>
     /// <param name="dismissalStore">Keeps the games the user has dismissed.</param>
     /// <param name="preferenceStore">Keeps the user's preferences.</param>
@@ -232,7 +228,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
     /// <param name="purchaseRetries">How long to wait before each further look for a purchase that has not shown yet, five, fifteen and forty five seconds by default.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
     {
         this.library = library;
         this.store = store;
@@ -259,10 +255,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Ownership.Changed += Apply;
         Tags = new TagFilter();
         Tags.Changed += Apply;
-        TagEditor = new CustomTags(customTagStore);
-        CustomTags = new CustomTagFilter(TagEditor);
-        CustomTags.Changed += Apply;
-        TagEditor.Changed += ShowCustomTags;
         Descriptors = new TagFilter();
         Descriptors.Changed += Apply;
         descriptors.Changed += OnDescriptorsChanged;
@@ -304,7 +296,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Recommendations.Filters.Changed += CountFilters;
         Views = new FilterViews(this, viewStore);
         Views.PropertyChanged += OnAsking;
-        TagEditor.PropertyChanged += OnAsking;
     }
 
     /// <inheritdoc />
@@ -344,13 +335,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public ITagFilter Descriptors { get; }
 
     /// <inheritdoc />
-    public ICustomTags TagEditor { get; }
-
-    /// <inheritdoc />
-    public ICustomTagFilter CustomTags { get; }
-
-    /// <inheritdoc />
-    public IViewPrompt? Prompt => Views.Prompt ?? TagEditor.Prompt;
+    public IViewPrompt? Prompt => Views.Prompt;
 
     /// <inheritdoc />
     public ITraitFilter Traits { get; }
@@ -525,14 +510,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
     // machine has. Everything else is searched for in the store.
-    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0 && Descriptors.Included.Count == 0;
+    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && Descriptors.Included.Count == 0;
 
     // The store knows nothing of appraisals, tracking, playtime or what is installed, so a search ordered by any of them is led by the games this
     // machine knows them of, ahead of the store's matches.
     private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime or GameSort.Size or GameSort.Discount;
 
     // The filters a view keeps, which are all but the name.
-    private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Descriptors.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
+    private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Descriptors.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive, Discount.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
@@ -617,8 +602,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         ((IViewHost)this).IsDetailed = true;
         OnPropertyChanged(nameof(IsDetailed));
         Views.Reset();
-        TagEditor.Reset();
-        CustomTags.Refresh();
         CountFilters();
         AreFiltersOpen = true;
         CanRetry = false;
@@ -709,59 +692,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 Sync();
             },
             failure);
-
-    /// <inheritdoc />
-    public IReadOnlyList<ICustomTagToggle> CustomTagToggles(IGameEntry entry)
-    {
-        if (!TagEditor.IsLoaded)
-        {
-            return [];
-        }
-
-        HashSet<int> had = [.. entry.CustomTags.Select(x => x.Id)];
-        return TagEditor.All
-            .Select(x => new CustomTagToggle(x.Name, had.Contains(x.Id), () => ToggleCustomTag(entry, x.Id)))
-            .Append(new CustomTagToggle("New tag...", false, () =>
-            {
-                // The row stays in a list filtered by custom tags until the user rebuilds it.
-                kept.Add(entry.AppId);
-                TagEditor.AskCreate(entry.AppId);
-                return Task.CompletedTask;
-            }))
-            .ToList<ICustomTagToggle>();
-    }
-
-    private async Task ToggleCustomTag(IGameEntry entry, int tagId)
-    {
-        ErrorMessage = null;
-        kept.Add(entry.AppId);
-        if (await TagEditor.Toggle(tagId, entry.AppId) is string failure)
-        {
-            ErrorMessage = $"{entry.Name}: the tag could not be saved. {failure}";
-        }
-    }
-
-    // Gives every entry its tags as they now are, before the filter, which may rebuild the list, hears of it.
-    private void ShowCustomTags()
-    {
-        foreach (uint appId in TagEditor.Games)
-        {
-            Entry(appId);
-        }
-
-        foreach (IGameEntry entry in entries.Values)
-        {
-            entry.CanTag = TagEditor.IsLoaded;
-            entry.CustomTags = TagEditor.Of(entry.AppId);
-            entry.RefreshCustomTags();
-        }
-
-        CustomTags.Refresh();
-        Views.Reconsider();
-
-        // As for an appraisal. Nothing waits for this, and it reports no failures of its own.
-        _ = SaveProgress();
-    }
 
     private void OnRecommending(object? sender, PropertyChangedEventArgs args)
     {
@@ -1270,8 +1200,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Recommendations.Page.Refresh();
         try
         {
-            // First, so that a list is already filtered when it first has games. The tags before the views, which name them.
-            await ReadCustomTags(current, problems, cancellation);
+            // First, so that a list is already filtered when it first has games.
             await ReadPreferences(current, problems, cancellation);
             await ReadViews(current, problems, cancellation);
             await ReadAppraisals(current, problems, cancellation);
@@ -1478,19 +1407,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         IDescriptorScreen? closing = Taste;
         Taste = null;
         closing?.Close();
-    }
-
-    // Read once per account: only this app changes them.
-    private async Task ReadCustomTags(SteamSession current, List<string> problems, CancellationToken cancellation = default)
-    {
-        try
-        {
-            await TagEditor.Load(current.AccountName, cancellation);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            problems.Add($"Your custom tags could not be read. {exception.Message}");
-        }
     }
 
     // Read once per account, so that a refresh leaves the filters as the user has them.
@@ -1921,7 +1837,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => session is SteamSession current ? Save(current, cancellation) : Task.CompletedTask;
 
     private bool IsCached(IGameEntry entry)
-        => entry.IsOwned || entry.IsTracked || entry.IsIgnored || entry.Appraisal is not null || entry.CustomTags.Count > 0;
+        => entry.IsOwned || entry.IsTracked || entry.IsIgnored || entry.Appraisal is not null;
 
     private IGameEntry Entry(uint appId)
     {
@@ -1935,11 +1851,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
                 IsDismissalSaved = dismissed.ContainsKey(appId),
                 IsExpelledSaved = dismissed.TryGetValue(appId, out Dismissal dismissal) && dismissal == Dismissal.Expelled,
-                CanTag = TagEditor.IsLoaded,
                 CanUseSteam = installation.IsFound,
                 Installed = installation.Games.GetValueOrDefault(appId),
                 LocalSettings = installation.Settings.GetValueOrDefault(appId),
-                CustomTags = TagEditor.Of(appId),
                 Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null
             };
             entries.Add(appId, entry);
@@ -1997,7 +1911,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private void Show(GameList list)
     {
         Views.Dismiss();
-        TagEditor.Dismiss();
         DismissAppraisal();
         CloseDetails();
         CloseTaste();
@@ -2143,7 +2056,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool Passes(IGameEntry entry, string name)
         => entry.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Ownership.Matches(entry.Ownership) && Tags.Matches(entry.Info?.TagIds ?? [])
             && Descriptors.Matches(DescriptorsOf(entry.AppId))
-            && CustomTags.Matches(entry.CustomTags) && Traits.Matches(entry.Info?.Traits ?? GameTraits.None) && PassesAppraisal(entry) && PassesRanges(entry);
+            && Traits.Matches(entry.Info?.Traits ?? GameTraits.None) && PassesAppraisal(entry) && PassesRanges(entry);
 
     private List<IGameEntry> Sorted(IEnumerable<IGameEntry> games)
         => Order(games).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -2179,7 +2092,6 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // What a list kept here is drawn from, before the rest of the filters.
     private bool IsMember(IGameEntry entry)
         => Ownership.Included != GameOwnership.None ? Ownership.Matches(entry.Ownership)
-            : CustomTags.Included.Count > 0 ? entry.CustomTags.Count > 0
             : Descriptors.Included.Count > 0 ? descriptors.Descriptions.ContainsKey(entry.AppId)
             : entry.Appraisal is not null;
 
@@ -2227,7 +2139,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         return
         [
             .. head,
-            .. (results ?? []).Where(x => !listed.Contains(x) && ((Ownership.Matches(x.Ownership) && CustomTags.Matches(x.CustomTags) && Descriptors.Matches(DescriptorsOf(x.AppId))) || staying.Contains(x)))
+            .. (results ?? []).Where(x => !listed.Contains(x) && ((Ownership.Matches(x.Ownership) && Descriptors.Matches(DescriptorsOf(x.AppId))) || staying.Contains(x)))
         ];
     }
 

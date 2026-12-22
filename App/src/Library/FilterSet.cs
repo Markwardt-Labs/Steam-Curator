@@ -27,12 +27,6 @@ internal sealed record FilterSet
     /// <summary>Gets the descriptors games must not have any of.</summary>
     public IReadOnlyList<StoreTag> ExcludedDescriptors { get; init; } = [];
 
-    /// <summary>Gets the ids of the custom tags games must all have.</summary>
-    public IReadOnlyList<int> IncludedCustomTags { get; init; } = [];
-
-    /// <summary>Gets the ids of the custom tags games must not have any of.</summary>
-    public IReadOnlyList<int> ExcludedCustomTags { get; init; } = [];
-
     /// <summary>Gets the traits games must all have.</summary>
     public GameTraits IncludedTraits { get; init; }
 
@@ -59,11 +53,11 @@ internal sealed record FilterSet
 
     /// <summary>Gets whether nothing is filtered or ordered by.</summary>
     public bool IsEmpty => Sort == GameSort.Default && IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0
-        && IncludedDescriptors.Count == 0 && ExcludedDescriptors.Count == 0 && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
+        && IncludedDescriptors.Count == 0 && ExcludedDescriptors.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
         && Appraisals.IsEmpty && Rating.IsEmpty && ReviewCount.IsEmpty && Release.IsEmpty && Price.IsEmpty && Discount.IsEmpty;
 
     /// <summary>Gets whether nothing is missing, as JSON can put a null wherever the types say there is none.</summary>
-    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedDescriptors: not null, ExcludedDescriptors: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, ReviewCount: not null, Release: not null, Price: not null, Discount: not null }
+    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedDescriptors: not null, ExcludedDescriptors: not null, Appraisals: not null, Rating: not null, ReviewCount: not null, Release: not null, Price: not null, Discount: not null }
         && IncludedTags.Concat(ExcludedTags).Concat(IncludedDescriptors).Concat(ExcludedDescriptors).All(x => x is { Name: not null });
 
     /// <summary>Takes down what has been chosen of everything a view keeps.</summary>
@@ -84,8 +78,6 @@ internal sealed record FilterSet
             ExcludedTags = Named(choices.Tags, choices.Tags.Excluded),
             IncludedDescriptors = Named(choices.Descriptors, choices.Descriptors.Included),
             ExcludedDescriptors = Named(choices.Descriptors, choices.Descriptors.Excluded),
-            IncludedCustomTags = choices.CustomTags.Included,
-            ExcludedCustomTags = choices.CustomTags.Excluded,
             IncludedTraits = choices.Traits.Included,
             ExcludedTraits = choices.Traits.Excluded,
             Appraisals = choices.Appraisals.Value,
@@ -110,7 +102,6 @@ internal sealed record FilterSet
         choices.Tags.Choose(IncludedTags, ExcludedTags);
         choices.Descriptors.Reset();
         choices.Descriptors.Choose(IncludedDescriptors, ExcludedDescriptors);
-        choices.CustomTags.Choose(IncludedCustomTags, ExcludedCustomTags);
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
         choices.Appraisals.Choose(Appraisals);
         choices.Rating.Choose(Rating);
@@ -134,8 +125,6 @@ internal sealed record FilterSet
             && choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
             && Same(choices.Tags.Included, IncludedTags.Select(x => x.Id)) && Same(choices.Tags.Excluded, ExcludedTags.Select(x => x.Id))
             && Same(choices.Descriptors.Included, IncludedDescriptors.Select(x => x.Id)) && Same(choices.Descriptors.Excluded, ExcludedDescriptors.Select(x => x.Id))
-            && Same(choices.CustomTags.Included, IncludedCustomTags.Where(choices.CustomTags.IsKnown))
-            && Same(choices.CustomTags.Excluded, ExcludedCustomTags.Where(choices.CustomTags.IsKnown))
             && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.ReviewCount.Value == ReviewCount && choices.Release.Value == Release && choices.Price.Value == Price && choices.Discount.Value == Discount;
 
     private bool Same(IEnumerable<int> chosen, IEnumerable<int> kept)

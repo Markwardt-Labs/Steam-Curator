@@ -15,15 +15,6 @@ internal interface IEarlierFiles
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     Task<IReadOnlyDictionary<uint, string>> Appraisals(string account, CancellationToken cancellation = default);
 
-    /// <summary>Reads an account's custom tags.</summary>
-    /// <param name="account">The account name.</param>
-    /// <param name="cancellation">Abandons the read.</param>
-    /// <returns>The tags, or null if none were saved.</returns>
-    /// <exception cref="IOException">The file could not be read.</exception>
-    /// <exception cref="UnauthorizedAccessException">Reading the file is not permitted.</exception>
-    /// <exception cref="InvalidDataException">The file is damaged.</exception>
-    Task<CustomTagSet?> CustomTags(string account, CancellationToken cancellation = default);
-
     /// <summary>Reads an account's views, or the one set of default filters kept before there were views.</summary>
     /// <param name="account">The account name.</param>
     /// <param name="cancellation">Abandons the read.</param>
@@ -53,10 +44,6 @@ internal sealed class EarlierFiles(string directory) : IEarlierFiles
     public async Task<IReadOnlyDictionary<uint, string>> Appraisals(string account, CancellationToken cancellation = default)
         => (await Read<Dictionary<uint, string>>("appraisals.json", "appraisals", _ => true, cancellation)).GetValueOrDefault(Key(account))
             ?? new Dictionary<uint, string>();
-
-    /// <inheritdoc />
-    public async Task<CustomTagSet?> CustomTags(string account, CancellationToken cancellation = default)
-        => (await Read<CustomTagSet>("custom-tags.json", "custom tags", x => x?.IsWhole == true, cancellation)).GetValueOrDefault(Key(account));
 
     /// <inheritdoc />
     public async Task<SavedViews?> Views(string account, CancellationToken cancellation = default)

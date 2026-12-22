@@ -8,7 +8,7 @@ its own file, since signing out deletes it and nothing else.
 | Kept | Written | Read |
 | --- | --- | --- |
 | Appraisals, a row each | When changed | When the account is opened |
-| Custom tags, tracked games, dismissed and expelled games, views and preferences, each whole as JSON | When changed | When the account is opened |
+| Tracked games, dismissed and expelled games, views and preferences, each whole as JSON | When changed | When the account is opened |
 | Owned games, store information about games, wishlist and ignored games, a row each | As a refresh goes, and after a change | When the account is opened |
 | Store tag names, whole | With the lists | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |
@@ -40,7 +40,7 @@ Pictures are in the database, not in files beside it, so that an account's data 
 
 ## Failures
 
-Appraisals, custom tags and views cannot be read from anywhere else, so a database that is damaged is reported and
+Appraisals and views cannot be read from anywhere else, so a database that is damaged is reported and
 left as it is, never deleted or made anew. The next use tries it again, so repairing or removing it needs no restart.
 
 ## Threads and files
@@ -52,7 +52,7 @@ permissions.
 
 ## Earlier files
 
-Versions before the databases kept `library.json`, `appraisals.json`, `custom-tags.json`, `views.json` and, before
+Versions before the databases kept `library.json`, `appraisals.json`, `views.json` and, before
 views, `defaults.json`. An account's part of each is brought into its database the first time it is wanted, and this
 is noted there, so that what has since been changed or removed does not come back. A file that is damaged is
 reported and tried again later.

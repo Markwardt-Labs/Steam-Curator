@@ -17,8 +17,6 @@ public sealed class ViewStoreTests : IDisposable
             ExcludedOwnership = GameOwnership.Backburner,
             IncludedTags = [new() { Id = 1, Name = "Action" }],
             ExcludedTags = [new() { Id = 3, Name = "Horror" }],
-            IncludedCustomTags = [2, 5],
-            ExcludedCustomTags = [4],
             IncludedTraits = GameTraits.SinglePlayer | GameTraits.CoOp,
             ExcludedTraits = GameTraits.Adult,
             IsDetailed = false
@@ -36,8 +34,6 @@ public sealed class ViewStoreTests : IDisposable
             Assert.Equal(filters.ExcludedOwnership, x.ExcludedOwnership);
             Assert.Equal(filters.IncludedTags, x.IncludedTags);
             Assert.Equal(filters.ExcludedTags, x.ExcludedTags);
-            Assert.Equal(filters.IncludedCustomTags, x.IncludedCustomTags);
-            Assert.Equal(filters.ExcludedCustomTags, x.ExcludedCustomTags);
             Assert.Equal(filters.IncludedTraits, x.IncludedTraits);
             Assert.Equal(filters.ExcludedTraits, x.ExcludedTraits);
             Assert.False(x.IsDetailed);
@@ -92,6 +88,16 @@ public sealed class ViewStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ViewsSavedWithFiltersThereNoLongerAreStillLoad()
+    {
+        await storage.Write("views.json", """{"user":{"Default":{"IncludedCustomTags":[2],"ExcludedCustomTags":[],"IncludedTraits":4}}}""");
+
+        SavedViews saved = await store.Load("user", TestContext.Current.CancellationToken);
+
+        Assert.Equal(GameTraits.CoOp, saved.Default.IncludedTraits);
+    }
+
+    [Fact]
     public async Task SavingReplacesAnAccountsViews()
     {
         await store.Save("user", new() { Named = [new() { Name = "Gone", Filters = new() }] }, TestContext.Current.CancellationToken);
@@ -129,8 +135,6 @@ public sealed class ViewStoreTests : IDisposable
     [InlineData("""{"user":{"Default":{"ReviewCount":null}}}""")]
     [InlineData("""{"user":{"Default":{"Release":null}}}""")]
     [InlineData("""{"user":{"Default":{"ExcludedTags":[null]}}}""")]
-    [InlineData("""{"user":{"Default":{"IncludedCustomTags":null}}}""")]
-    [InlineData("""{"user":{"Default":{"ExcludedCustomTags":null}}}""")]
     [InlineData("""{"user":{"Default":{"IncludedTags":[{"Id":1,"Name":null}]}}}""")]
     [InlineData("""{"user":{"Default":{"IncludedTags":[{"Id":1}]}}}""")]
     public async Task ADamagedEarlierFileIsReportedAndNeverWrittenOver(string content)

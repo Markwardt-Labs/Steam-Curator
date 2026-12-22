@@ -28,15 +28,6 @@ internal sealed class TestLibrary
         ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Views);
 
-        CustomTagStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => CustomTags);
-        CustomTagStore.Setup(x => x.Save("user", It.IsAny<CustomTagSet>(), It.IsAny<CancellationToken>()))
-            .Returns((string _, CustomTagSet tags, CancellationToken _) =>
-            {
-                CustomTags = tags;
-                return Task.CompletedTask;
-            });
-
         TrackedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new Dictionary<uint, Tracking>(Tracked));
         TrackedStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<Tracking?>(), It.IsAny<CancellationToken>()))
@@ -163,9 +154,6 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked views file.</summary>
     public Mock<IViewStore> ViewStore { get; } = new();
 
-    /// <summary>Gets the mocked custom tags file.</summary>
-    public Mock<ICustomTagStore> CustomTagStore { get; } = new();
-
     /// <summary>Gets the mocked tracked games file.</summary>
     public Mock<ITrackedStore> TrackedStore { get; } = new();
 
@@ -199,9 +187,6 @@ internal sealed class TestLibrary
     /// <summary>Gets how the games saved as tracked are tracked, by application id.</summary>
     public Dictionary<uint, Tracking> Tracked { get; } = [];
 
-    /// <summary>Gets or sets the saved custom tags.</summary>
-    public CustomTagSet CustomTags { get; set; } = new();
-
     /// <summary>Gets or sets the saved views.</summary>
     public SavedViews Views { get; set; } = new();
 
@@ -228,22 +213,7 @@ internal sealed class TestLibrary
     /// <param name="installInterval">How often Steam's files are read again, which is hardly ever by default.</param>
     /// <returns>The view model, which searches without delay and looks for a purchase again at once, twice.</returns>
     public LibraryViewModel Create(TimeSpan? installInterval = null)
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero]);
-
-    /// <summary>Saves a custom tag as given to some games.</summary>
-    /// <param name="id">The tag's number.</param>
-    /// <param name="name">Its name.</param>
-    /// <param name="appIds">The games that have it.</param>
-    public void Tag(int id, string name, params uint[] appIds)
-    {
-        Dictionary<uint, IReadOnlyList<int>> games = new(CustomTags.Games);
-        foreach (uint appId in appIds)
-        {
-            games[appId] = [.. games.GetValueOrDefault(appId) ?? [], id];
-        }
-
-        CustomTags = new() { Tags = [.. CustomTags.Tags, new() { Id = id, Name = name }], Games = games, NextId = Math.Max(CustomTags.NextId, id + 1) };
-    }
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero]);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

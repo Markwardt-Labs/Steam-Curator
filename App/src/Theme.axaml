@@ -11,7 +11,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#1A9FFF" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#E5645F" />
     <SolidColorBrush x:Key="WarningBrush" Color="#E0B050" />
-    <SolidColorBrush x:Key="CustomTagBrush" Color="#C79BFF" />
+    <SolidColorBrush x:Key="DefaultViewBrush" Color="#C79BFF" />
     <SolidColorBrush x:Key="PageBrush" Color="#171A21" />
     <SolidColorBrush x:Key="FavoriteBrush" Color="#F5C542" />
     <SolidColorBrush x:Key="LoveBrush" Color="#FF6FA5" />
@@ -347,10 +347,10 @@
     <Setter Property="Stroke" Value="{DynamicResource TextBrush}" />
   </Style>
   <Style Selector="Button.icon.start Path">
-    <Setter Property="Stroke" Value="{DynamicResource CustomTagBrush}" />
+    <Setter Property="Stroke" Value="{DynamicResource DefaultViewBrush}" />
   </Style>
   <Style Selector="Path.start">
-    <Setter Property="Stroke" Value="{DynamicResource CustomTagBrush}" />
+    <Setter Property="Stroke" Value="{DynamicResource DefaultViewBrush}" />
     <Setter Property="StrokeThickness" Value="1.4" />
   </Style>
   <Style Selector="Button.icon.rename Path">

@@ -164,15 +164,6 @@ Which games a store search finds is not saved. A saved first page could be of ot
 Steam has no five step rating, and its reviews are public and only for owned games, so appraisals are kept by the
 app. The trade-off is that appraisals do not follow the user to another machine.
 
-## Custom tags kept by the app
-
-Steam has no private tags, so they are kept like appraisals. A tag is known by a number that
-is never reused, so renaming one changes nothing that refers to it, and a deleted tag's number left in a saved view
-cannot come to mean another. They are read before the views, which choose among them.
-
-Since only this machine knows which games have a tag, requiring one lists the tagged games rather than searching the
-store, and hiding one filters whatever is listed.
-
 ## Ignoring and dismissing
 
 Steam has only one way to mark a game as not wanted, ignoring, which the curator gives two meanings: an ignored game

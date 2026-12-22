@@ -47,11 +47,6 @@ internal interface IGameActions
     /// <param name="entry">The game.</param>
     void OpenAppraisal(IGameEntry entry);
 
-    /// <summary>Gets what the game's menu of custom tags offers: each tag, to give or take away, and making a new one.</summary>
-    /// <param name="entry">The game.</param>
-    /// <returns>The items.</returns>
-    IReadOnlyList<ICustomTagToggle> CustomTagToggles(IGameEntry entry);
-
     /// <summary>
     /// Asks the Steam client on this computer to do something with the game, or opens one of its folders. Steam asks the user
     /// before it changes anything, and a failure is shown to the user.

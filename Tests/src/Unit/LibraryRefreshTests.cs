@@ -228,7 +228,7 @@ public sealed class LibraryRefreshTests
     }
 
     [Fact]
-    public async Task AStoreGameThatIsAppraisedOrTaggedIsSavedForTheNextStart()
+    public async Task AStoreGameThatIsAppraisedIsSavedForTheNextStart()
     {
         List<LibrarySnapshot> saved = [];
         test.Cache.Setup(x => x.Save(It.IsAny<LibrarySnapshot>(), It.IsAny<CancellationToken>()))
@@ -237,7 +237,6 @@ public sealed class LibraryRefreshTests
         test.Defaults = new();
         test.Add(1, "Alpha");
         test.Add(2, "Beta");
-        test.Tag(1, "Cozy");
         test.Found(2, 1, 2);
         test.Resumes(test.SignIn());
         await library.Open(test.Session);
@@ -246,9 +245,6 @@ public sealed class LibraryRefreshTests
 
         await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Like);
         Assert.Equal([library.Games[0].AppId], saved[^1].Info.Select(x => x.AppId));
-
-        await library.CustomTagToggles(library.Games[1])[0].ToggleCommand.ExecuteAsync(null);
-        Assert.Equal([1u, 2u], saved[^1].Info.Select(x => x.AppId).Order());
     }
 
     [Fact]

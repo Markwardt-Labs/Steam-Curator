@@ -48,8 +48,8 @@ Steam account's security settings.
 
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
-the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu starts with `Play` or `Install` and `Steam`, where they apply, and `Appraise`; then `Tag`; then `Prioritize`, `Track` and `Backburn`; then `Dismiss` and `Expel`, each group set apart.
+the game's full information. To appraise, track or dismiss the game, right click its card, or focus the card and
+press the Menu key: the menu starts with `Play` or `Install` and `Steam`, where they apply, and `Appraise`; then `Prioritize`, `Track` and `Backburn`; then `Dismiss` and `Expel`, each group set apart.
 Choosing one the game already has, marked with a tick, takes it away. The information screen has buttons to appraise and track, the tracking one holding the same last two groups.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
@@ -58,14 +58,13 @@ the grid. All are the same height, so long names, tags and descriptions are cut 
 
 The filters decide which games it holds and, unless you choose a sort, how they are ordered:
 
-| `Status`, `Tracking`, `Appraisal` and custom tags | Shows | Order |
+| `Status`, `Tracking` and `Appraisal` | Shows | Order |
 | --- | --- | --- |
-| No `+` status, tracking level or custom tag, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
+| No `+` status or tracking level, and no `Appraisal` | Every game on the store | Highest rated first, unless a release date filter says otherwise |
 | `+` on `Unreleased` alone | The games of yours, tracked or otherwise known to the app, that are not released yet | Highest rated first |
 | `+` on `Owned`, `Shared` or both | Those games of your library | Most recently played first, never played last |
 | `+` on a `Tracking` choice, `Priority`, `Tracked`, `Backburner` or `Dismissed`, alone or with others | Your tracked or dismissed games, and those of your library | Highest rated first |
 | Only `Appraisal` set | Your appraised games | Highest rated first |
-| A `+` custom tag, without `+` status or tracking level | The games you have tagged | Highest rated first |
 
 The app starts on the whole store. To start on your library, save `+` on `Owned` and `Shared` to the `Default`
 view.
@@ -177,11 +176,10 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | `Release Date` | Earliest and latest release date | `This Year`, `This Month`, `This Week`, `Upcoming` |
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
 | `Discount` | Smallest and largest percentage off | `20%+`, `40%+`, `60%+`, `80%+` |
-| `Custom Tags` | Your own tags to require or hide | |
 | `Tags` | Store tags to require or hide | |
 | `Descriptors` | Descriptors to require or hide | |
 
-- Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
+- Press `+` beside a type or tag to show only games that have it, or `−` to hide games that have it: a
   game must have all the `+` ones and none of the `−` ones. `Find A Tag` narrows the tags offered.
 - Under `Status` and `Tracking` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
   library. It must still be none of the `−` ones. `Unreleased` is the exception: `+` on it keeps only games not yet
@@ -201,12 +199,12 @@ what is chosen in it even while closed. Those below `Sort` filter:
 `Search By Name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
 
-Unless `Status`, `Custom Tags` or `Descriptors` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+Unless `Status` or `Descriptors` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
 
 - Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
   them, lists the newest first, and `Upcoming` the soonest first.
-- The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
+- The store cannot exclude types and does not know what is yours, so a `−` type or status is applied
   by the app, as are `Rating`, `Review Count`, `Release Date`, `Price` and `Discount`.
 - If filters leave very few games, the app stops after a number of store requests and offers `Search Further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
@@ -258,7 +256,7 @@ The choice is kept for the account, and changing it leaves a screen already open
   date, developer, publisher, price, then, for a game in your library, how long you have played it, and what the store
   says of it: the systems it runs on, how well it runs on a Steam Deck, how it is played, what else it offers (such
   as achievements, cloud saves and controller support) and the languages of its text, voices and, where they differ
-  from its text, subtitles. Last come your custom tags and the store's tags. A discounted game shows the percentage
+  from its text, subtitles. Last come the store's tags. A discounted game shows the percentage
   off, its price before the discount struck through, the price now and when the sale ends. A fact the store does not
   give is left out.
 - `Details` has three columns across the window's width: the description, the positive reviews and the negative
@@ -388,23 +386,6 @@ that is what makes it dismissed; with an appraisal, the game is brought back and
 
 Steam never sees your appraisals, only the ignoring. They are kept on this machine, separately for each account,
 and signing out leaves them in place. If they cannot be read, the app says why and disables appraising.
-
-## Custom tags
-
-Make your own tags to sort games by. Any game can have any number of them, owned or not.
-
-- To make one, press `New Tag` in the `Custom Tags` section of the filters.
-- To rename or delete one, press `…` beside it there. Deleting asks first, and takes the tag from every game.
-- To give a game a tag or take it away, choose it under `Tag` in the card's menu. A tick marks the ones the
-  game has. `New tag...` there makes a tag and gives it to the game.
-
-A card lists its game's custom tags above the store's tags, cut short if they do not fit one line, and the
-information screen shows them all. Names differ by more than their casing.
-
-Views keep the `+` and `−` choices, following a tag when it is renamed and forgetting it when it is deleted.
-
-Steam never sees custom tags. They are kept on this machine, separately for each account, and signing out leaves
-them in place. If they cannot be read, the app says why and disables changing tags.
 
 ## Recommendations
 
@@ -538,7 +519,7 @@ A change that moves a game in the order, such as appraising or tracking it under
 moves its card to the new place right away, even if the game no longer passes the filters. When the games come from
 the store, an appraised or tracked game moves up among your own games at the top.
 
-A tracked game's card shows a mark in its corner, and the `Tag` submenu and the tracking and dismissing choices tick what the game has.
+A tracked game's card shows a mark in its corner, and the tracking and dismissing choices tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
 Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No Appraisal` leaves tracking as it
@@ -576,7 +557,7 @@ which country your account is in.
 
 ## Saved data
 
-The app keeps one database for each account, holding your appraisals, tracked games, custom tags and views, your notes
+The app keeps one database for each account, holding your appraisals, tracked games and views, your notes
 and descriptors, your games, wishlist and ignored games as last read, and what cards you have seen showed, pictures included. It holds no password or token.
 
 - Linux: `~/.local/share/SteamCurator/accounts/account-<name>.db`, readable only by your user
@@ -586,10 +567,10 @@ and descriptors, your games, wishlist and ignored games as last read, and what c
 those longest unused are dropped. Signing out keeps all of it. To remove it, delete the account's files while the app
 is closed.
 
-Steam has no copy of your appraisals, custom tags or views, so back the database up if you want to keep them. Close
+Steam has no copy of your appraisals or views, so back the database up if you want to keep them. Close
 the app first, and take any files beside it whose names end in `-wal` or `-shm` too.
 
-Appraisals, custom tags and views saved by an earlier version, in `appraisals.json`, `custom-tags.json`, `views.json`
+Appraisals and views saved by an earlier version, in `appraisals.json`, `views.json`
 and `defaults.json` in the folder above `accounts`, are brought in the first time you sign in with this one. Those
 files are left as they are and not read again, so changes made afterwards by an earlier version do not carry over.
 The earlier `library.json` is moved into the database.

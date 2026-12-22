@@ -19,7 +19,7 @@ hands each `IGameEntry` what applies to it, and `IGameActions.Steam` puts an ent
 
 `ISessionStore` keeps the session between runs. All else that is saved of an account is in its database, which
 `IAccountDatabases` opens. `ILibraryCache` keeps the lists there, `ICardCache` and `IPictureCache` what cards show,
-and `IAppraisalStore`, `IViewStore` and `ICustomTagStore` what never leaves the machine. `IEarlierFiles` reads what
+and `IAppraisalStore` and `IViewStore` what never leaves the machine. `IEarlierFiles` reads what
 earlier versions saved, to be brought in.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it, including which screen
@@ -29,20 +29,18 @@ in. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is and `IsDetailed` whether
 its cards are detailed or posters; the games and the recommendations each have their own. The filters of the games are
-`IOwnershipFilter`, `ITagFilter`, `ICustomTagFilter`, `ITraitFilter` for how games are played and whom they are
+`IOwnershipFilter`, `ITagFilter`, `ITraitFilter` for how games are played and whom they are
 for, and an `IChoiceFilter` each for appraisal, rating, review count, release date and price. With the `ISortChoice` that orders
 the games they are `IFilterChoices`. `IFilterViews` is the named sets of
 them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
 questions as an `IViewPrompt`. `IRecommendations` holds the seeds the recommendations are drawn from as `IRecommendationSeeds`, with an `ISeedCount` for each
 positive appraisal, `ISeedGame`s added or removed by hand and `ISeedMatch`es from searching the games the library knows, and hands them
 to the recommender as a `SeedChoice`. It holds the tags the games lean toward as an `IRecommendationTaste`, whose `ITasteTag`s are learned from the
-recommender's `TagLean`s and pinned by the user from `ITasteMatch`es, and hands the pins to the recommender. `ICustomTags` holds the user's tags and which games have them: it makes one change
-at a time, shows it once saved and then tells the library, which hands every entry its tags before the filter rereads
-the choices. It asks as an `IViewPrompt` too. `IGameDetails` is the state of an information screen, including which of its two tabs is shown,
-with an `IMediaGallery` for its videos and screenshots, an `IDescription` for its formatted description and an
-`IGameReviews` for its users' reviews, an `IReviewColumn` of `IReviewItem`s for each verdict. `ISteamGuardPrompt` is both the
-`IAuthenticator` Steam calls and the bindable state the user answers through. `IUiDispatcher` moves those calls
-onto the UI thread.
+recommender's `TagLean`s and pinned by the user from `ITasteMatch`es, and hands the pins to the recommender.
+`IGameDetails` is the state of an information screen, including which of its two tabs is shown, with an `IMediaGallery`
+for its videos and screenshots, an `IDescription` for its formatted description and an `IGameReviews` for its users'
+reviews, an `IReviewColumn` of `IReviewItem`s for each verdict. `ISteamGuardPrompt` is both the `IAuthenticator` Steam
+calls and the bindable state the user answers through. `IUiDispatcher` moves those calls onto the UI thread.
 
 ## Flow
 
@@ -53,7 +51,7 @@ onto the UI thread.
 4. If Steam Guard applies, Steam asks the prompt to choose app approval or to supply an app or email code.
    A rejected code is asked for again. The view model then clears the password, resets the prompt, saves the
    session, where failing only shows a warning, and opens the library view model.
-5. The library view model takes the account's database into use, reads its custom tags and views and applies the
+5. The library view model takes the account's database into use, reads its views and applies the
    Default view, reads its appraisals and shows the saved lists, then asks `ISteamLibrary` to read with the session.
 6. The library connects again, logs on with the token, requests the owned games and a web access token, and
    hands both over. It then adds any games that only the account's licenses show and those its family shares,
@@ -61,7 +59,7 @@ onto the UI thread.
 7. As soon as the first games arrive, and alongside the rest of step 6, the library view model reads the tag
    names, the wishlist and ignored games, and the store information for all of them and the appraised games in
    batches. It saves the lists once the wishlist and ignored games are read, after each batch and when all is read, as
-   well as after a change to the wishlist, ignored games, an appraisal or a game's custom tags.
+   well as after a change to the wishlist, ignored games or an appraisal.
 
 `IDescriptorService` holds the descriptors of the account in use and describes games, over `IDescriptorStore`,
 `IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. `IDescriptorScreen`
@@ -74,7 +72,7 @@ and an `IAppraisalEditor` that of the box where a game is appraised and written 
 `IRecommendationFilters`, reaches the library through `IRecommendationHost` and leaves the choosing and ranking to
 `IRecommender`.
 
-Refreshing repeats steps 5 to 7, without reading custom tags, views, appraisals or the saved lists again, and asks
+Refreshing repeats steps 5 to 7, without reading views, appraisals or the saved lists again, and asks
 the store again about the cards shown. All of it runs asynchronously on the UI thread's context, so entries change
 between the user's actions and need no locking. Signing out closes the library and its database, which stays.
 

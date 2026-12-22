@@ -90,10 +90,8 @@ public sealed class RecommendationsTests
     [Fact]
     public async Task HasFiltersOfItsOwnThatStartClearedAndNotesWhenTheyChange()
     {
-        test.Tag(1, "Cozy", 100);
         await Open();
         library.Tags.Choices.Single(x => x.Name == "Puzzle").ExcludeCommand.Execute(null);
-        library.CustomTags.Choices.Single(x => x.Choice.Name == "Cozy").Choice.IncludeCommand.Execute(null);
         library.NameFilter = "nothing is called this";
         library.ShowCommand.Execute(GameList.Recommended);
 
@@ -120,7 +118,7 @@ public sealed class RecommendationsTests
 
         // The lists keep their own, and these are as they were left on coming back.
         library.ShowCommand.Execute(GameList.All);
-        Assert.Equal(3, library.ChosenFilterCount);
+        Assert.Equal(2, library.ChosenFilterCount);
         library.ShowCommand.Execute(GameList.Recommended);
         Assert.Equal(1, library.ChosenFilterCount);
         Assert.False(recommendations.IsStale);
