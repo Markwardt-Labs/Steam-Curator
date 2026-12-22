@@ -322,8 +322,9 @@ game's banner, which carries its title, the appraisals `Hate`, `Dislike`, `Like`
 and under them two lists, `What You Liked` and `What You Disliked`. Choosing the appraisal the game has, which is lit,
 takes it away. Any game can be appraised, owned or not.
 
-Write one aspect to a line. Enter goes on to a new one, Backspace in an empty one or `×` deletes it, and `+ Add Aspect`
-adds one. Everything is saved as you go, and Escape closes the box. Once a descriptor tree is set up (see
+Write one aspect to a line. Enter goes on to a new one, the Up and Down keys to the one above or below, at the end of
+its text, Backspace in an empty one or `×` deletes it, and `+ Add Aspect` adds one. Holding Backspace stops once the
+aspect is empty, so that deleting it takes another press. Everything is saved as you go, and Escape closes the box. Once a descriptor tree is set up (see
 below), the AI turns what you wrote into descriptors, shown in the box, which strongly raise or lower games that have
 them: what you write here counts for more than anything else in making the tree and ordering games by it. A like counts
 for more the higher you appraised its game, a dislike the lower, and both the more games you say it of. It

@@ -267,6 +267,75 @@ public sealed class DescriptorViewTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void UpAndDownGoToTheAspectAboveOrBelowAtTheEndOfItsText()
+    {
+        Open();
+        AppraisalView box = Appraise("Alpha");
+        Type("One");
+        Press(PhysicalKey.Enter);
+        Type("A second aspect long enough that it wraps onto more than one line of the box it is written in");
+        Press(PhysicalKey.Enter);
+        Type("Three");
+        List<TextBox> aspects = Aspects(box, "LikedSection");
+
+        Press(PhysicalKey.ArrowUp);
+
+        Assert.True(aspects[1].IsFocused);
+        Assert.Equal(aspects[1].Text!.Length, aspects[1].CaretIndex);
+
+        // At once from the last of its lines, not to the line above it.
+        Press(PhysicalKey.ArrowUp);
+        Assert.True(aspects[0].IsFocused);
+        Press(PhysicalKey.ArrowUp);
+        Assert.True(aspects[0].IsFocused);
+        Type("!");
+        Assert.Equal("One!", aspects[0].Text);
+
+        // The cursor goes to the end, whatever was selected there before.
+        aspects[1].SelectionStart = 0;
+        aspects[1].SelectionEnd = 8;
+        Press(PhysicalKey.ArrowDown);
+        Assert.True(aspects[1].IsFocused);
+        Assert.Equal(aspects[1].Text!.Length, aspects[1].CaretIndex);
+        Assert.Equal(aspects[1].SelectionStart, aspects[1].SelectionEnd);
+        Press(PhysicalKey.ArrowDown);
+        Press(PhysicalKey.ArrowDown);
+        Assert.True(aspects[2].IsFocused);
+        Type("?");
+        Assert.Equal("Three?", aspects[2].Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void HoldingBackspaceEmptiesAnAspectAndOnlyAnotherPressDeletesIt()
+    {
+        Open();
+        AppraisalView box = Appraise("Alpha");
+        Type("One");
+        Press(PhysicalKey.Enter);
+        Type("Two");
+
+        Hold(PhysicalKey.Backspace, 8);
+
+        Assert.Equal(["One", string.Empty], Aspects(box, "LikedSection").Select(x => x.Text ?? string.Empty));
+        Assert.True(Aspects(box, "LikedSection")[1].IsFocused);
+
+        Press(PhysicalKey.Backspace);
+
+        TextBox first = Assert.Single(Aspects(box, "LikedSection"));
+        Assert.True(first.IsFocused);
+        Assert.Equal("One", first.Text);
+        Assert.Equal(3, first.CaretIndex);
+
+        // Held from an empty aspect, it deletes that one and goes on into the text of the one before, no further.
+        Press(PhysicalKey.Enter);
+        Hold(PhysicalKey.Backspace, 8);
+
+        Assert.Empty(Assert.Single(Aspects(box, "LikedSection")).Text ?? string.Empty);
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -507,6 +576,19 @@ public sealed class DescriptorViewTests
     private void Press(PhysicalKey key)
     {
         window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A held key presses again and again before it is released.
+    private void Hold(PhysicalKey key, int presses)
+    {
+        for (int i = 0; i < presses; i++)
+        {
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         window.KeyReleaseQwerty(key, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
     }
