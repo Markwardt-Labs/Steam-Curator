@@ -12,7 +12,7 @@ internal interface IDescriptorService
     /// <summary>Raised with the games whose descriptions or notes have changed.</summary>
     event Action<IReadOnlyList<uint>>? Described;
 
-    /// <summary>Gets or sets what tells of the user's games when a tree is made or changed.</summary>
+    /// <summary>Gets or sets what tells of the user's games when changes to the tree are asked for.</summary>
     Func<CancellationToken, Task<TreeEvidence>>? Evidence { get; set; }
 
     /// <summary>Gets whether an account's descriptors have been read.</summary>
@@ -110,7 +110,10 @@ internal interface IDescriptorService
     /// <returns>Those of the games there is something of.</returns>
     Task<IReadOnlyList<StoreGame>> Listings(IReadOnlyList<uint> appIds, CancellationToken cancellation = default);
 
-    /// <summary>Asks the AI for changes to the tree, or for a tree where there is none, without making them.</summary>
+    /// <summary>
+    /// Asks the AI for changes to the tree without making them: where there is none, for a tree made from the trends in the
+    /// user's games, and where there is one, for what those trends call for, or for what the user asked and nothing else.
+    /// </summary>
     /// <param name="request">What the user asked for, which may be empty.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The changes that could be made.</returns>
@@ -124,10 +127,18 @@ internal interface IDescriptorService
     /// <returns>A task that completes when the tree is kept.</returns>
     Task Accept(IReadOnlyList<TreeChange> changes, CancellationToken cancellation = default);
 
-    /// <summary>Puts the tree back to what it was before the last change accepted.</summary>
+    /// <summary>Puts the tree back to what it was before the last change not yet undone.</summary>
     /// <param name="cancellation">Abandons the write.</param>
     /// <returns>A task that completes when the tree is kept.</returns>
     Task Undo(CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Empties the tree, which can be undone, and abandons what is being asked of the AI. Games are described again once
+    /// there is a tree.
+    /// </summary>
+    /// <param name="cancellation">Abandons the write.</param>
+    /// <returns>A task that completes when the tree is kept.</returns>
+    Task Reset(CancellationToken cancellation = default);
 
     /// <summary>Counts the games that would have to be checked again after changes.</summary>
     /// <param name="changes">The changes.</param>
@@ -156,6 +167,8 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private readonly int batchesAtOnce = 2;
     private readonly TimeSpan unavailableWait = TimeSpan.FromMinutes(15);
     private readonly TimeSpan storeWait = TimeSpan.FromMinutes(2);
+    private readonly int historyLimit = 20;
+    private readonly List<DescriptorTree> history = [];
     private readonly Dictionary<uint, GameDescription> descriptions = [];
     private readonly Dictionary<uint, GameNote> notes = [];
     private readonly Dictionary<uint, QueuedGame> queue = [];
@@ -167,12 +180,10 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private readonly Dictionary<string, IReadOnlyList<uint>> expansions = [];
     private readonly HashSet<string> expanding = [];
     private readonly HashSet<uint> reading = [];
-    private bool isMakingTree;
     private int jobs;
     private long order;
     private string? account;
     private string country = "US";
-    private DescriptorTree? previous;
     private DateTimeOffset? pausedUntil;
     private CancellationTokenSource lifetime = new();
 
@@ -192,7 +203,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     public DescriptorTree Tree { get; private set; } = new();
 
     /// <inheritdoc />
-    public bool CanUndo => previous is not null;
+    public bool CanUndo => history.Count > 0;
 
     /// <inheritdoc />
     public DescribingSettings Settings { get; private set; } = new();
@@ -228,7 +239,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         this.account = account;
         this.country = country;
         Tree = state.Tree;
-        previous = state.Previous;
+        history.AddRange(state.History);
         Settings = state.Settings;
         foreach (GameDescription description in state.Descriptions)
         {
@@ -259,22 +270,13 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         lifetime = new();
         account = null;
         Tree = new();
-        previous = null;
+        history.Clear();
         Settings = new();
-        Problem = null;
-        pausedUntil = null;
-        isMakingTree = false;
-        jobs = 0;
         order = 0;
         descriptions.Clear();
         notes.Clear();
         queue.Clear();
-        running.Clear();
-        alone.Clear();
-        expanded.Clear();
-        expansions.Clear();
-        expanding.Clear();
-        reading.Clear();
+        Abandon();
         Changed?.Invoke();
     }
 
@@ -420,28 +422,59 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             return;
         }
 
-        previous = Tree;
+        DescriptorTree before = Tree;
+        Remember();
         Tree = tree;
         Changed?.Invoke();
-        await store.SaveTree(current, Tree, previous, cancellation);
+        await store.SaveTree(current, Tree, history, cancellation);
         await Fold(current, made, cancellation);
+
+        // A tree made where there was none shares no number with what notes were read by.
+        if (before.Descriptors.Count == 0)
+        {
+            await Reread(current, before, cancellation);
+        }
+
         Pump();
     }
 
     /// <inheritdoc />
     public async Task Undo(CancellationToken cancellation = default)
     {
-        if (account is not string current || previous is null)
+        if (account is not string current || history.Count == 0)
         {
             return;
         }
 
         // Numbers given since are not given again, as games were rated under them.
-        Tree = previous with { NextId = Tree.NextId, Version = Tree.Version + 1 };
-        previous = null;
+        DescriptorTree before = Tree;
+        Tree = history[^1] with { NextId = Tree.NextId, Version = Tree.Version + 1 };
+        history.RemoveAt(history.Count - 1);
         Changed?.Invoke();
         Described?.Invoke([]);
-        await store.SaveTree(current, Tree, null, cancellation);
+        await store.SaveTree(current, Tree, history, cancellation);
+        await Reread(current, before, cancellation);
+        Pump();
+    }
+
+    /// <inheritdoc />
+    public async Task Reset(CancellationToken cancellation = default)
+    {
+        if (account is not string current || Tree.Descriptors.Count == 0)
+        {
+            return;
+        }
+
+        // What is under way was asked of the tree being given up.
+        lifetime.Cancel();
+        lifetime = new();
+        Abandon();
+        Remember();
+        Tree = new() { NextId = Tree.NextId, Version = Tree.Version + 1 };
+        Changed?.Invoke();
+        Described?.Invoke([]);
+        await store.SaveTree(current, Tree, history, cancellation);
+        await store.SaveExpandedSeeds(current, [], cancellation);
     }
 
     /// <inheritdoc />
@@ -489,6 +522,43 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private string Key(IReadOnlyList<uint> seeds)
         => string.Join(',', seeds.Order());
 
+    // Forgets everything about what was running or about to.
+    private void Abandon()
+    {
+        Problem = null;
+        pausedUntil = null;
+        jobs = 0;
+        running.Clear();
+        alone.Clear();
+        expanded.Clear();
+        expansions.Clear();
+        expanding.Clear();
+        reading.Clear();
+    }
+
+    private void Remember()
+    {
+        history.Add(Tree);
+        if (history.Count > historyLimit)
+        {
+            history.RemoveAt(0);
+        }
+    }
+
+    // A note none of whose marks are in the tree any more, because the tree was swapped for another, is read again.
+    private async Task Reread(string current, DescriptorTree before, CancellationToken cancellation = default)
+    {
+        List<GameNote> lost = notes.Values
+            .Where(x => x.IsRead && x.Marks.Count > 0 && Tree.Descriptors.Count > 0 && x.Marks.All(mark => Tree.Find(mark.DescriptorId) is null))
+            .Where(x => before.Descriptors.Count == 0 || x.Marks.Any(mark => before.Find(mark.DescriptorId) is not null))
+            .ToList();
+        foreach (GameNote note in lost)
+        {
+            notes[note.AppId] = note with { Marks = [], IsRead = false };
+            await store.SaveNote(current, notes[note.AppId], cancellation);
+        }
+    }
+
     private IEnumerable<Descriptor> Contents => Tree.Descriptors.Where(x => x.Kind == DescriptorKind.Content);
 
     private bool IsOutdated(GameDescription description)
@@ -509,8 +579,8 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private async Task<TreeEvidence> Gather(CancellationToken cancellation = default)
         => Evidence is null ? new() : await Evidence(cancellation);
 
-    // Starts as many jobs as there is room for. The tree comes first, as games are described by it, then what the user wrote,
-    // then what picked seeds add to the tree, and then the games.
+    // Starts as many jobs as there is room for: what the user wrote first, then what picked seeds add to the tree, and then
+    // the games.
     private void Pump()
     {
         while (account is not null && Settings.IsAllowed && jobs < batchesAtOnce && (pausedUntil is null || clock.GetUtcNow() >= pausedUntil))
@@ -527,17 +597,10 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
 
     private Func<string, CancellationToken, Task>? Next()
     {
-        bool isWanted = queue.Count > 0 || expansions.Count > 0 || notes.Values.Any(x => !x.IsRead);
+        // Nothing is described before the user has made a tree to describe it by.
         if (Tree.Descriptors.Count == 0)
         {
-            // Nothing can be described before there is something to describe it by.
-            if (!isWanted || isMakingTree)
-            {
-                return null;
-            }
-
-            isMakingTree = true;
-            return MakeTree;
+            return null;
         }
 
         if (notes.Values.FirstOrDefault(x => !x.IsRead && !reading.Contains(x.AppId)) is GameNote note)
@@ -634,39 +697,6 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         {
             pausedUntil = null;
             Pump();
-        }
-    }
-
-    private async Task MakeTree(string current, CancellationToken cancellation = default)
-    {
-        try
-        {
-            TreeEvidence evidence = await Gather(cancellation);
-            IReadOnlyList<TreeChange> changes;
-            try
-            {
-                changes = await ai.Revise(Settings.Provider, Tree, evidence, string.Empty, cancellation);
-            }
-            catch (AiRefusedException exception)
-            {
-                throw new AiUnavailableException($"No descriptor tree could be made. {exception.Message}", innerException: exception);
-            }
-
-            cancellation.ThrowIfCancellationRequested();
-            if (Tree.Descriptors.Count == 0)
-            {
-                Tree = Tree.Apply(changes).Tree;
-                if (Tree.Descriptors.Count == 0)
-                {
-                    throw new AiUnavailableException("The AI made an empty descriptor tree.");
-                }
-
-                await store.SaveTree(current, Tree, previous, cancellation);
-            }
-        }
-        finally
-        {
-            isMakingTree = false;
         }
     }
 
@@ -787,17 +817,19 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             return made;
         }
 
-        if (previous is not null)
+        // Back to where the tree was last empty, as what came before that is another tree.
+        List<Descriptor> grown = tree.Descriptors.Where(x => made.Any(change => change.Id == x.Id)).ToList();
+        for (int i = history.Count - 1; i >= 0 && history[i].Descriptors.Count > 0; i--)
         {
-            previous = previous with
+            history[i] = history[i] with
             {
-                Descriptors = [.. previous.Descriptors, .. tree.Descriptors.Where(x => made.Any(change => change.Id == x.Id))],
+                Descriptors = [.. history[i].Descriptors, .. grown.Where(x => !history[i].Descriptors.Any(had => had.Name.Equals(x.Name, StringComparison.OrdinalIgnoreCase)))],
                 NextId = tree.NextId
             };
         }
 
         Tree = tree;
-        await store.SaveTree(current, Tree, previous, cancellation);
+        await store.SaveTree(current, Tree, history, cancellation);
         return made;
     }
 

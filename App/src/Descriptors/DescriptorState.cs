@@ -6,8 +6,8 @@ internal sealed record DescriptorState
     /// <summary>Gets the tree of descriptors.</summary>
     public DescriptorTree Tree { get; init; } = new();
 
-    /// <summary>Gets the tree as it was before the last change the user accepted, or null if there is none to return to.</summary>
-    public DescriptorTree? Previous { get; init; }
+    /// <summary>Gets the trees that can be returned to, the one the last change was made to last.</summary>
+    public IReadOnlyList<DescriptorTree> History { get; init; } = [];
 
     /// <summary>Gets how the user has set describing.</summary>
     public DescribingSettings Settings { get; init; } = new();

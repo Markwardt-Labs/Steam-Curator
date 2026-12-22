@@ -45,6 +45,27 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task TheTreeIsAskedForWithWhatTheGamesShowTheUserLeansToward()
+    {
+        test.Appraisals[1] = Appraisal.Love;
+        test.Appraisals[3] = Appraisal.Hate;
+        test.Appraisals[4] = Appraisal.Favorite;
+        test.Appraisals[5] = Appraisal.Hate;
+        await Open();
+        TreeEvidence? told = null;
+        test.Describer.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), string.Empty, It.IsAny<CancellationToken>()))
+            .Callback((PromptProvider _, DescriptorTree _, TreeEvidence evidence, string _, CancellationToken _) => told = evidence)
+            .ReturnsAsync([]);
+
+        await test.Descriptors.Propose(string.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Favorite", "Love", "Hate", "Hate"], told!.Games.Select(x => x.Verdict));
+        Assert.Equal("Delta", told.Games[0].Name);
+        Assert.Contains(("Action", true, 2, 0), told.Trends);
+        Assert.Contains(("Horror", false, 0, 2), told.Trends);
+    }
+
+    [Fact]
     public async Task TheWishlistIsListedHighestRatedFirst()
     {
         test.Wishlist.AddRange([1, 2]);

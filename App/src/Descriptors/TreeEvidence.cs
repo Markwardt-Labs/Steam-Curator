@@ -3,6 +3,9 @@ namespace Markwardt.SteamCurator;
 /// <summary>What the AI is told of the user's games when it changes the tree.</summary>
 internal sealed record TreeEvidence
 {
+    /// <summary>Gets the tags the user's games lean toward or away from, each with how many wanted and unwanted games have it.</summary>
+    public IReadOnlyList<(string Tag, bool IsLiked, int Wanted, int Unwanted)> Trends { get; init; } = [];
+
     /// <summary>Gets the games the user has judged, dismissed or tracked: the name of each with what the user said of it.</summary>
     public IReadOnlyList<(string Name, string Verdict, string Summary)> Games { get; init; } = [];
 

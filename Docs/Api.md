@@ -62,7 +62,8 @@ onto the UI thread.
 
 `IDescriptorService` holds the descriptors of the account in use and describes games, over `IDescriptorStore`,
 `IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. `IDescriptorScreen`
-is the state of the `Taste` screen and an `INoteEditor` that of the notes on an information screen.
+is the state of the `Taste` screen, listing the tree as `IDescriptorLine`s and editing one through an `IDescriptorForm`,
+and an `INoteEditor` that of the notes on an information screen.
 
 `IRecommendations` is the state of the recommendation screen, which has its own tag and type filters as
 `IRecommendationFilters`, reaches the library through `IRecommendationHost` and leaves the choosing and ranking to

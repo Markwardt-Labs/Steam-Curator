@@ -14,7 +14,7 @@ its own file, since signing out deletes it and nothing else.
 | What cards show, a row each | When the store answers | When a card is first shown |
 | The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
 | Pictures, as downloaded | When downloaded | Before downloading |
-| The descriptor tree, the one before its last change and the describing settings, each whole as JSON | When changed | When the account is opened |
+| The descriptor tree, up to 20 earlier ones to undo to and the describing settings, each whole as JSON | When changed | When the account is opened |
 | What games were found to have, notes, and the games waiting to be described, a row each | As games are described, and when changed | When the account is opened |
 | What games are described from, a row each | When read for describing | Before reading again, for 90 days |
 

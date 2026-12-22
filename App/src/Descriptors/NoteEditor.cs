@@ -119,6 +119,7 @@ internal sealed partial class NoteEditor : ObservableObject, INoteEditor
             .Select(x => new NoteChip(x.Descriptor!.Name, x.IsLiked))
             .ToList();
         Status = note is null || note.IsRead ? null
+            : descriptors.Tree.Descriptors.Count == 0 ? "Saved. It is read once there is a descriptor tree."
             : descriptors.Settings.IsAllowed ? "Saved. Reading it..."
             : "Saved. It is read once describing is allowed under Taste.";
         Offer();

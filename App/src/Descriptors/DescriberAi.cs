@@ -23,7 +23,11 @@ internal interface IDescriberAi
     /// <exception cref="AiUnavailableException">The AI cannot be used for now.</exception>
     Task<IReadOnlyList<TreeChange>> Expand(PromptProvider provider, DescriptorTree tree, IReadOnlyList<GameDossier> seeds, CancellationToken cancellation = default);
 
-    /// <summary>Proposes changes to the tree, making one where there is none.</summary>
+    /// <summary>
+    /// Proposes changes to the tree. Where there is none, a tree is made from the trends in the user's games, covering what
+    /// was asked for too. Where there is one, what was asked for is changed and nothing else, and with nothing asked for, what
+    /// the trends call for.
+    /// </summary>
     /// <param name="provider">The AI tool.</param>
     /// <param name="tree">The tree.</param>
     /// <param name="evidence">The user's games.</param>
@@ -127,14 +131,10 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
             provider,
             new
             {
-                Task = (tree.Descriptors.Count == 0
-                    ? "Make a tree of descriptors for a player's game recommendations: about 150 fine-grained, factual content descriptors under categories (branches, with a slash between levels) covering mechanics, structure, challenge, narrative, themes, setting, creatures, violence, horror, sexual content, art, sound and social play. "
-                        + "Go finest where this player's games show their interests, and still cover games unlike theirs. Every change is an Add."
-                    : "Revise a tree of descriptors used for a player's game recommendations. Add fine-grained descriptors where this player's games or request show distinctions the tree misses, split nothing without cause, and keep the tree from bloating: "
-                        + "merge descriptors that mean the same (Merge with Id and IntoId), remove ones too vague to be useful, and leave everything else alone. Redefine only where the meaning should change, since games are then checked again.")
-                    + " Each descriptor is a concrete thing a game contains or depicts, much more specific than a store tag, with a one sentence definition. Judgments of quality are only kept where they already exist or the player's notes or request call for them (set IsJudgment).",
+                Task = Revision(tree, request),
                 Request = request,
                 Tree = tree.Descriptors.Select(x => new { x.Id, x.Category, x.Name, x.Definition, IsJudgment = x.Kind == DescriptorKind.Judgment }),
+                Trends = evidence.Trends.Select(x => new { x.Tag, Leans = x.IsLiked ? "toward" : "away", GamesWanted = x.Wanted, GamesUnwanted = x.Unwanted }),
                 PlayerGames = evidence.Games.Select(x => new { x.Name, x.Verdict, x.Summary }),
                 PlayerNotes = evidence.Notes.Select(x => new { x.Name, x.Liked, x.Disliked })
             },
@@ -185,6 +185,33 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                 }
             })
             .ToList();
+    }
+
+    private string Revision(DescriptorTree tree, string request)
+    {
+        string verdicts = "In PlayerGames, Verdict says how each game was received: Favorite, Love, Like, Priority and Tracked are wanted; Dislike, Hate, Dismissed and Expelled are not; Backburner is mild interest. "
+            + "Trends lists the store tags their verdicts lean toward and away from.";
+        string rules = " Each descriptor is a concrete thing a game contains or depicts, much more specific than a store tag, with a one sentence definition. Judgments of quality are only kept where they already exist or the player's notes or request call for them (set IsJudgment).";
+        if (tree.Descriptors.Count == 0)
+        {
+            return "Make a tree of descriptors for a player's game recommendations, built from the trends in their games. " + verdicts
+                + " First work out what sets the games they want apart from those they do not, and what the wanted ones have in common that a store tag is too coarse to say. "
+                + "Then make about 150 fine-grained, factual content descriptors under categories (branches, with a slash between levels), finest along those lines, so that two games this player feels differently about are told apart. "
+                + "Size branches by how much of their interest they cover, and keep a smaller share for the rest (mechanics, structure, challenge, narrative, themes, setting, creatures, violence, horror, sexual content, art, sound and social play) so that unlike games can still be described."
+                + (request.Length == 0 ? string.Empty : " Also cover what Request asks for, in as much detail as it calls for.")
+                + " Every change is an Add." + rules;
+        }
+
+        string upkeep = " Split nothing without cause and keep the tree from bloating. Redefine only where the meaning should change, since games are then checked again.";
+        if (request.Length == 0)
+        {
+            return "Revise a tree of descriptors used for a player's game recommendations to fit the trends in their games as they are now. " + verdicts
+                + " Add fine-grained descriptors where the games show distinctions the tree misses, above all between games they want and games they do not, "
+                + "merge descriptors that mean the same (Merge with Id and IntoId), remove ones too vague to be useful, and leave everything else alone." + upkeep + rules;
+        }
+
+        return "Change a tree of descriptors used for a player's game recommendations as the player asks in Request, and only so: make no change the request does not call for. "
+            + "Their games and notes are only there to help understand what is meant. " + verdicts + upkeep + rules;
     }
 
     private object Told(GameDossier game, bool isJudging)

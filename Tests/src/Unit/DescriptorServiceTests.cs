@@ -26,11 +26,20 @@ public sealed class DescriptorServiceTests
     }
 
     [Fact]
-    public async Task ATreeIsMadeBeforeAnythingIsDescribed()
+    public async Task NothingIsDescribedUntilThereIsATree()
     {
         await test.Open();
 
+        Service.Expand([1]);
         await Want(QueuePriority.Results, 1);
+        await Service.Write(1, "The blood", "", TestContext.Current.CancellationToken);
+
+        Assert.Empty(Service.Tree.Descriptors);
+        Assert.Empty(test.Asked);
+        Assert.False(Service.IsRunning);
+        test.Ai.Verify(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        await Service.Accept(await Service.Propose("", TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
 
         Assert.Equal(["Gore", "Puzzles"], Service.Tree.Descriptors.Select(x => x.Name));
         Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
@@ -127,6 +136,86 @@ public sealed class DescriptorServiceTests
         Assert.Equal(["Gore"], Service.Tree.Descriptors.Select(x => x.Name));
         Assert.Equal(3, Service.Tree.NextId);
         Assert.False(Service.CanUndo);
+    }
+
+    [Fact]
+    public async Task EveryChangeCanBeUndoneInTurn()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        await test.Open();
+        await Service.Accept([test.Add("Ghosts")], TestContext.Current.CancellationToken);
+        await Service.Accept([new() { Kind = TreeChangeKind.Remove, Id = 1 }], TestContext.Current.CancellationToken);
+
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Gore", "Ghosts"], Service.Tree.Descriptors.Select(x => x.Name));
+
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Gore"], Service.Tree.Descriptors.Select(x => x.Name));
+        Assert.False(Service.CanUndo);
+    }
+
+    [Fact]
+    public async Task AResetTreeIsEmptyUntilItIsUndoneOrMadeAnew()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Settings = new() { IsAllowed = true },
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }]
+        };
+        await test.Open();
+
+        await Service.Reset(TestContext.Current.CancellationToken);
+        await Want(QueuePriority.Library, 2);
+
+        Assert.Empty(Service.Tree.Descriptors);
+        Assert.Empty(test.Asked);
+        Assert.True(Service.CanUndo);
+        test.Store.Verify(x => x.SaveExpandedSeeds("user", It.Is<IReadOnlyList<string>>(seeds => seeds.Count == 0), It.IsAny<CancellationToken>()));
+
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Gore"], Service.Tree.Descriptors.Select(x => x.Name));
+        Assert.Equal(1, Assert.Single(Service.Note(1)!.Marks).DescriptorId);
+        Assert.Equal([1], Assert.Single(test.Asked).Descriptors);
+    }
+
+    [Fact]
+    public async Task ATreeMadeAfterAResetHasNotesReadAgain()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Settings = new() { IsAllowed = false },
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }]
+        };
+        await test.Open();
+        await Service.Reset(TestContext.Current.CancellationToken);
+
+        await Service.Accept([test.Add("Blood")], TestContext.Current.CancellationToken);
+
+        Assert.False(Service.Note(1)!.IsRead);
+        Assert.Empty(Service.Note(1)!.Marks);
+    }
+
+    [Fact]
+    public async Task ResettingAbandonsWhatIsUnderWay()
+    {
+        TaskCompletionSource<IReadOnlyList<GameReading>> answer = new();
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        test.Ai.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .Returns((PromptProvider _, IReadOnlyList<Descriptor> _, IReadOnlyList<GameDossier> _, CancellationToken cancellation) => answer.Task.WaitAsync(cancellation));
+        await test.Open();
+        await Want(QueuePriority.Library, 1);
+        Assert.True(Service.IsRunning);
+
+        await Service.Reset(TestContext.Current.CancellationToken);
+
+        Assert.False(Service.IsRunning);
+        Assert.Equal(1, Service.WaitingCount);
+        Assert.Empty(Service.Descriptions);
     }
 
     [Fact]

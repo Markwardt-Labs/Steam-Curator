@@ -99,6 +99,28 @@ public sealed class DescriberAiTests
         Assert.Equal(("Grind", false), (findings[1].Added!.Name, findings[1].IsLiked));
     }
 
+    [Theory]
+    [InlineData(false, "", "built from the trends", "as the player asks")]
+    [InlineData(false, "more traps", "built from the trends", "as the player asks")]
+    [InlineData(true, "", "fit the trends", "as the player asks")]
+    [InlineData(true, "more traps", "as the player asks", "fit the trends")]
+    public async Task ATreeComesFromTrendsAndIsThenChangedByThemOrByRequestAlone(bool hasTree, string request, string asked, string notAsked)
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ChangeAnswer { Changes = [] });
+        };
+        TreeEvidence evidence = new() { Trends = [("Gore", true, 4, 1)], Games = [("Seven", "Love", "Gore")] };
+
+        await ai.Revise(PromptProvider.Claude, hasTree ? new() { Descriptors = descriptors } : new(), evidence, request, TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
+        Assert.Contains(asked, sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(notAsked, sent, StringComparison.Ordinal);
+        Assert.Contains("GamesWanted", sent, StringComparison.OrdinalIgnoreCase);
+    }
+
     private List<FakePromptSession> Sessions { get; } = [];
 
     private Task<IReadOnlyList<GameReading>> Describe()

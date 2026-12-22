@@ -8,7 +8,8 @@ checks other games against. They are used on top of the tags, never instead of t
 
 - `DescriptorTree` - the descriptors, under categories. A number is never given to a second descriptor, and a redefined
   one gets a new revision, so what was found under the old meaning is told apart.
-- `DescriptorService` - the queue, the jobs and what is known of each game. It is used from the UI thread only.
+- `DescriptorService` - the queue, the jobs, the tree with its history and what is known of each game. It is used from
+  the UI thread only.
 - `DescriberAi` - the four things asked of the AI: describe games, add what picked seeds share, revise the tree, and
   read a note.
 - `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
@@ -41,9 +42,19 @@ match a seed, which is about content.
 
 ## The tree
 
-It is made from appraisals, dismissals, tracked games and notes before the first game is described, and grows with
-what picked seeds share. Other changes are proposed on request and shown for accepting, and the last can be undone.
-A merge carries what games had to the descriptor that stays.
+Only the user makes it: nothing is described, and picked seeds add nothing, until a tree exists. That way the first
+tree can take what the user asks for and is seen before it spends anything on games.
+
+A first tree is made from trends: the store tags the user's verdicts lean toward and away from, with how many wanted
+and unwanted games have each, every appraised, tracked and dismissed game, and the notes. Each kind of verdict is
+capped on its own, so that none crowds out another. After that the AI is asked one of two different things. From the
+trends, it may add, merge and remove. From a request, it changes only what was asked, with the games there to explain
+what is meant. It also grows by what picked seeds share.
+
+Proposed changes are shown on the tree itself before they are made, and hand edits go through the same kinds of change.
+A merge carries what games had to the descriptor that stays. Up to 20 earlier trees are kept to undo to, and a reset is
+one more change, so it can be undone. Numbers are never given out again, so ratings made under an older tree stay
+right when it comes back. A note that shares no descriptor with a tree that replaced the old one is read again.
 
 ## Order of recommendations
 

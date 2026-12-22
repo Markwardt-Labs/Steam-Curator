@@ -4,6 +4,54 @@
              x:Class="Markwardt.SteamCurator.DescriptorScreenView"
              x:ClassModifier="internal"
              x:DataType="app:IDescriptorScreen">
+  <UserControl.Styles>
+    <Style Selector="Button.wide">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.line">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="Border.line.added">
+      <Setter Property="Background" Value="#24391F" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LikeBrush}" />
+    </Style>
+    <Style Selector="Border.line.changed">
+      <Setter Property="Background" Value="#3A3220" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Border.line.removed">
+      <Setter Property="Background" Value="#3A2226" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Border.line TextBlock.definition, Border.line TextBlock.old">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.line TextBlock.mark">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.line.added TextBlock.mark, TextBlock.added">
+      <Setter Property="Foreground" Value="{DynamicResource LikeBrush}" />
+    </Style>
+    <Style Selector="Border.line.changed TextBlock.mark, TextBlock.changed">
+      <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    </Style>
+    <Style Selector="Border.line.removed TextBlock.mark, TextBlock.removed">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Border.line TextBlock.old, Border.line.removed TextBlock.name, Border.line.removed TextBlock.definition">
+      <Setter Property="TextDecorations" Value="Strikethrough" />
+    </Style>
+  </UserControl.Styles>
+
   <DockPanel Background="{DynamicResource PageBrush}">
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="16,10,16,10">
       <Button Name="TasteBackButton" Classes="action" Content="← Back" Command="{Binding BackCommand}" />
@@ -11,89 +59,130 @@
     </Grid>
     <Border DockPanel.Dock="Top" Classes="rule" />
 
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="20" Margin="16,0">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="14" Margin="0,12,8,24">
-          <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="label accent" Text="DESCRIBING" />
-              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                         Text="An AI reads the store page and two reviews of each game and notes what it has, down to details the store's tags leave out. It runs through your own Claude or Codex subscription, which this spends." />
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBlock Classes="label" Text="AI" VerticalAlignment="Center" />
-                <ComboBox Name="ProviderBox" AutomationProperties.Name="AI" MinWidth="140" ItemsSource="{Binding Providers}"
-                          SelectedItem="{Binding Provider, Mode=TwoWay}" />
-              </StackPanel>
-              <ToggleSwitch Name="AllowToggle" AutomationProperties.Name="Allow Describing" OnContent="Allow Describing" OffContent="Allow Describing"
-                            IsChecked="{Binding IsAllowed, Mode=TwoWay}" />
-              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDescribing}" />
-              <TextBlock Name="DescribingProgressText" Text="{Binding Progress}" TextWrapping="Wrap" />
-              <TextBlock Name="OutdatedText" Text="{Binding Outdated}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
-                         IsVisible="{Binding Outdated, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <Button Name="RedescribeButton" Content="Redescribe" HorizontalAlignment="Left" Command="{Binding RedescribeCommand}"
-                      IsVisible="{Binding Outdated, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            </StackPanel>
-          </Border>
+    <Grid ColumnDefinitions="320,*" ColumnSpacing="14">
+      <Border Name="TasteSidebar" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,1,0" Padding="14">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+              <TextBlock Classes="label" Text="AI" VerticalAlignment="Center" />
+              <ComboBox Name="ProviderBox" Grid.Column="1" AutomationProperties.Name="AI" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Providers}" SelectedItem="{Binding Provider, Mode=TwoWay}" />
+            </Grid>
+            <ToggleSwitch Name="AllowToggle" AutomationProperties.Name="Allow Describing" OnContent="Allow Describing" OffContent="Allow Describing"
+                          IsChecked="{Binding IsAllowed, Mode=TwoWay}" />
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDescribing}" MinWidth="0" />
+            <TextBlock Name="DescribingProgressText" Text="{Binding Progress}" TextWrapping="Wrap" />
+            <TextBlock Name="OutdatedText" Text="{Binding Outdated}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
+                       IsVisible="{Binding Outdated, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Name="RedescribeButton" Classes="wide" Content="Redescribe" Command="{Binding RedescribeCommand}"
+                    IsVisible="{Binding Outdated, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <Border Grid.Row="1" Classes="rule" />
 
-          <Border Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="label accent" Text="DESCRIPTOR TREE" />
-              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
-                         Text="Made from your appraisals, dismissals, tracked games and notes, and from anything you ask for here. Nothing changes until you accept it." />
-              <TextBox Name="RequestBox" AutomationProperties.Name="What to change" PlaceholderText="Anything To Add Or Change (Optional)"
-                       AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" Text="{Binding Request}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Name="ProposeButton" Classes="primary" Content="{Binding ProposeText}" Command="{Binding ProposeCommand}" />
-                <Button Name="UndoButton" Content="Undo Last Change" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
-                <Button Name="StopButton" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsProposing}" />
-              </StackPanel>
-              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsProposing}" />
-              <TextBlock Name="TasteProblem" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
-                         IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-              <StackPanel Name="Preview" Spacing="8" IsVisible="{Binding HasChanges}">
-                <TextBlock Classes="label" Text="SUGGESTED CHANGES" />
-                <ItemsControl Name="ChangeList" ItemsSource="{Binding Changes}">
+          <Grid Name="CreatePanel" Grid.Row="2" RowDefinitions="Auto,*,Auto" RowSpacing="8" IsVisible="{Binding IsCreating}">
+            <TextBlock Classes="label accent" Text="NEW TREE FROM YOUR TRENDS" />
+            <TextBox Name="CreateRequestBox" Grid.Row="1" AutomationProperties.Name="Anything to cover" PlaceholderText="Anything To Cover (Optional)"
+                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Request}" />
+            <Button Name="CreateButton" Grid.Row="2" Classes="primary wide" Content="Create Tree" Command="{Binding CreateCommand}" />
+          </Grid>
+
+          <Grid Name="RevisePanel" Grid.Row="2" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8" IsVisible="{Binding IsRevising}">
+            <TextBlock Classes="label accent" Text="FROM YOUR TRENDS" />
+            <Button Name="TrendsButton" Grid.Row="1" Classes="primary wide" Content="Suggest From Trends" Command="{Binding TrendsCommand}" />
+            <Border Grid.Row="2" Classes="rule" />
+            <TextBlock Grid.Row="3" Classes="label accent" Text="BY REQUEST" />
+            <TextBox Name="RequestBox" Grid.Row="4" AutomationProperties.Name="What to change" PlaceholderText="Describe A Change"
+                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Request}" />
+            <Button Name="RequestButton" Grid.Row="5" Classes="primary wide" Content="Suggest From Request" Command="{Binding RequestCommand}" />
+            <Border Grid.Row="6" Classes="rule" />
+            <TextBlock Grid.Row="7" Classes="label accent" Text="BY HAND" />
+            <Button Name="AddButton" Grid.Row="8" Classes="wide" Content="Add Descriptor" Command="{Binding AddCommand}" />
+          </Grid>
+
+          <StackPanel Name="Preview" Grid.Row="2" Spacing="10" IsVisible="{Binding HasChanges}">
+            <TextBlock Classes="label accent" Text="SUGGESTED CHANGES" />
+            <TextBlock Name="AddedText" Classes="added" Text="{Binding AddedCount, StringFormat='{}{0} added'}" IsVisible="{Binding !!AddedCount}" />
+            <TextBlock Name="ChangedText" Classes="changed" Text="{Binding ChangedCount, StringFormat='{}{0} changed'}" IsVisible="{Binding !!ChangedCount}" />
+            <TextBlock Name="RemovedText" Classes="removed" Text="{Binding RemovedCount, StringFormat='{}{0} removed'}" IsVisible="{Binding !!RemovedCount}" />
+            <TextBlock Name="ConsequenceText" Text="{Binding Consequence}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                       IsVisible="{Binding Consequence, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Button Name="AcceptButton" Classes="primary wide" Content="Accept" Command="{Binding AcceptCommand}" />
+            <Button Name="DiscardButton" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
+          </StackPanel>
+
+          <ContentControl Name="FormHost" Grid.Row="2" Content="{Binding Form}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="app:IDescriptorForm">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                  <TextBlock Classes="label accent" Text="{Binding Title}" />
+                  <TextBox Name="NameBox" Grid.Row="1" AutomationProperties.Name="Name" PlaceholderText="Name" Text="{Binding Name}" />
+                  <AutoCompleteBox Name="CategoryBox" Grid.Row="2" AutomationProperties.Name="Category" PlaceholderText="Category, Like Violence/Weapons"
+                                   ItemsSource="{Binding Categories}" FilterMode="Contains" MinimumPrefixLength="0" Text="{Binding Category}" />
+                  <TextBox Name="DefinitionBox" Grid.Row="3" AutomationProperties.Name="Definition" PlaceholderText="What A Game Must Have"
+                           AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Definition}" />
+                  <CheckBox Name="JudgmentBox" Grid.Row="4" Content="Rates How Well It Is Done" IsChecked="{Binding IsJudgment}" IsVisible="{Binding IsNew}" />
+                  <TextBlock Name="FormProblem" Grid.Row="5" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                             IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                  <Button Name="SaveDescriptorButton" Grid.Row="6" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Name="DeleteDescriptorButton" Grid.Row="7" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
+                  <Button Name="CloseFormButton" Grid.Row="8" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
+                </Grid>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+
+          <StackPanel Grid.Row="3" Spacing="8">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsProposing}" MinWidth="0" />
+            <Button Name="StopButton" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsProposing}" />
+            <TextBlock Name="TasteProblem" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                       IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+
+          <StackPanel Grid.Row="4" Spacing="8" IsVisible="{Binding !HasChanges}">
+            <Button Name="UndoButton" Classes="wide" Content="Undo Last Change" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+            <Button Name="ResetButton" Classes="wide" Content="Reset Tree" Command="{Binding ResetCommand}" IsVisible="{Binding HasTree}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Panel Grid.Column="1">
+        <TextBlock Name="EmptyTreeText" Text="No tree yet" Foreground="{DynamicResource MutedBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Branches.Count}" />
+        <!-- A list, so that only the branches on screen are built however large the tree gets. -->
+        <ListBox Name="BranchList" Classes="tags" Margin="0,8,2,0" ItemsSource="{Binding Branches}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="app:DescriptorBranch">
+              <StackPanel Spacing="8" Margin="0,4,0,14">
+                <TextBlock Classes="label accent" Text="{Binding Category}" />
+                <ItemsControl ItemsSource="{Binding Descriptors}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <app:CardGrid />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+                    <DataTemplate x:DataType="app:IDescriptorLine">
+                      <Border Classes="line" Classes.added="{Binding IsAdded}" Classes.changed="{Binding IsChanged}" Classes.removed="{Binding IsRemoved}">
+                        <StackPanel Spacing="3">
+                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="name" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
+                          </Grid>
+                          <TextBlock Classes="mark" Text="{Binding Mark}" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <TextBlock Classes="definition" Text="{Binding Definition}" />
+                          <TextBlock Classes="old" Text="{Binding OldDefinition}" IsVisible="{Binding OldDefinition, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                      </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Name="ConsequenceText" Text="{Binding Consequence}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Name="AcceptButton" Classes="primary" Content="Accept" Command="{Binding AcceptCommand}" />
-                  <Button Name="DiscardButton" Content="Cancel" Command="{Binding CancelCommand}" />
-                </StackPanel>
               </StackPanel>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </ScrollViewer>
-
-      <!-- A list, so that only the branches on screen are built however large the tree gets. -->
-      <ListBox Name="BranchList" Grid.Column="1" Classes="tags" Margin="0,12,0,0" ItemsSource="{Binding Branches}"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="app:DescriptorBranch">
-            <StackPanel Spacing="4" Margin="0,4,0,10">
-              <TextBlock Classes="label accent" Text="{Binding Category}" />
-              <ItemsControl ItemsSource="{Binding Descriptors}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="app:DescriptorLine">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,2">
-                      <StackPanel>
-                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding Definition}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
-                      </StackPanel>
-                      <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
     </Grid>
   </DockPanel>
 </UserControl>

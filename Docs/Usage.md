@@ -482,18 +482,32 @@ Descriptors are fine-grained things games contain, much more specific than store
 about each game. Recommendations are ordered by them, and games can be filtered by them. This needs the
 [Claude Code](https://claude.com/claude-code) or Codex command line tool, installed and signed in on this computer.
 
-Choose `Taste` from the menu under your account name:
+Choose `Taste` from the menu under your account name. The controls are at the left and the tree of descriptors fills
+the rest:
 
 - `AI` chooses `Claude` or `Codex`. Describing spends that subscription.
-- `Allow Describing` is off to begin with. While it is on, games are described in the background: the current
-  suggestions first, then a game you open, then your library, then others shown. Turned off, what is running finishes
-  and the rest waits. Waiting games are kept when the app closes, and it pauses at your subscription's limit.
-- `Create Tree` or `Update Tree` asks for changes to the tree of descriptors, going by your appraisals, dismissals,
-  tracked games and notes, and by anything you write in the box. The changes are listed with `Accept` and `Cancel`,
-  and `Undo Last Change` takes the last accepted ones back. A tree is also made by itself when there is none and games
-  are waiting.
+- `Allow Describing` is off to begin with. While it is on and there is a tree, games are described in the background:
+  the current suggestions first, then a game you open, then your library, then others shown. Turned off, what is
+  running finishes and the rest waits. Waiting games are kept when the app closes, and it pauses at your
+  subscription's limit.
 - `Redescribe` appears when described games have not been checked against the current tree, and checks them for only
   what is new or redefined.
+
+With no tree, `Create Tree` asks for one made from the trends in your appraisals, tracked games and dismissals, and
+your notes. Anything you write in the box is covered too. Nothing is described until you have a tree.
+
+With a tree, it is changed three ways:
+
+- `Suggest From Trends` asks for what your games now call for.
+- `Suggest From Request` asks for what you wrote in the box, and nothing else.
+- `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name, category and meaning, or `Delete`. These
+  are saved at once.
+
+Suggestions are marked in the tree before anything changes: added in green, changed in amber with what was there, and
+removed or merged in red and struck through. `Accept` makes them and `Cancel` drops them.
+
+`Undo Last Change` takes changes back one at a time, up to 20, and `Reset Tree` empties the tree, which can be undone
+the same way.
 
 A `+` under `Descriptors` lists only described games that have it, and `−` hides those that do.
 

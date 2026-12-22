@@ -131,9 +131,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
     private readonly IDescriptorService descriptors;
-    private readonly int evidenceLimit = 150;
-    private readonly int evidenceOtherLimit = 40;
-    private readonly int evidenceTagCount = 6;
+    private readonly int evidenceLimit = 500;
+    private readonly int evidenceOtherLimit = 200;
+    private readonly int evidenceTagCount = 8;
+    private readonly int evidenceLikedTrends = 25;
+    private readonly int evidenceDislikedTrends = 15;
 
     // One save at a time, so that an older picture of the lists never lands on a newer one.
     private readonly SemaphoreSlim saving = new(1, 1);
@@ -1304,12 +1306,33 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         IRecommendationHost host = this;
         IReadOnlyList<IGameEntry> appraised = await host.GetAppraised(cancellation);
-        IEnumerable<(IGameEntry Entry, string Verdict)> judged = appraised.Take(evidenceLimit)
-            .Select(x => (x, x.Appraisal?.ToString() ?? "Unappraised"))
-            .Concat(host.GetDismissed().Take(evidenceOtherLimit).Select(x => (x, x.IsExpelled ? "Expelled" : "Dismissed")))
-            .Concat(host.GetTracked().Where(x => x.Tracking != Tracking.Backburner).Take(evidenceOtherLimit).Select(x => (x, x.Tracking.ToString()!)));
+        IReadOnlyList<IGameEntry> dismissedGames = host.GetDismissed();
+        IReadOnlyList<IGameEntry> trackedGames = host.GetTracked();
+        TasteProfile profile = new(appraised, dismissedGames, trackedGames, Recommendations.Taste.Pins);
+
+        // Best first and each kind capped on its own, so that no kind crowds out another.
+        List<(IGameEntry Entry, string Verdict, bool? IsWanted)> judged =
+        [
+            .. appraised.OrderByDescending(x => x.Appraisal).Take(evidenceLimit)
+                .Select(x => (x, x.Appraisal?.ToString() ?? "Unappraised", (bool?)(x.Appraisal >= Appraisal.Like))),
+            .. trackedGames.OrderByDescending(x => x.Tracking).Take(evidenceOtherLimit)
+                .Select(x => (x, x.Tracking.ToString()!, x.Tracking == Tracking.Backburner ? null : (bool?)true)),
+            .. dismissedGames.OrderByDescending(x => x.IsExpelled).Take(evidenceOtherLimit)
+                .Select(x => (x, x.IsExpelled ? "Expelled" : "Dismissed", (bool?)false))
+        ];
+        List<(int TagId, bool IsLiked)> leaning =
+        [
+            .. profile.Strongest(true, evidenceLikedTrends).Select(x => (x.TagId, true)),
+            .. profile.Strongest(false, evidenceDislikedTrends).Select(x => (x.TagId, false))
+        ];
         return new()
         {
+            Trends = leaning
+                .Where(x => Tags.Name(x.TagId) is not null)
+                .Select(x => (Tags.Name(x.TagId)!, x.IsLiked,
+                    judged.Count(game => game.IsWanted == true && (game.Entry.Info?.TagIds.Contains(x.TagId) ?? false)),
+                    judged.Count(game => game.IsWanted == false && (game.Entry.Info?.TagIds.Contains(x.TagId) ?? false))))
+                .ToList(),
             Games = judged
                 .Select(x => (x.Entry.Name, x.Verdict, string.Join(", ", (x.Entry.Info?.TagIds ?? []).Select(Tags.Name).OfType<string>().Take(evidenceTagCount))))
                 .ToList(),

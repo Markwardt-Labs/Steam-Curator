@@ -14,7 +14,7 @@ public sealed class DescriptorStoreTests : IDisposable
         DescriptorState state = await Load();
 
         Assert.Empty(state.Tree.Descriptors);
-        Assert.Null(state.Previous);
+        Assert.Empty(state.History);
         Assert.False(state.Settings.IsAllowed);
         Assert.Equal(PromptProvider.Claude, state.Settings.Provider);
         Assert.Empty(state.Descriptions);
@@ -27,7 +27,7 @@ public sealed class DescriptorStoreTests : IDisposable
     public async Task KeepsEverythingBetweenRuns()
     {
         DescriptorTree tree = new() { Descriptors = [new() { Id = 1, Name = "Gore", Definition = "Has gore.", Category = "Violence", Kind = DescriptorKind.Judgment }], NextId = 2, Version = 3 };
-        await store.SaveTree("user", tree, tree with { Version = 2 }, Cancellation);
+        await store.SaveTree("user", tree, [new(), tree with { Version = 2 }], Cancellation);
         await store.SaveSettings("user", new() { Provider = PromptProvider.Codex, IsAllowed = true }, Cancellation);
         await store.SaveDescriptions("user", [new() { AppId = 5, Ratings = new Dictionary<int, DescriptorRating> { [1] = new(DescriptorLevel.Prominent, 1) } }, new() { AppId = 6, RefusedAt = 3 }], Cancellation);
         await store.SaveNote("user", new() { AppId = 5, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }, Cancellation);
@@ -41,7 +41,8 @@ public sealed class DescriptorStoreTests : IDisposable
 
         Assert.Equal("Gore", Assert.Single(state.Tree.Descriptors).Name);
         Assert.Equal(DescriptorKind.Judgment, state.Tree.Descriptors[0].Kind);
-        Assert.Equal((2, 3, 2), (state.Tree.NextId, state.Tree.Version, state.Previous!.Version));
+        Assert.Equal((2, 3), (state.Tree.NextId, state.Tree.Version));
+        Assert.Equal([0, 2], state.History.Select(x => x.Version));
         Assert.Equal((PromptProvider.Codex, true), (state.Settings.Provider, state.Settings.IsAllowed));
         Assert.Equal(0.7, state.Descriptions.Single(x => x.AppId == 5).Strength(1));
         Assert.Equal(3, state.Descriptions.Single(x => x.AppId == 6).RefusedAt);
@@ -57,14 +58,26 @@ public sealed class DescriptorStoreTests : IDisposable
     public async Task AnEmptyNoteAndAnUndoneTreeAreForgotten()
     {
         await store.SaveNote("user", new() { AppId = 5, Liked = "Blood" }, Cancellation);
-        await store.SaveTree("user", new(), new(), Cancellation);
+        await store.SaveTree("user", new(), [new()], Cancellation);
 
         await store.SaveNote("user", new() { AppId = 5 }, Cancellation);
-        await store.SaveTree("user", new(), null, Cancellation);
+        await store.SaveTree("user", new(), [], Cancellation);
 
         DescriptorState state = await Load();
         Assert.Empty(state.Notes);
-        Assert.Null(state.Previous);
+        Assert.Empty(state.History);
+    }
+
+    [Fact]
+    public async Task TheOneTreeKeptToReturnToBeforeThereWasAHistoryIsStillOne()
+    {
+        await Load();
+        await storage.Databases().Run(
+            "user",
+            connection => connection.SetDocument("previous descriptor tree", new DescriptorTree { Version = 4 }, new JsonSerializerOptions { IgnoreReadOnlyProperties = true }),
+            Cancellation);
+
+        Assert.Equal(4, Assert.Single((await Load()).History).Version);
     }
 
     public void Dispose()

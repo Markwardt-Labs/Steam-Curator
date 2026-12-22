@@ -21,6 +21,8 @@ internal sealed class TestDescribing
             .ReturnsAsync([Add("Gore"), Add("Puzzles")]);
         Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
+        Ai.Setup(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         Service = new DescriptorService(Store.Object, Reader.Object, Ai.Object, Clock);
     }
 

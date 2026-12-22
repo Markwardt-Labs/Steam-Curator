@@ -12,13 +12,13 @@ internal interface IDescriptorStore
     /// <exception cref="InvalidDataException">What the user made is damaged, and was left as it is.</exception>
     Task<DescriptorState> Load(string account, CancellationToken cancellation = default);
 
-    /// <summary>Keeps the tree and the one it can be returned to.</summary>
+    /// <summary>Keeps the tree and those it can be returned to.</summary>
     /// <param name="account">The account name.</param>
     /// <param name="tree">The tree.</param>
-    /// <param name="previous">The tree before it, or null if there is none to return to.</param>
+    /// <param name="history">The trees before it, the latest last.</param>
     /// <param name="cancellation">Abandons the write.</param>
     /// <returns>A task that completes when it is kept.</returns>
-    Task SaveTree(string account, DescriptorTree tree, DescriptorTree? previous, CancellationToken cancellation = default);
+    Task SaveTree(string account, DescriptorTree tree, IReadOnlyList<DescriptorTree> history, CancellationToken cancellation = default);
 
     /// <summary>Keeps how the user has set describing.</summary>
     /// <param name="account">The account name.</param>
@@ -82,6 +82,9 @@ internal interface IDescriptorStore
 internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptorStore
 {
     private readonly string treeName = "descriptor tree";
+    private readonly string historyName = "descriptor tree history";
+
+    // Only one tree to return to was kept before the history was, and is read as a history of one.
     private readonly string previousName = "previous descriptor tree";
     private readonly string settingsName = "describing";
     private readonly string seedsName = "expanded seeds";
@@ -92,20 +95,14 @@ internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptor
         => await databases.Run(account, Read, cancellation);
 
     /// <inheritdoc />
-    public Task SaveTree(string account, DescriptorTree tree, DescriptorTree? previous, CancellationToken cancellation = default)
+    public Task SaveTree(string account, DescriptorTree tree, IReadOnlyList<DescriptorTree> history, CancellationToken cancellation = default)
         => databases.Run(
             account,
             connection => connection.Transact(() =>
             {
                 connection.SetDocument(treeName, tree, options);
-                if (previous is null)
-                {
-                    connection.Execute("DELETE FROM documents WHERE name = $0", [previousName]);
-                }
-                else
-                {
-                    connection.SetDocument(previousName, previous, options);
-                }
+                connection.SetDocument(historyName, history, options);
+                connection.Execute("DELETE FROM documents WHERE name = $0", [previousName]);
             }),
             cancellation);
 
@@ -259,7 +256,8 @@ internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptor
         return new()
         {
             Tree = connection.Document<DescriptorTree>(treeName, options, x => x.IsWhole) ?? new(),
-            Previous = connection.Document<DescriptorTree>(previousName, options, x => x.IsWhole),
+            History = connection.Document<List<DescriptorTree>>(historyName, options, x => x.All(tree => tree is { IsWhole: true }))
+                ?? (connection.Document<DescriptorTree>(previousName, options, x => x.IsWhole) is DescriptorTree previous ? [previous] : []),
             Settings = connection.Document<DescribingSettings>(settingsName, options, _ => true) ?? new(),
             ExpandedSeeds = connection.Document<List<string>>(seedsName, options, x => x.All(seed => seed is not null)) ?? [],
             Descriptions = descriptions,

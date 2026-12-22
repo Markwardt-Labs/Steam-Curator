@@ -7,5 +7,5 @@ internal sealed record DescriptorBranch
     public required string Category { get; init; }
 
     /// <summary>Gets the descriptors directly under it.</summary>
-    public required IReadOnlyList<DescriptorLine> Descriptors { get; init; }
+    public required IReadOnlyList<IDescriptorLine> Descriptors { get; init; }
 }

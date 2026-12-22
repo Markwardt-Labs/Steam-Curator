@@ -349,8 +349,10 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         bool isWaiting = pending > 0 || isExpanding;
         DescribingCount = Math.Max(DescribingCount, pending);
         DescribedCount = DescribingCount - pending;
-        IsDescribing = isWaiting && descriptors.Settings.IsAllowed && descriptors.Problem is null;
+        bool hasTree = descriptors.Tree.Descriptors.Count > 0;
+        IsDescribing = isWaiting && hasTree && descriptors.Settings.IsAllowed && descriptors.Problem is null;
         DescribingText = !isWaiting ? string.Empty
+            : !hasTree ? "Create a descriptor tree under Taste to order these by descriptors."
             : !descriptors.Settings.IsAllowed ? $"{pending} games are waiting to be described. Describing can be allowed under Taste."
             : descriptors.Problem is string problem ? $"Describing is paused. {problem}"
             : isExpanding ? "Adding descriptors for your seeds..."
