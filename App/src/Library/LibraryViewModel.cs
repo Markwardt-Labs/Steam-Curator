@@ -132,6 +132,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 /// <inheritdoc cref="ILibraryViewModel" />
 internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewModel, IGameActions, IRecommendationHost, IViewHost
 {
+    private readonly string noWebSignIn = "The wishlist and ignored games are unavailable: Steam did not issue a web sign in.";
     private readonly ISteamLibrary library;
     private readonly ISteamStore store;
     private readonly ISteamAccount account;
@@ -144,6 +145,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IAccountDatabases databases;
     private readonly IDescriptorService descriptors;
     private readonly ICardCache cardCache;
+    private readonly TimeProvider clock;
     private readonly IGameSizes sizes;
     private readonly IImageLoader cardImages;
     private readonly int evidenceLimit = 500;
@@ -195,6 +197,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool isCountryKnown;
     private bool isCacheRead;
     private bool isRefreshing;
+    private bool isOpening;
+    private DateTimeOffset? refreshed;
     private SteamSession? session;
     private WebSignIn? web;
     private string country = "US";
@@ -229,8 +233,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
     /// <param name="purchaseRetries">How long to wait before each further look for a purchase that has not shown yet, five, fifteen and forty five seconds by default.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
+    /// <param name="clock">Tells the day, which decides whether opening reads from Steam. The system's by default.</param>
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null, TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         this.library = library;
         this.store = store;
         this.account = account;
@@ -535,6 +541,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
 
+    private bool IsRefreshedToday => refreshed is DateTimeOffset read && TimeZoneInfo.ConvertTime(read, clock.LocalTimeZone).Date == clock.GetLocalNow().Date;
+
     /// <inheritdoc />
     public Task Open(SteamSession session)
     {
@@ -542,6 +550,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.session = session;
         databases.Use(session.AccountName);
         _ = Watch(session.AccountName, lifetime.Token);
+        isOpening = true;
         return RefreshCommand.ExecuteAsync(null);
     }
 
@@ -556,6 +565,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         isCountryKnown = false;
         isCacheRead = false;
         isRefreshing = false;
+        isOpening = false;
+        refreshed = null;
         isLibraryRead = false;
         isLooking = false;
         purchaseExpected = null;
@@ -1195,9 +1206,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
+        // Opening reads from Steam only once a day, where asking for it always does.
+        bool isAutomatic = isOpening;
+        isOpening = false;
         List<string> problems = [];
         ErrorMessage = null;
-        RefreshStatus = "Refreshing...";
         isRefreshing = true;
         described.Clear();
         Page.Refresh();
@@ -1211,8 +1224,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             await ReadTracked(current, problems, cancellation);
             await ReadCache(current, cancellation);
             await ReadDescriptors(current, problems, cancellation);
-            await ReadSteam(current, problems, cancellation);
-            await Save(current, cancellation);
+            if (isAutomatic && IsRefreshedToday)
+            {
+                await KeepSaved(current, problems, cancellation);
+            }
+            else
+            {
+                RefreshStatus = "Refreshing...";
+                await ReadSteam(current, problems, cancellation);
+                if (problems.Count == 0)
+                {
+                    refreshed = clock.GetUtcNow();
+                }
+
+                await Save(current, cancellation);
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -1251,6 +1277,23 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             ErrorMessage = string.Join(" ", problems.Distinct());
         }
+    }
+
+    // What was read earlier today stands. Signing in to the store is still needed to change the wishlist and ignored games,
+    // and games saved without even a name are asked about, as lists would otherwise show them as bare numbers.
+    private async Task KeepSaved(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        isLibraryRead = true;
+        web = await library.SignInToStore(current, cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        if (web is null)
+        {
+            problems.Add(noWebSignIn);
+        }
+
+        SetEditable();
+        described.UnionWith(entries.Values.Where(x => x.Info is not null || x.Owned is not null).Select(x => x.AppId));
+        await ReadInfo(problems, cancellation);
     }
 
     // Read once per account: only this app changes them.
@@ -1567,6 +1610,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             return;
         }
 
+        refreshed = saved.Refreshed;
         country = saved.Country;
         foreach (OwnedGame game in saved.Games)
         {
@@ -1608,6 +1652,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             {
                 Account = current.AccountName,
                 Country = country,
+                Refreshed = refreshed,
                 Games = entries.Values.Select(x => x.Owned).OfType<OwnedGame>().ToList(),
                 Lists = areListsLoaded
                     ? new()
@@ -1742,7 +1787,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         if (web is null)
         {
-            problems.Add("The wishlist and ignored games are unavailable: Steam did not issue a web sign in.");
+            problems.Add(noWebSignIn);
             return;
         }
 

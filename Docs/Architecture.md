@@ -228,6 +228,14 @@ shown before the store has been read.
 Removing a card as soon as its game is toggled would move another game under the pointer and take away the way
 to undo. It also keeps the cards after it where they are.
 
+## Opening reads Steam once a day
+
+A full reading takes long enough to be in the way of a second look at the app, and little changes within a day, so
+opening reads Steam only if it has not been read without a failure since midnight. The day was preferred to a span of
+24 hours, which would push the reading ever later for someone who opens the app at about the same time each day. An
+opening that skips it still signs in to the store, as changing the wishlist and ignored games needs that, and so still
+learns of a session Steam no longer accepts.
+
 ## Refreshing changes the grid in place
 
 What the user asks for, another list or filter, builds a new grid read from its top. What arrives by itself, or by

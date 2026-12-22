@@ -11,7 +11,8 @@ internal interface ILibraryCache
 
     /// <summary>
     /// Brings an account's saved lists up to date, writing only what differs. Information about games is added to and
-    /// never removed, and lists that have not been read and tags of which there are none leave those saved as they are.
+    /// never removed, and lists that have not been read, tags of which there are none and an unknown time of reading leave those
+    /// saved as they are.
     /// </summary>
     /// <param name="snapshot">The lists.</param>
     /// <param name="cancellation">Abandons the write.</param>
@@ -30,6 +31,7 @@ internal sealed class LibraryCache(IAccountDatabases databases, IEarlierFiles ea
     // Written with the first lists, and again once the account's earlier file is not wanted any more.
     private readonly string imported = "library";
     private readonly string tags = "store tags";
+    private readonly string refreshed = "refreshed";
     private readonly JsonSerializerOptions options = new() { IgnoreReadOnlyProperties = true };
 
     /// <inheritdoc />
@@ -90,6 +92,7 @@ internal sealed class LibraryCache(IAccountDatabases databases, IEarlierFiles ea
             {
                 Account = account,
                 Country = country,
+                Refreshed = DateTimeOffset.TryParse(connection.Meta(refreshed), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset read) ? read : null,
                 Games = Rows<OwnedGame>(connection, "SELECT json FROM owned"),
                 Lists = connection.Meta("lists") is null ? null : new() { Wishlist = Listed(connection, "wishlist"), Ignored = Listed(connection, "ignored") },
                 Info = Rows<StoreGame>(connection, "SELECT json FROM info"),
@@ -106,6 +109,11 @@ internal sealed class LibraryCache(IAccountDatabases databases, IEarlierFiles ea
     private void Write(SqliteConnection connection, LibrarySnapshot snapshot)
     {
         connection.SetMeta("country", snapshot.Country);
+        if (snapshot.Refreshed is DateTimeOffset read)
+        {
+            connection.SetMeta(refreshed, read.ToString("O", CultureInfo.InvariantCulture));
+        }
+
         Dictionary<uint, string> owned = Keep(connection, "owned", snapshot.Games, x => x.AppId);
         HashSet<uint> held = [.. snapshot.Games.Select(x => x.AppId)];
         foreach (uint gone in owned.Keys.Where(x => !held.Contains(x)))

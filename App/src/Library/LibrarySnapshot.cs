@@ -9,6 +9,9 @@ internal sealed record LibrarySnapshot
     /// <summary>Gets the two letter code of the country Steam saw the account in.</summary>
     public string Country { get; init; } = "US";
 
+    /// <summary>Gets when all of it was last read from Steam without a failure, or null if that is not known.</summary>
+    public DateTimeOffset? Refreshed { get; init; }
+
     /// <summary>Gets the owned and shared games.</summary>
     public IReadOnlyList<OwnedGame> Games { get; init; } = [];
 

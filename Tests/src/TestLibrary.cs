@@ -8,6 +8,8 @@ internal sealed class TestLibrary
     /// <summary>Initializes a new instance of the <see cref="TestLibrary"/> class.</summary>
     public TestLibrary()
     {
+        Library.Setup(x => x.SignInToStore(Session, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Web);
         Library.Setup(x => x.ReadSizes(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<uint, long>());
         Store.Setup(x => x.GetTags(It.IsAny<CancellationToken>()))
@@ -211,11 +213,14 @@ internal sealed class TestLibrary
     /// <summary>Gets the web sign in.</summary>
     public WebSignIn Web { get; } = new() { SteamId = 7, AccessToken = "access" };
 
+    /// <summary>Gets the clock that tells the view model the day.</summary>
+    public TestClock Clock { get; } = new();
+
     /// <summary>Creates the view model under test.</summary>
     /// <param name="installInterval">How often Steam's files are read again, which is hardly ever by default.</param>
     /// <returns>The view model, which searches without delay and looks for a purchase again at once, twice.</returns>
     public LibraryViewModel Create(TimeSpan? installInterval = null)
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero]);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero], Clock);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

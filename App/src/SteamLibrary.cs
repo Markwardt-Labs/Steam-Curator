@@ -44,6 +44,17 @@ internal interface ISteamLibrary
     /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
     Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default);
 
+    /// <summary>Signs in to Steam with a session, only to sign in to the store's website, and disconnects.</summary>
+    /// <param name="session">The session from an earlier sign in.</param>
+    /// <param name="cancellation">Abandons the sign in.</param>
+    /// <returns>The web sign in, or null if Steam did not issue one.</returns>
+    /// <exception cref="SteamLibraryException">
+    /// Steam could not be reached or refused a request. <see cref="SteamLibraryException.IsSessionRejected"/> tells
+    /// whether the session is no longer usable.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">The sign in was canceled.</exception>
+    Task<WebSignIn?> SignInToStore(SteamSession session, CancellationToken cancellation = default);
+
     /// <summary>
     /// Connects to Steam without signing in to any account, reads how much space games take to install and disconnects.
     /// </summary>
@@ -94,6 +105,20 @@ internal sealed class SteamLibrary : ISteamLibrary
     /// <inheritdoc />
     public Task<IReadOnlyList<OwnedGame>> ReadOwned(SteamSession session, CancellationToken cancellation = default)
         => Connect((client, loggedOn, licenses, abandon) => LoadOwned(client, loggedOn, licenses, session, abandon), null, cancellation);
+
+    /// <inheritdoc />
+    public Task<WebSignIn?> SignInToStore(SteamSession session, CancellationToken cancellation = default)
+        => Connect(
+            async (client, loggedOn, _, abandon) =>
+            {
+                SteamUser user = client.GetHandler<SteamUser>()!;
+                SteamUser.LoggedOnCallback logon = await LogOn(user, loggedOn, session, null, abandon);
+                WebSignIn? web = await SignInToWeb(client, logon.ClientSteamID!, session.RefreshToken, abandon);
+                user.LogOff();
+                return web;
+            },
+            null,
+            cancellation);
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<uint, long>> ReadSizes(IReadOnlyCollection<uint> appIds, CancellationToken cancellation = default)

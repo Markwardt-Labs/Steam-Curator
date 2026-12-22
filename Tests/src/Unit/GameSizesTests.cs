@@ -22,14 +22,28 @@ public sealed class GameSizesTests
         IGameEntry one = Game(1);
         IGameEntry two = Game(2);
 
-        sizes.Show([one]);
-        sizes.Show([two]);
+        sizes.Show([one, two]);
         await sizes.Reading;
 
         Assert.Equal(100, one.StoreSize);
         Assert.Equal(200, two.StoreSize);
         Assert.Equal([1u, 2u], Assert.Single(asked));
         cache.Verify(x => x.Save(It.Is<IReadOnlyDictionary<uint, long>>(y => y.Count == 2 && y[2] == 200), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task GamesShownWhileSteamIsBeingAskedAreAskedAboutTogetherAfterwards()
+    {
+        (Task asking, TaskCompletionSource<IReadOnlyDictionary<uint, long>> answer) = Holds();
+        sizes.Show([Game(1)]);
+        await asking;
+
+        sizes.Show([Game(2)]);
+        sizes.Show([Game(3)]);
+        answer.SetResult(new Dictionary<uint, long> { [1] = 100 });
+        await sizes.Reading;
+
+        library.Verify(x => x.ReadSizes(It.Is<IReadOnlyCollection<uint>>(y => y.SequenceEqual(new uint[] { 2, 3 })), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -49,14 +63,12 @@ public sealed class GameSizesTests
     public async Task ARecentlyKeptSizeIsNotAskedForAndAnOldOneIsShownUntilSteamAnswers()
     {
         Keeps(new() { [1] = (5, true), [2] = (6, false) });
-        TaskCompletionSource<IReadOnlyDictionary<uint, long>> answer = new();
-        library.Setup(x => x.ReadSizes(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
-            .Returns(answer.Task);
+        (Task asking, TaskCompletionSource<IReadOnlyDictionary<uint, long>> answer) = Holds();
         IGameEntry recent = Game(1);
         IGameEntry old = Game(2);
 
         sizes.Show([recent, old]);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await asking;
 
         Assert.Equal(5, recent.StoreSize);
         Assert.Equal(6, old.StoreSize);
@@ -103,6 +115,21 @@ public sealed class GameSizesTests
         sizes.Show([first]);
         Assert.Equal(0, first.StoreSize);
         sizes.Reset();
+    }
+
+    // Holds Steam's first answer back, telling when it has been asked for.
+    private (Task Asking, TaskCompletionSource<IReadOnlyDictionary<uint, long>> Answer) Holds()
+    {
+        TaskCompletionSource asking = new();
+        TaskCompletionSource<IReadOnlyDictionary<uint, long>> answer = new();
+        library.SetupSequence(x => x.ReadSizes(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                asking.SetResult();
+                return answer.Task;
+            })
+            .ReturnsAsync(new Dictionary<uint, long>());
+        return (asking.Task, answer);
     }
 
     private void Keeps(Dictionary<uint, (long Bytes, bool IsRecent)> kept)

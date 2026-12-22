@@ -544,11 +544,13 @@ Choose `Settings` from the menu under your account name. Settings are kept for t
 
 ## Refreshing
 
-The app reads from Steam when it starts, and again when you choose `Refresh` from the menu under your account
-name or press F5. Do that after changing your games, wishlist or ignored games elsewhere, or when an error asks for
-it.
+The app reads from Steam when you first open it each day, and again whenever you choose `Refresh` from the menu under
+your account name or press F5. Opened again the same day, it shows your games as last read and only signs in to Steam,
+so that you can still track and dismiss games. A reading that failed, was incomplete or was cut off by closing the app
+does not count, and is made again when you next open it. Press F5 after changing your games, wishlist or ignored games
+elsewhere, to bring playtime and last played up to date, or when an error asks for it.
 
-A purchase needs no refresh. After you open a game's store page from the app, either in Steam (`Open Store Page In Steam`) or from the
+A purchase made through the app needs no refresh. After you open a game's store page from the app, either in Steam (`Open Store Page In Steam`) or from the
 `Details` screen, and come back to the window, the app looks for new games in your library. A game you bought shows as owned at
 once, with its `Install` option, and loses its price. Steam can take a while to list a new purchase, so the app looks
 again after 5, 15 and 45 seconds, and when you come back again for the next ten minutes if it still found nothing. A game

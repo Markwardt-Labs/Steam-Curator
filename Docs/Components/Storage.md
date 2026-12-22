@@ -11,6 +11,7 @@ its own file, since signing out deletes it and nothing else.
 | Tracked games, dismissed and expelled games, views and preferences, each whole as JSON | When changed | When the account is opened |
 | Owned games, store information about games, wishlist and ignored games, a row each | As a refresh goes, and after a change | When the account is opened |
 | Store tag names, whole | With the lists | When the account is opened |
+| When all of it was last read from Steam | After a refresh without a failure | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |
 | The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
 | The sizes games take to install, a row each, in a table made when it is first used | When Steam answers | When a card is shown |

@@ -37,6 +37,21 @@ public sealed class LibraryCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task KeepsWhenTheListsWereLastReadUntilTheyAreReadAgain()
+    {
+        DateTimeOffset read = new(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(-6));
+        await cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken);
+        Assert.Null((await cache.Load("user", TestContext.Current.CancellationToken))!.Refreshed);
+
+        await cache.Save(new() { Account = "user", Refreshed = read }, TestContext.Current.CancellationToken);
+        await cache.Save(new() { Account = "user" }, TestContext.Current.CancellationToken);
+
+        LibrarySnapshot saved = (await Create().Load("user", TestContext.Current.CancellationToken))!;
+        Assert.Equal(read, saved.Refreshed);
+        Assert.Equal(read.Offset, saved.Refreshed!.Value.Offset);
+    }
+
+    [Fact]
     public async Task SavingBringsTheListsUpToDateAndKeepsWhatIsKnownOfGames()
     {
         await cache.Save(

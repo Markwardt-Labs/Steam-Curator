@@ -285,6 +285,105 @@ public sealed class LibraryRefreshTests
         await current;
     }
 
+    [Fact]
+    public async Task OpeningAgainTheSameDayShowsWhatWasSavedAndOnlySignsInToTheStore()
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(-3) });
+
+        await library.Open(test.Session);
+
+        Assert.Equal(["Alpha"], Names());
+        Assert.True(library.Games[0].TrackCommand.CanExecute(null));
+        Assert.Null(library.Status);
+        Assert.Null(library.ErrorMessage);
+        test.Library.Verify(x => x.SignInToStore(test.Session, It.IsAny<CancellationToken>()), Times.Once);
+        test.Library.Verify(x => x.Resume(It.IsAny<SteamSession>(), It.IsAny<IProgress<string>>(), It.IsAny<Action<SteamSignIn>>(), It.IsAny<CancellationToken>()), Times.Never);
+        test.Account.Verify(x => x.GetLists(It.IsAny<WebSignIn>(), It.IsAny<CancellationToken>()), Times.Never);
+        test.Store.Verify(x => x.GetTags(It.IsAny<CancellationToken>()), Times.Never);
+        test.Store.Verify(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(-13)]
+    [InlineData(-200)]
+    public async Task OpeningOnAnotherDayReadsFromSteamAndNotesWhen(int hours)
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(hours) });
+        List<LibrarySnapshot> saved = Saved();
+        test.Resumes(test.SignIn(Owned(1, "Alpha", 2)));
+
+        await library.Open(test.Session);
+
+        test.Library.Verify(x => x.SignInToStore(It.IsAny<SteamSession>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(test.Clock.Now, saved[^1].Refreshed);
+    }
+
+    [Fact]
+    public async Task AskingToRefreshReadsFromSteamWhateverTheDay()
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(-1) });
+        test.Resumes(test.SignIn(Owned(2, "Beta", 1)));
+        await library.Open(test.Session);
+
+        await library.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Beta"], Names());
+    }
+
+    [Fact]
+    public async Task ARefreshWithAProblemIsMadeAgainAtTheNextOpening()
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(-30) });
+        List<LibrarySnapshot> saved = Saved();
+        test.Resumes(test.SignIn(Owned(1, "Alpha", 2)) with { Problem = "Shared games are missing." });
+
+        await library.Open(test.Session);
+
+        Assert.All(saved, x => Assert.Equal(At(-30), x.Refreshed));
+    }
+
+    [Fact]
+    public async Task AGameSavedWithoutANameIsAskedAboutThoughTheDayHasBeenRead()
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(-1) });
+        test.Appraisals[4] = Appraisal.Like;
+
+        await library.Open(test.Session);
+
+        test.Store.Verify(x => x.GetGames(It.Is<IReadOnlyCollection<uint>>(ids => ids.SequenceEqual(new uint[] { 4 })), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ASessionSteamNoLongerAcceptsIsToldOfThoughTheDayHasBeenRead()
+    {
+        Cached(Snapshot(Owned(1, "Alpha", 2)) with { Refreshed = At(-1) });
+        test.Library.Setup(x => x.SignInToStore(test.Session, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SteamLibraryException("Expired.", isSessionRejected: true));
+        List<string> rejections = [];
+        library.SessionRejected += rejections.Add;
+
+        await library.Open(test.Session);
+
+        Assert.Equal(["Expired."], rejections);
+    }
+
+    // Noon where the test runs, so that a few hours either way stay on the same day.
+    private DateTimeOffset At(int hours)
+    {
+        DateTime noon = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Unspecified);
+        test.Clock.Now = new(noon, TimeZoneInfo.Local.GetUtcOffset(noon));
+        return test.Clock.Now.AddHours(hours);
+    }
+
+    private List<LibrarySnapshot> Saved()
+    {
+        List<LibrarySnapshot> saved = [];
+        test.Cache.Setup(x => x.Save(It.IsAny<LibrarySnapshot>(), It.IsAny<CancellationToken>()))
+            .Callback((LibrarySnapshot snapshot, CancellationToken _) => saved.Add(snapshot))
+            .Returns(Task.CompletedTask);
+        return saved;
+    }
+
     private void Cached(LibrarySnapshot snapshot)
         => test.Cache.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ReturnsAsync(snapshot);
 
