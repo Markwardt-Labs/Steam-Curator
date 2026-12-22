@@ -50,6 +50,10 @@
   far it exceeds the affinity. This replaced comparing a game's tags with a liked and a disliked profile as vectors: on
   the author's own appraisals, held out one at a time, it ranked a liked game above a disliked one 67% of the time against
   62%, and rank-correlated with the verdict at 0.33 against 0.19, and it held across a wide range of settings.
+  Steam's weight for each tag, and more than five tags, were tried the same way on 292 appraisals and left out: shares
+  taken from the weights ranked a liked game above a disliked one 64% of the time against 67%, and 8 to 20 tags managed
+  65 to 66%, ranking liked games above dismissed ones worse the more there were (56% at 20 against 62%). No mix of the two
+  was better by more than chance would explain.
 - A pinned tag leans 0.3, as strongly as the strongest learned tags, replacing what was learned. Liked pins come first
   among the tags searched for. Tags that lean down are not left out of that search, only ranked last, so a small profile
   still has tags to search by. The cosine comparison of tag vectors survives only as the likeness of two games, which
