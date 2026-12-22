@@ -980,7 +980,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void APosterOfAGameThatIsReadyToPlayHasAGreenEdgeWhichThePointersTakesThePlaceOf()
+    public void APosterOfAGameThatIsReadyToPlayHasAThickGreenLineAlongItsBottom()
     {
         test.Steam = new() { IsFound = true, Games = new Dictionary<uint, InstalledGame> { [1] = new() { AppId = 1, Path = "/games/alpha" } } };
         Open();
@@ -989,18 +989,23 @@ public sealed class LibraryViewTests
 
         List<Button> posters = CardButtons().Where(x => x.Name == "PosterButton" && x.IsEffectivelyVisible).ToList();
         Button alpha = posters.Single(x => ((IGameCard)x.DataContext!).Entry.AppId == 1);
-        Border Edge(Button poster)
-            => poster.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PosterEdge");
+        Border Named(Button poster, string name)
+            => poster.GetVisualDescendants().OfType<Border>().Single(x => x.Name == name);
         object? Color(string key)
             => window.TryFindResource(key, window.ActualThemeVariant, out object? brush) ? brush : null;
-        Assert.Same(Color("ReadyBrush"), Edge(alpha).BorderBrush);
-        Assert.Equal(new Thickness(2), Edge(alpha).BorderThickness);
-        Assert.All(posters.Where(x => x != alpha), x => Assert.Null(Edge(x).BorderBrush));
+        Border line = Named(alpha, "PosterReady");
+        Assert.True(line.IsEffectivelyVisible);
+        Assert.Same(Color("ReadyBrush"), line.Background);
+        Assert.Equal(new Size(alpha.Bounds.Width, 6), line.Bounds.Size);
+        Assert.Equal(alpha.Bounds.Height, line.TranslatePoint(new(0, line.Bounds.Height), alpha)!.Value.Y, 1.0);
+        Assert.Null(Named(alpha, "PosterEdge").BorderBrush);
+        Assert.All(posters.Where(x => x != alpha), x => Assert.False(Named(x, "PosterReady").IsVisible));
 
         window.MouseMove(alpha.TranslatePoint(new(alpha.Bounds.Width / 2, alpha.Bounds.Height / 2), window)!.Value);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Same(Color("AccentBrush"), Edge(alpha).BorderBrush);
+        Assert.Same(Color("AccentBrush"), Named(alpha, "PosterEdge").BorderBrush);
+        Assert.True(line.IsEffectivelyVisible);
         window.Close();
     }
 
