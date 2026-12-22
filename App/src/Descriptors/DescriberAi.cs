@@ -17,11 +17,12 @@ internal interface IDescriberAi
     /// <param name="provider">The AI tool.</param>
     /// <param name="tree">The tree.</param>
     /// <param name="seeds">The games picked.</param>
+    /// <param name="notes">What the user wrote of them.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The descriptors to add.</returns>
     /// <exception cref="AiRefusedException">The AI would not answer.</exception>
     /// <exception cref="AiUnavailableException">The AI cannot be used for now.</exception>
-    Task<IReadOnlyList<TreeChange>> Expand(PromptProvider provider, DescriptorTree tree, IReadOnlyList<GameDossier> seeds, CancellationToken cancellation = default);
+    Task<IReadOnlyList<TreeChange>> Expand(PromptProvider provider, DescriptorTree tree, IReadOnlyList<GameDossier> seeds, IReadOnlyList<GameNote> notes, CancellationToken cancellation = default);
 
     /// <summary>
     /// Proposes changes to the tree. Where there is none, a tree is made from the trends in the user's games, covering what
@@ -107,7 +108,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TreeChange>> Expand(PromptProvider provider, DescriptorTree tree, IReadOnlyList<GameDossier> seeds, CancellationToken cancellation = default)
+    public async Task<IReadOnlyList<TreeChange>> Expand(PromptProvider provider, DescriptorTree tree, IReadOnlyList<GameDossier> seeds, IReadOnlyList<GameNote> notes, CancellationToken cancellation = default)
     {
         AddedAnswer answer = await Ask<AddedAnswer>(
             provider,
@@ -116,7 +117,10 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                 Task = "A player picked these games as examples and wants more games with the same content. Give fine-grained content descriptors that these games share (with many games: that several share) and that the tree below lacks. "
                     + "Each is a concrete, factual thing a game contains or depicts, such as a particular kind of violence, horror, creature, sexual content, setting, theme, or way the player takes part, and is much more specific than a store tag such as Gore or Psychological Horror. "
                     + "Capture above all what makes these games unlike most games with the same tags, including the combinations that matter (two things occurring together). No judgments of quality, difficulty or mood. "
-                    + "Do not repeat a descriptor the tree already has, even in other words. Give up to 16, and none if the tree already says everything they share. Definitions are one sentence. Category is a branch of the tree such as Violence or Setting/Places.",
+                    + "Do not repeat a descriptor the tree already has, even in other words. Give up to 16, and none if the tree already says everything they share. Definitions are one sentence. Category is a branch of the tree such as Violence or Setting/Places."
+                    + (notes.Count == 0 ? string.Empty : " PlayerNotes is what the player wrote of these games, and weighs far more than anything the games merely have in common: "
+                        + "cover every content they say they liked first and most finely, even where only one game has it, and add nothing for what they only disliked."),
+                PlayerNotes = notes.Select(note => new { seeds.FirstOrDefault(x => x.Game.AppId == note.AppId)?.Game.Name, note.Liked, note.Disliked }),
                 Tree = tree.Descriptors.Select(x => new { x.Name, x.Definition }),
                 Games = seeds.Select(x => Told(x, false))
             },
@@ -133,10 +137,19 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
             {
                 Task = Revision(tree, request),
                 Request = request,
-                Tree = tree.Descriptors.Select(x => new { x.Id, x.Category, x.Name, x.Definition, IsJudgment = x.Kind == DescriptorKind.Judgment }),
+                PlayerNotes = evidence.Notes.Select(x => new { x.Name, x.Liked, x.Disliked }),
+                Tree = tree.Descriptors.Select(x => new
+                {
+                    x.Id,
+                    x.Category,
+                    x.Name,
+                    x.Definition,
+                    IsJudgment = x.Kind == DescriptorKind.Judgment,
+                    TimesLikedInNotes = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && mark.IsLiked),
+                    TimesDislikedInNotes = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && !mark.IsLiked)
+                }),
                 Trends = evidence.Trends.Select(x => new { x.Tag, Leans = x.IsLiked ? "toward" : "away", GamesWanted = x.Wanted, GamesUnwanted = x.Unwanted }),
-                PlayerGames = evidence.Games.Select(x => new { x.Name, x.Verdict, x.Summary }),
-                PlayerNotes = evidence.Notes.Select(x => new { x.Name, x.Liked, x.Disliked })
+                PlayerGames = evidence.Games.Select(x => new { x.Name, x.Verdict, x.Summary })
             },
             cancellation);
         return (answer.Changes ?? []).Select(x => new TreeChange
@@ -161,7 +174,8 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
             {
                 Task = "A player listed what they liked and disliked about a game, one aspect to a line. Turn it into marks, one for each thing they name. Give the Id of the descriptor in the tree that says it, or zero and a new descriptor if none does. "
                     + "A new descriptor is of content (what a game contains) or, where the player speaks of how well or badly the game does something, a judgment (IsJudgment), named for the quality itself, such as Tedious Item Hunting. "
-                    + "Its definition is one sentence that another game could be checked against. Liked says whether this player likes it. Make no marks for what the player did not say.",
+                    + "Its definition is one sentence that another game could be checked against. Liked says whether this player likes it. Make no marks for what the player did not say. "
+                    + "These words are the best evidence there is of the player's taste, so leave nothing they name unmarked, and where a descriptor of the tree is only near or broader, give a new one as specific as the player was.",
                 Tree = tree.Descriptors.Select(x => new { x.Id, x.Name, x.Definition, IsJudgment = x.Kind == DescriptorKind.Judgment }),
                 Game = new { game.Game.Name, game.Summary },
                 note.Liked,
@@ -192,26 +206,33 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
         string verdicts = "In PlayerGames, Verdict says how each game was received: Favorite, Love, Like, Priority and Tracked are wanted; Dislike, Hate, Dismissed and Expelled are not; Backburner is mild interest. "
             + "Trends lists the store tags their verdicts lean toward and away from.";
         string rules = " Each descriptor is a concrete thing a game contains or depicts, much more specific than a store tag, with a one sentence definition. Judgments of quality are only kept where they already exist or the player's notes or request call for them (set IsJudgment).";
+        string weighing = " PlayerNotes is what the player wrote, in their own words, of what they liked and disliked in particular games. It is by far the best evidence of their taste, "
+            + "and weighs far more than Trends and verdicts, which only say which games were wanted and not why: where they disagree, go by the notes.";
         if (tree.Descriptors.Count == 0)
         {
-            return "Make a tree of descriptors for a player's game recommendations, built from the trends in their games. " + verdicts
-                + " First work out what sets the games they want apart from those they do not, and what the wanted ones have in common that a store tag is too coarse to say. "
-                + "Then make about 150 fine-grained, factual content descriptors under categories (branches, with a slash between levels), finest along those lines, so that two games this player feels differently about are told apart. "
+            return "Make a tree of descriptors for a player's game recommendations, built from their notes and the trends in their games. " + verdicts + weighing
+                + " Start from the notes: give every thing they name, liked or disliked, a descriptor of its own that is as specific as they were (a judgment where they speak of how well something is done), "
+                + "add finer ones around each, and let these and their branches be the larger share of the tree."
+                + " Then work out what sets the games they want apart from those they do not, and what the wanted ones have in common that a store tag is too coarse to say. "
+                + "In all make about 150 fine-grained, factual content descriptors under categories (branches, with a slash between levels), finest along those lines, so that two games this player feels differently about are told apart. "
                 + "Size branches by how much of their interest they cover, and keep a smaller share for the rest (mechanics, structure, challenge, narrative, themes, setting, creatures, violence, horror, sexual content, art, sound and social play) so that unlike games can still be described."
                 + (request.Length == 0 ? string.Empty : " Also cover what Request asks for, in as much detail as it calls for.")
                 + " Every change is an Add." + rules;
         }
 
+        string noted = " TimesLikedInNotes and TimesDislikedInNotes say which descriptors the notes speak of. Never remove one of those, or merge it into a broader one.";
         string upkeep = " Split nothing without cause and keep the tree from bloating. Redefine only where the meaning should change, since games are then checked again.";
         if (request.Length == 0)
         {
-            return "Revise a tree of descriptors used for a player's game recommendations to fit the trends in their games as they are now. " + verdicts
-                + " Add fine-grained descriptors where the games show distinctions the tree misses, above all between games they want and games they do not, "
+            return "Revise a tree of descriptors used for a player's game recommendations to fit their notes and the trends in their games as they are now. " + verdicts + weighing
+                + " First add a descriptor for anything the notes name that the tree does not say as specifically as they do, and make the branches around what they speak of finer." + noted
+                + " Then add fine-grained descriptors where the games show distinctions the tree misses, above all between games they want and games they do not, "
                 + "merge descriptors that mean the same (Merge with Id and IntoId), remove ones too vague to be useful, and leave everything else alone." + upkeep + rules;
         }
 
         return "Change a tree of descriptors used for a player's game recommendations as the player asks in Request, and only so: make no change the request does not call for. "
-            + "Their games and notes are only there to help understand what is meant. " + verdicts + upkeep + rules;
+            + "Their games and notes are only there to help understand what is meant, the notes above all: where the request leaves open what to make or how finely, follow what the notes like and dislike. "
+            + verdicts + upkeep + rules;
     }
 
     private object Told(GameDossier game, bool isJudging)

@@ -54,6 +54,30 @@ public sealed class DescriptorRankerTests
     }
 
     [Fact]
+    public void WhatNotesLikeAmongWhatSeedsShareCountsForFarMore()
+    {
+        IReadOnlyDictionary<uint, double> scores = Score(
+            [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))],
+            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))],
+            [1],
+            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = true }] });
+
+        Assert.True(scores[11] > 3 * scores[10]);
+    }
+
+    [Fact]
+    public void WhatNotesDislikeElsewhereIsSoughtFarLess()
+    {
+        IReadOnlyDictionary<uint, double> scores = Score(
+            [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))],
+            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))],
+            [1],
+            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = false }] });
+
+        Assert.True(scores[10] > 3 * scores[11]);
+    }
+
+    [Fact]
     public void WhatTheUserDislikedOfASeedIsNotLookedFor()
     {
         IReadOnlyDictionary<uint, double> scores = Score(

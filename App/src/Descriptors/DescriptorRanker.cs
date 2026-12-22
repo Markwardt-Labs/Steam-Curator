@@ -21,8 +21,8 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
     // The strength from which a game counts as having a descriptor when its rarity is judged.
     private readonly double counted = 0.7;
-    private readonly double leastNoteFactor = 0.3;
-    private readonly double mostNoteFactor = 2;
+    private readonly double leastNoteFactor = 0.1;
+    private readonly double mostNoteFactor = 5;
     private readonly TagLikeness likeness = new();
 
     // How many of the appraised games most like a game speak for it, how many it takes to speak at all, and how much one must
@@ -44,13 +44,18 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
         Dictionary<int, Descriptor> known = input.Tree.Descriptors.ToDictionary(x => x.Id);
         Dictionary<int, double> rarity = Rarity(input.Descriptions.Values, known);
         Dictionary<int, double> preference = Preference(input.Notes, known);
+
+        // What the notes speak of counts for more when games are compared: what is liked is sought the harder and what is
+        // disliked the less, while either tells appraised games apart.
+        Dictionary<int, double> sought = Weigh(rarity, preference, x => x >= 0 ? 1 + (weights.NoteEmphasis * x) : 1 + x);
+        Dictionary<int, double> telling = Weigh(rarity, preference, x => 1 + (weights.NoteEmphasis * Math.Abs(x)));
         Dictionary<uint, GameNote> notes = input.Notes.ToDictionary(x => x.AppId);
         List<Dictionary<int, double>> seeds = input.Seeds
             .Select(x => Seed(x, input.Descriptions, notes, known))
             .Where(x => x.Count > 0)
             .ToList();
         Dictionary<int, double> shared = seeds.SelectMany(x => x.Keys).Distinct()
-            .ToDictionary(x => x, x => rarity.GetValueOrDefault(x, rarityFloor) * Math.Pow(seeds.Average(seed => seed.GetValueOrDefault(x)), weights.SharedPower));
+            .ToDictionary(x => x, x => sought.GetValueOrDefault(x, rarityFloor) * Math.Pow(seeds.Average(seed => seed.GetValueOrDefault(x)), weights.SharedPower));
 
         List<(RankingCandidate Candidate, Dictionary<int, double> Has, double Shared, double Nearest)> described = [];
         foreach (RankingCandidate candidate in input.Candidates)
@@ -58,7 +63,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             if (input.Descriptions.GetValueOrDefault(candidate.AppId) is GameDescription description && description.Ratings.Count > 0)
             {
                 Dictionary<int, double> has = Has(description, known);
-                described.Add((candidate, has, Covered(shared, has), Nearest(seeds, has, rarity)));
+                described.Add((candidate, has, Covered(shared, has), Nearest(seeds, has, sought)));
             }
         }
 
@@ -70,7 +75,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
         IReadOnlyList<double> alike = likeness.Measure(described.Select(x => x.Candidate.Tags).ToList(), input.SeedTags);
         Dictionary<uint, double> tagged = described.Zip(alike).DistinctBy(x => x.First.Candidate.AppId)
             .ToDictionary(x => x.First.Candidate.AppId, x => Math.Pow(weights.TagFloor + x.Second, weights.TagPower));
-        Dictionary<uint, double> taste = Taste(described.Select(x => (x.Candidate.AppId, x.Has)).DistinctBy(x => x.AppId).ToList(), input, known, rarity);
+        Dictionary<uint, double> taste = Taste(described.Select(x => (x.Candidate.AppId, x.Has)).DistinctBy(x => x.AppId).ToList(), input, known, telling);
         double mostShared = Math.Max(described.Max(x => x.Shared), double.Epsilon);
         double mostNearest = Math.Max(described.Max(x => x.Nearest), double.Epsilon);
         double mostMerit = Math.Max(input.Candidates.Max(x => x.Merit), double.Epsilon);
@@ -79,7 +84,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             x =>
             {
                 double match = seeds.Count == 0 ? 1 : ((1 - weights.NearestShare) * x.Shared / mostShared) + (weights.NearestShare * x.Nearest / mostNearest);
-                double noted = 1 + (weights.NoteWeight * x.Has.Sum(had => had.Value * preference.GetValueOrDefault(had.Key)));
+                double noted = Math.Exp(weights.NoteWeight * x.Has.Sum(had => had.Value * preference.GetValueOrDefault(had.Key)));
                 return x.Candidate.Reception * (floor + Math.Pow(match, weights.MatchPower)) * (1 + (weights.MeritShare * x.Candidate.Merit / mostMerit))
                     * Math.Clamp(noted, leastNoteFactor, mostNoteFactor) * tagged[x.Candidate.AppId]
                     * Math.Exp(weights.TasteWeight * taste.GetValueOrDefault(x.Candidate.AppId));
@@ -183,6 +188,9 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
         return counts.ToDictionary(x => x.Key, x => Math.Clamp(Math.Log((x.Value.Checked + 1.0) / (x.Value.Had + 1.0)), rarityFloor, weights.RarityLimit));
     }
+
+    private Dictionary<int, double> Weigh(Dictionary<int, double> rarity, Dictionary<int, double> preference, Func<double, double> factor)
+        => rarity.Keys.Union(preference.Keys).ToDictionary(x => x, x => rarity.GetValueOrDefault(x, rarityFloor) * factor(preference.GetValueOrDefault(x)));
 
     // What the notes say of each descriptor, from -1 to 1. One remark counts half, and more of them count for more.
     private Dictionary<int, double> Preference(IReadOnlyList<GameNote> notes, Dictionary<int, Descriptor> known)

@@ -78,7 +78,7 @@ public sealed class DescriberAiTests
 
         prompter.OnCreate = x => x.Reply(new AddedAnswer { Added = [new() { Name = "Traps", Definition = "Has traps.", Category = "Play" }] });
 
-        change = Assert.Single(await ai.Expand(PromptProvider.Claude, new(), [game], TestContext.Current.CancellationToken));
+        change = Assert.Single(await ai.Expand(PromptProvider.Claude, new(), [game], [], TestContext.Current.CancellationToken));
 
         Assert.Equal((TreeChangeKind.Add, "Traps"), (change.Kind, change.Name));
     }
@@ -100,10 +100,10 @@ public sealed class DescriberAiTests
     }
 
     [Theory]
-    [InlineData(false, "", "built from the trends", "as the player asks")]
-    [InlineData(false, "more traps", "built from the trends", "as the player asks")]
-    [InlineData(true, "", "fit the trends", "as the player asks")]
-    [InlineData(true, "more traps", "as the player asks", "fit the trends")]
+    [InlineData(false, "", "built from their notes and the trends", "as the player asks")]
+    [InlineData(false, "more traps", "built from their notes and the trends", "as the player asks")]
+    [InlineData(true, "", "fit their notes and the trends", "as the player asks")]
+    [InlineData(true, "more traps", "as the player asks", "fit their notes and the trends")]
     public async Task ATreeComesFromTrendsAndIsThenChangedByThemOrByRequestAlone(bool hasTree, string request, string asked, string notAsked)
     {
         prompter.OnCreate = x =>
@@ -119,6 +119,51 @@ public sealed class DescriberAiTests
         Assert.Contains(asked, sent, StringComparison.Ordinal);
         Assert.DoesNotContain(notAsked, sent, StringComparison.Ordinal);
         Assert.Contains("GamesWanted", sent, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "")]
+    [InlineData(true, "more traps")]
+    public async Task TheTreeIsChangedWithNotesWeighingMost(bool hasTree, string request)
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ChangeAnswer { Changes = [] });
+        };
+        TreeEvidence evidence = new()
+        {
+            Notes = [("Seven", "Cursed relics", "Escort quests")],
+            Marks = [new() { DescriptorId = 1, IsLiked = true }, new() { DescriptorId = 1, IsLiked = true }]
+        };
+
+        await ai.Revise(PromptProvider.Claude, hasTree ? new() { Descriptors = descriptors } : new(), evidence, request, TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
+        Assert.Contains("Cursed relics", sent, StringComparison.Ordinal);
+        Assert.Contains("Escort quests", sent, StringComparison.Ordinal);
+        Assert.Contains(request.Length == 0 ? "weighs far more than" : "the notes above all", sent, StringComparison.Ordinal);
+        if (hasTree)
+        {
+            Assert.Contains("\"TimesLikedInNotes\":2", sent.Replace(" ", string.Empty), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task WhatSeedsAddGoesByWhatWasWrittenOfThem()
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new AddedAnswer { Added = [] });
+        };
+
+        await ai.Expand(PromptProvider.Claude, new(), [game], [new() { AppId = 7, Liked = "Cursed relics" }], TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
+        Assert.Contains("Cursed relics", sent, StringComparison.Ordinal);
+        Assert.Contains("weighs far more", sent, StringComparison.Ordinal);
     }
 
     private List<FakePromptSession> Sessions { get; } = [];

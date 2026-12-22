@@ -308,7 +308,7 @@ public sealed class DescriptorServiceTests
     public async Task PickedSeedsAddToTheTreeOnceAndBeforeGamesAreDescribed()
     {
         test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = false } };
-        test.Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+        test.Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<GameNote>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([test.Add("Ghosts")]);
         await test.Open();
 
@@ -320,7 +320,47 @@ public sealed class DescriptorServiceTests
 
         Assert.False(Service.IsExpanding([1, 2]));
         Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
-        test.Ai.Verify(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()), Times.Once);
+        test.Ai.Verify(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<GameNote>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TrendsNeverSuggestTakingOutWhatNotesSpeakOfThoughARequestMay()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore", "Traps"),
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }]
+        };
+        List<TreeEvidence> told = [];
+        test.Ai.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((PromptProvider _, DescriptorTree _, TreeEvidence evidence, string _, CancellationToken _) => told.Add(evidence))
+            .ReturnsAsync([new() { Kind = TreeChangeKind.Remove, Id = 1 }, new() { Kind = TreeChangeKind.Remove, Id = 2 }]);
+        await test.Open();
+
+        IReadOnlyList<TreeChange> suggested = await Service.Propose(" ", TestContext.Current.CancellationToken);
+        IReadOnlyList<TreeChange> requested = await Service.Propose("drop both", TestContext.Current.CancellationToken);
+
+        Assert.Equal([2], suggested.Select(x => x.Id));
+        Assert.Equal([1, 2], requested.Select(x => x.Id));
+        Assert.Equal(1, Assert.Single(told[0].Marks).DescriptorId);
+    }
+
+    [Fact]
+    public async Task WhatPickedSeedsAddIsToldWhatWasWrittenOfThem()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Settings = new() { IsAllowed = true },
+            Notes = [new() { AppId = 1, Liked = "Ghosts", IsRead = true }, new() { AppId = 9, Liked = "Puzzles", IsRead = true }]
+        };
+        await test.Open();
+
+        Service.Expand([1, 2]);
+
+        test.Ai.Verify(
+            x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.Is<IReadOnlyList<GameNote>>(notes => notes.Count == 1 && notes[0].Liked == "Ghosts"), It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

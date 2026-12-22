@@ -325,7 +325,8 @@ Any game can be appraised, owned or not.
 
 Write one aspect to a line. Enter goes on to a new one, Backspace in an empty one or `×` deletes it, and `+ Add Aspect`
 adds one. Everything is saved as you go; `Close` or Escape closes the box. Once a descriptor tree is set up (see
-below), the AI turns what you wrote into descriptors, shown in the box, which raise or lower games that have them. It
+below), the AI turns what you wrote into descriptors, shown in the box, which strongly raise or lower games that have
+them: what you write here counts for more than anything else in making the tree and ordering games by it. It
 may also add judgments, such as tedious item hunting, which are rated from reviews. It reads them after the box is
 closed.
 
@@ -486,12 +487,13 @@ the rest:
 - `Redescribe` appears when described games have not been checked against the current tree, and checks them for only
   what is new or redefined.
 
-With no tree, `Create Tree` asks for one made from the trends in your appraisals, tracked games and dismissals, and
-your notes. Anything you write in the box is covered too. Nothing is described until you have a tree.
+With no tree, `Create Tree` asks for one made from your notes first, and then the trends in your appraisals, tracked
+games and dismissals. Anything you write in the box is covered too. Nothing is described until you have a tree.
 
 With a tree, it is changed three ways:
 
-- `Suggest From Trends` asks for what your games now call for.
+- `Suggest From Trends` asks for what your notes and games now call for. It never suggests removing a descriptor your
+  notes speak of.
 - `Suggest From Request` asks for what you wrote in the box, and nothing else.
 - `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name, category and meaning, or `Delete`. These
   are saved at once.

@@ -43,13 +43,27 @@ Judgments (how well a game does something) come only from the user's notes or re
 are only asked of games the user is looking at, and stay `Unknown` when nothing read says either way. They never
 match a seed, which is about content.
 
+## Notes come first
+
+What the user wrote of what they liked and disliked is the closest thing to their taste there is, as verdicts and tags
+only say which games were wanted and not why. So it outweighs them wherever descriptors are made or games ordered by
+them.
+
+- Making and growing the tree, the AI is told to start from the notes, give every thing they name a descriptor as
+  specific as the user was, and go by them where they disagree with the trends. It is told which descriptors the notes
+  speak of, so that it keeps them. A suggestion from trends to remove one is dropped, as a prompt alone does not ensure
+  it; a request or a hand edit may still remove it.
+- A note is read into the tree's descriptors only where one says what was written. Where one is merely near or broader,
+  a new one is added.
+- In the order, they raise and lower games, and tell games apart more (see below).
+
 ## The tree
 
 Only the user makes it: nothing is described, and picked seeds add nothing, until a tree exists. That way the first
 tree can take what the user asks for and is seen before it spends anything on games.
 
-A first tree is made from trends: the store tags the user's verdicts lean toward and away from, with how many wanted
-and unwanted games have each, every appraised, tracked and dismissed game, and the notes. Each kind of verdict is
+A first tree is made from the notes and from trends: the store tags the user's verdicts lean toward and away from, with
+how many wanted and unwanted games have each, every appraised, tracked and dismissed game. Each kind of verdict is
 capped on its own, so that none crowds out another. After that the AI is asked one of two different things. From the
 trends, it may add, merge and remove. From a request, it changes only what was asked, with the games there to explain
 what is meant. It also grows by what picked seeds share.
@@ -68,13 +82,18 @@ that pass the filters can join, when they would place among the first ten.
 A score multiplies:
 
 - Match: mostly the share of what the seeds have that the game has, each descriptor weighed by how rare it is and by
-  the square of how many seeds have it, plus the likeness to the two seeds it is closest to.
+  the square of how many seeds have it, plus the likeness to the two seeds it is closest to. A descriptor the notes
+  like counts up to three times as much, and one they dislike is sought that much less.
 - Store tag likeness to the closest seeds, cubed.
 - Taste: how the 25 appraised games most like it were enjoyed, compared with the average. It needs 20 described
-  appraised games.
-- What the notes like and dislike, the reviews, and a little of the usual score.
+  appraised games. A descriptor the notes speak of either way counts for more in that likeness.
+- What the notes like and dislike, which compounds: one remark about a thing a game is built around about doubles or
+  halves its score, and several move it up to five times up or ten times down.
+- The reviews, and a little of the usual score.
 
 ## How it was chosen
+
+How much the notes count was set by judgment, to make them lead, and not measured as the rest was.
 
 Tested on the author's library with five sets of seeds, four of two picked games and the default draw, with about
 1,100 games described and every candidate scored for how well it gives what the seeds do by an AI that saw no

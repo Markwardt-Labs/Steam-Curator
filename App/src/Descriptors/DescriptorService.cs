@@ -439,8 +439,17 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     /// <inheritdoc />
     public async Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default)
     {
-        TreeEvidence evidence = await Gather(cancellation);
-        IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, evidence, request.Trim(), cancellation);
+        request = request.Trim();
+        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks).ToList() };
+        IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, evidence, request, cancellation);
+
+        // Only the user takes out what their own notes speak of: trends alone never suggest it.
+        if (request.Length == 0)
+        {
+            HashSet<int> noted = [.. evidence.Marks.Select(x => x.DescriptorId)];
+            changes = changes.Where(x => x.Kind != TreeChangeKind.Remove || !noted.Contains(x.Id)).ToList();
+        }
+
         return Tree.Apply(changes).Made.Select((made, _) => made.Kind == TreeChangeKind.Add ? made with { Id = 0 } : made).ToList();
     }
 
@@ -822,7 +831,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             IReadOnlyList<TreeChange> added = [];
             try
             {
-                added = await ai.Expand(Settings.Provider, Tree, seeds.Where(dossiers.ContainsKey).Select(x => dossiers[x]).ToList(), cancellation);
+                added = await ai.Expand(Settings.Provider, Tree, seeds.Where(dossiers.ContainsKey).Select(x => dossiers[x]).ToList(), seeds.Select(Note).OfType<GameNote>().ToList(), cancellation);
             }
             catch (AiRefusedException)
             {

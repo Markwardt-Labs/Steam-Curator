@@ -21,8 +21,11 @@ internal sealed record RankingWeights
     /// <summary>Gets how much what the order was without descriptors still counts.</summary>
     public double MeritShare { get; init; } = 0.3;
 
-    /// <summary>Gets how much what the user's notes like and dislike counts.</summary>
-    public double NoteWeight { get; init; } = 0.4;
+    /// <summary>Gets how strongly what the user's notes like and dislike raises and lowers the games that have it.</summary>
+    public double NoteWeight { get; init; } = 1.5;
+
+    /// <summary>Gets how much more a descriptor the notes speak of counts when games are compared.</summary>
+    public double NoteEmphasis { get; init; } = 2;
 
     /// <summary>Gets how much being like the seeds by store tags counts.</summary>
     public double TagPower { get; init; } = 3;
