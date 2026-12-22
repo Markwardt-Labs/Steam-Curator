@@ -225,7 +225,7 @@ public sealed class LibraryViewModelTests
         await library.Searching;
         await library.Games[0].AppraiseCommand.ExecuteAsync(Appraisal.Hate);
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         library.ShowCommand.Execute(GameList.All);
 
         Assert.Equal(["Gamma", "Delta"], Names());
@@ -597,7 +597,7 @@ public sealed class LibraryViewModelTests
         Assert.True(library.AreFiltersOpen);
 
         library.ToggleFiltersCommand.Execute(null);
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.False(library.AreFiltersOpen);
 
@@ -739,6 +739,79 @@ public sealed class LibraryViewModelTests
         Assert.Equal("Like", library.Games[0].AppraisalText);
         Assert.True(library.Games[0].AppraiseCommand.CanExecute(null));
         Assert.True(library.Recommendations.FindCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task TheBreadcrumbNamesTheScreensLeadingToAGamesInformation()
+    {
+        await OpenLibrary(Owned(1, "Alpha", 1));
+        Assert.Equal("Curator", library.Breadcrumb);
+        Assert.False(library.CanGoBack);
+        IGameEntry game = library.Games[0];
+
+        library.ShowCommand.Execute(GameList.Recommended);
+        game.OpenCommand.Execute(null);
+
+        Assert.Equal("Curator > Recommend > Alpha", library.Breadcrumb);
+        library.BackCommand.Execute(null);
+        Assert.Equal("Curator > Recommend", library.Breadcrumb);
+        Assert.Null(library.Details);
+        library.BackCommand.Execute(null);
+        Assert.Equal("Curator", library.Breadcrumb);
+        Assert.False(library.CanGoBack);
+    }
+
+    [Fact]
+    public async Task GoingBackFromAGameOfTheGamesListReturnsThere()
+    {
+        await OpenLibrary(Owned(1, "Alpha", 1));
+        library.Games[0].OpenCommand.Execute(null);
+        Assert.Equal("Curator > Alpha", library.Breadcrumb);
+        Assert.True(library.CanGoBack);
+
+        library.BackCommand.Execute(null);
+
+        Assert.True(library.IsBrowsing);
+        Assert.Equal("Curator", library.Breadcrumb);
+    }
+
+    [Theory]
+    [InlineData("Taste")]
+    [InlineData("Settings")]
+    public async Task TheScreensOfTheAccountMenuLeadBackToTheGames(string screen)
+    {
+        await OpenLibrary(Owned(1, "Alpha", 1));
+        library.ShowCommand.Execute(GameList.Recommended);
+        List<string?> changed = [];
+        library.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        (screen == "Taste" ? library.ShowTasteCommand : library.ShowSettingsCommand).Execute(null);
+
+        Assert.Equal($"Curator > {screen}", library.Breadcrumb);
+        Assert.Equal(screen == "Settings", library.IsSettingsShown);
+        Assert.False(library.IsBrowsing);
+        Assert.True(library.CanGoBack);
+        Assert.Contains(nameof(library.Breadcrumb), changed);
+
+        library.BackCommand.Execute(null);
+
+        Assert.True(library.IsBrowsing);
+        Assert.False(library.IsSettingsShown);
+        Assert.Null(library.Taste);
+        Assert.Equal(GameList.All, library.List);
+        Assert.False(library.CanGoBack);
+    }
+
+    [Fact]
+    public async Task ClosingLeavesTheSettings()
+    {
+        await OpenLibrary(Owned(1, "Alpha", 1));
+        library.ShowSettingsCommand.Execute(null);
+
+        library.Close();
+
+        Assert.False(library.IsSettingsShown);
+        Assert.Equal("Curator", library.Breadcrumb);
     }
 
     private Task Open(params OwnedGame[] games)

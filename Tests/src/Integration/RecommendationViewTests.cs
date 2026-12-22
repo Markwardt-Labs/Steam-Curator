@@ -56,7 +56,8 @@ public sealed class RecommendationViewTests
 
         test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Favorite, It.IsAny<CancellationToken>()));
 
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
         Assert.False(Lists().FindControl<CardPageView>("ListPage")!.IsEffectivelyVisible);
         Click(Lists().FindControl<Button>("RunButton")!);
 
@@ -89,7 +90,8 @@ public sealed class RecommendationViewTests
         window.Show();
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
         Click(Lists().FindControl<Button>("RunButton")!);
 
         Button card = Lists().FindControl<RecommendationsView>("RecommendationsPage")!

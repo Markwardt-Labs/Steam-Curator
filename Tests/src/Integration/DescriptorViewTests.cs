@@ -64,7 +64,7 @@ public sealed class DescriptorViewTests
 
         Assert.Equal(["Ghosts", "Traps"], test.Descriptors.Tree.Descriptors.Select(x => x.Name));
 
-        Click(screen.FindControl<Button>("TasteBackButton")!);
+        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("BackButton")!);
 
         Assert.Null(library.Taste);
         Assert.True(library.IsBrowsing);

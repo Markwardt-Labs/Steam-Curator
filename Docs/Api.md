@@ -22,7 +22,10 @@ hands each `IGameEntry` what applies to it, and `IGameActions.Steam` puts an ent
 and `IAppraisalStore`, `IViewStore` and `ICustomTagStore` what never leaves the machine. `IEarlierFiles` reads what
 earlier versions saved, to be brought in.
 
-`IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it. Each game has one
+`IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it, including which screen
+that is: the title bar shows its `Breadcrumb` and goes back with its `BackCommand`, so screens have no title or way back
+of their own. `Taste` and `Settings` are only ever opened over the games, and a game's information over the list it is
+in. Each game has one
 `IGameEntry` shared by every list, so a change shows everywhere at once. A grid is an `ICardPage` of
 `IGameCard`s, one for each game loaded into it, with an `ICardRows` saying how many that is and `IsDetailed` whether
 its cards are detailed or posters; the games and the recommendations each have their own. The filters of the games are

@@ -642,7 +642,7 @@ public sealed class FilterViewsTests
         test.Defaults = Own();
         await Open();
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         library.IsDetailed = false;
 
         Assert.False(Views.IsChanged);
@@ -656,7 +656,7 @@ public sealed class FilterViewsTests
     {
         await Open();
         Views.SaveAsCommand.Execute(null);
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         Assert.Null(Views.Prompt);
 
         Views.SaveAsCommand.Execute(null);

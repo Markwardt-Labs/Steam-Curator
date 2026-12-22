@@ -300,14 +300,14 @@ public sealed class OwnershipFilteringTests
     }
 
     [Fact]
-    public async Task RecommendTogglesBetweenTheRecommendationsAndTheGames()
+    public async Task GoingBackFromTheRecommendationsReturnsToTheGames()
     {
         await Open();
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         Assert.True(library.IsRecommendedList);
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.BackCommand.Execute(null);
         Assert.Equal(GameList.All, library.List);
     }
 
@@ -317,10 +317,10 @@ public sealed class OwnershipFilteringTests
         await Open();
         library.Show(GameOwnership.Owned);
         IGameEntry game = library.Games[0];
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         game.OpenCommand.Execute(null);
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.BackCommand.Execute(null);
 
         Assert.True(library.IsRecommendedList);
         Assert.True(library.IsBrowsing);

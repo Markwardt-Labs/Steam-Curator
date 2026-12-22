@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.SettingsView"
+             x:ClassModifier="internal"
+             x:DataType="app:ILibraryViewModel">
+  <Border Background="{DynamicResource PageBrush}" Padding="16,12">
+    <StackPanel Spacing="8">
+      <ToggleSwitch Name="OpensOnDetailsToggle" AutomationProperties.Name="Open Games On Details" OnContent="Open Games On Details"
+                    OffContent="Open Games On Details" IsChecked="{Binding OpensOnDetails, Mode=TwoWay}" />
+    </StackPanel>
+  </Border>
+</UserControl>

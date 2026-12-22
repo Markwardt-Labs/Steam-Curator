@@ -4,8 +4,12 @@
 
 The app opens maximized and draws its own title bar. Drag it to move the window, double click it to maximize or restore, and use
 the buttons at its right end to minimize, maximize or close. Drag any edge or corner to resize. Once you are signed
-in it also holds `Recommend` and your account name, which opens a menu. Its middle shows what is being loaded or
-searched for in the background, while anything is.
+in it also holds your account name, which opens a menu. Its middle shows what is being loaded or searched for in the
+background, while anything is.
+
+At its left is where you are: `Curator` on the games, followed on any other screen by the way there, such as
+`Curator > Recommend`, `Curator > Settings` or `Curator > Recommend >` a game's name. The arrow beside it goes back one
+screen. `Recommend`, `Taste` and `Settings`, in the menu under your account name, always lead straight back to the games.
 
 ## Signing in
 
@@ -244,10 +248,10 @@ read, the app says why and disables the dropdown and buttons.
 
 ## Game information
 
-Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
-in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
+Click a game's card to open its information screen, which fills the window's width. Going back returns to your place
+in the grid. A bar along the top, which stays in place as the page scrolls, holds the rating and the buttons
 `Appraise`, `Track` and `Open Store Page`. Under the bar are two tabs, and every game's screen opens on `Overview`,
-at the top, unless `Open Games On Details` is checked in the menu under your account name, when it opens on `Details`.
+at the top, unless `Open Games On Details` is on in `Settings`, when it opens on `Details`.
 The choice is kept for the account, and changing it leaves a screen already open as it is. Switching tabs returns to the top.
 
 - `Overview` has the videos and screenshots on the left, and the banner, summary and facts on the right: release
@@ -267,7 +271,7 @@ a client, none of it is shown. The app reads Steam's files every few seconds, so
 without reopening anything.
 
 - `Installed` under `Status` shows the games installed, and the `Size On Disk` sort orders them by the space they take.
-- A game of your library has `Play` when installed and `Install` when not, on its information screen's top bar and in its card
+- A game of your library has `Play` when installed and `Install` when not, on the bar of its information screen and in its card
   menu. Neither works from a game you do not own.
 - A `Steam` menu, on the same bar and in the card menu, holds `Uninstall` and `Verify Files` for an installed game,
   `Open Install Folder`, `Open Proton Prefix` where the game has one, and `Show In Library`, `Game Properties`, `Open Store
@@ -397,11 +401,10 @@ them in place. If they cannot be read, the app says why and disables changing ta
 
 ## Recommendations
 
-Press `Recommend` in the title bar, choose any filters, and press `Run` at the top of the sidebar. Games like
+Choose `Recommend` from the menu under your account name, choose any filters, and press `Run` at the top of the sidebar. Games like
 a set of those you appraised `Like` or higher, and of games with the tags you like best, are shown as cards, the ones
 you are likeliest to enjoy first, each naming the games it is similar to or that it has tags you like, more of them
-loading as you scroll, as with the games. Press `Recommend` again
-to return to the games.
+loading as you scroll, as with the games.
 
 Once descriptors are set up (see below), the suggestions show at once and their games are described meanwhile, up to
 the first 300. A bar above them says how far that has got, and `Update Order` then puts them in the order the
@@ -541,6 +544,12 @@ is.
 If Steam refuses the wishlist change, the game keeps the tracking it had and a message says so. The choice and
 button are disabled until Steam has accepted the sign in, and when your wishlist and ignored games or your tracked
 games have never been read.
+
+## Settings
+
+Choose `Settings` from the menu under your account name. Settings are kept for the account.
+
+- `Open Games On Details` opens a game's information screen on its `Details` tab rather than `Overview`.
 
 ## Refreshing
 

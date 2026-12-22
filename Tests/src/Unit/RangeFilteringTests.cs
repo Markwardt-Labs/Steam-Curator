@@ -149,7 +149,7 @@ public sealed class RangeFilteringTests
         await library.RefreshCommand.ExecuteAsync(null);
         Assert.Equal(["Beta"], Names());
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         library.ShowCommand.Execute(GameList.All);
         Assert.Empty(library.Games);
     }

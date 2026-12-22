@@ -75,8 +75,17 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets or sets whether a game's information screen opens on its details tab rather than its overview. It is kept for the account.</summary>
     bool OpensOnDetails { get; set; }
 
-    /// <summary>Gets whether a list is shown, rather than an information screen.</summary>
+    /// <summary>Gets whether the settings screen is shown.</summary>
+    bool IsSettingsShown { get; }
+
+    /// <summary>Gets whether a list is shown, rather than another screen over it.</summary>
     bool IsBrowsing { get; }
+
+    /// <summary>Gets the names of the screens that lead to the one shown, from the games on, which the title bar shows.</summary>
+    string Breadcrumb { get; }
+
+    /// <summary>Gets whether a screen other than the games is shown.</summary>
+    bool CanGoBack { get; }
 
     /// <summary>Gets the latest search of the store, completed when none is under way.</summary>
     Task Searching { get; }
@@ -87,8 +96,8 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the command that shows a list.</summary>
     IRelayCommand<GameList> ShowCommand { get; }
 
-    /// <summary>Gets the command that shows the recommendations, or returns to the games from them.</summary>
-    IRelayCommand ToggleRecommendationsCommand { get; }
+    /// <summary>Gets the command that goes back one screen: from a game's information to its list, and otherwise to the games.</summary>
+    IRelayCommand BackCommand { get; }
 
     /// <summary>Gets the command that rereads the owned, wishlisted and ignored games, changing the lists as answers arrive.</summary>
     IAsyncRelayCommand RefreshCommand { get; }
@@ -101,6 +110,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
 
     /// <summary>Gets the command that opens the screen where descriptors are set up.</summary>
     IRelayCommand ShowTasteCommand { get; }
+
+    /// <summary>Gets the command that opens the settings screen.</summary>
+    IRelayCommand ShowSettingsCommand { get; }
 
     /// <summary>Starts showing an account: what was last read of it at once, then what Steam answers as it arrives.</summary>
     /// <param name="session">The session, used to read from Steam.</param>
@@ -265,7 +277,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Discount.Changed += Apply;
         ToggleFiltersCommand = new RelayCommand(() => AreFiltersOpen = !AreFiltersOpen);
         ShowCommand = new RelayCommand<GameList>(Show);
-        ToggleRecommendationsCommand = new RelayCommand(() => Show(IsRecommendedList && IsBrowsing ? GameList.All : GameList.Recommended));
+        BackCommand = new RelayCommand(() => Show(Details is null ? GameList.All : List));
         RefreshCommand = new AsyncRelayCommand(Refresh);
         RetryCommand = new RelayCommand(Retry);
         Page = new CardPage(store, cardImages, cardCache);
@@ -279,6 +291,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Page.Rows.EndReached += More;
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         ShowTasteCommand = new RelayCommand(ShowTaste);
+        ShowSettingsCommand = new RelayCommand(ShowSettings);
         Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors);
         Recommendations.PropertyChanged += OnRecommending;
         Recommendations.Filters.Changed += CountFilters;
@@ -292,6 +305,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Breadcrumb), nameof(CanGoBack))]
     public partial GameList List { get; private set; }
 
     /// <inheritdoc />
@@ -427,18 +441,33 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBrowsing))]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing), nameof(Breadcrumb), nameof(CanGoBack))]
     public partial IGameDetails? Details { get; private set; }
 
     /// <inheritdoc />
     public IFilterViews Views { get; }
 
     /// <inheritdoc />
-    public bool IsBrowsing => Details is null && Taste is null;
+    public bool IsBrowsing => Details is null && Taste is null && !IsSettingsShown;
 
     /// <inheritdoc />
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBrowsing))]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing), nameof(Breadcrumb), nameof(CanGoBack))]
+    public partial bool IsSettingsShown { get; private set; }
+
+    /// <inheritdoc />
+    public string Breadcrumb
+        => string.Join(
+            " > ",
+            new[] { "Curator", IsRecommendedList ? "Recommend" : null, Taste is null ? null : "Taste", IsSettingsShown ? "Settings" : null, Details?.Entry.Name }
+                .OfType<string>());
+
+    /// <inheritdoc />
+    public bool CanGoBack => IsRecommendedList || !IsBrowsing;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing), nameof(Breadcrumb), nameof(CanGoBack))]
     public partial IDescriptorScreen? Taste { get; private set; }
 
     /// <inheritdoc />
@@ -451,7 +480,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IRelayCommand<GameList> ShowCommand { get; }
 
     /// <inheritdoc />
-    public IRelayCommand ToggleRecommendationsCommand { get; }
+    public IRelayCommand BackCommand { get; }
 
     /// <inheritdoc />
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -464,6 +493,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public IRelayCommand ShowTasteCommand { get; }
+
+    /// <inheritdoc />
+    public IRelayCommand ShowSettingsCommand { get; }
 
     // Kept apart so that a search ending does not hide that a refresh is still under way, and the other way round.
     [ObservableProperty]
@@ -536,6 +568,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         search.Cancel();
         CloseDetails();
         CloseTaste();
+        IsSettingsShown = false;
         descriptors.Close();
         Page.Reset();
         entries.Clear();
@@ -1022,7 +1055,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details.Cancel();
         details = new();
         IGameDetails? previous = Details;
-        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails, ExpectPurchase, new NoteEditor(descriptors, entry.AppId));
+        Details = new GameDetails(entry, store, images, Tags, videos, country, ExpectPurchase, new NoteEditor(descriptors, entry.AppId));
         _ = Want([entry.AppId], QueuePriority.Opened);
         if (OpensOnDetails)
         {
@@ -1407,13 +1440,17 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private IReadOnlyList<int> DescriptorsOf(uint appId)
         => descriptors.Descriptions.TryGetValue(appId, out GameDescription? description) ? description.Present() : [];
 
+    // These screens are reached from the games alone, so that going back from them always returns there.
     private void ShowTaste()
     {
-        Views.Dismiss();
-        TagEditor.Dismiss();
-        CloseDetails();
-        CloseTaste();
-        Taste = new DescriptorScreen(descriptors, CloseTaste);
+        Show(GameList.All);
+        Taste = new DescriptorScreen(descriptors);
+    }
+
+    private void ShowSettings()
+    {
+        Show(GameList.All);
+        IsSettingsShown = true;
     }
 
     private void CloseTaste()
@@ -1943,6 +1980,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         TagEditor.Dismiss();
         CloseDetails();
         CloseTaste();
+        IsSettingsShown = false;
         if (List == list)
         {
             return;

@@ -78,7 +78,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void TheTitleBarHoldsRecommendAndTheAccountNameAndThereAreNoTabs()
+    public void TheTitleBarHoldsTheNameAndTheAccountNameAndThereAreNoTabs()
     {
         Open();
         TitleBar caption = window.FindControl<TitleBar>("Caption")!;
@@ -87,15 +87,16 @@ public sealed class LibraryViewTests
         {
             window.Width = width;
             Dispatcher.UIThread.RunJobs();
-            Button recommend = Find<Button>("RecommendButton");
+            TextBlock name = Find<TextBlock>("BreadcrumbText");
             Button account = Find<Button>("AccountButton");
             Button minimize = Find<Button>("MinimizeButton");
 
-            Assert.True(recommend.IsEffectivelyVisible && account.IsEffectivelyVisible);
-            Assert.Equal("Recommend", recommend.Content);
-            Assert.True(Right(recommend) <= Left(account) + 1);
+            Assert.True(name.IsEffectivelyVisible && account.IsEffectivelyVisible);
+            Assert.Equal("Curator", name.Text);
+            Assert.False(Find<Button>("BackButton").IsEffectivelyVisible);
+            Assert.True(Right(name) <= Left(account) + 1);
             Assert.True(Right(account) <= Left(minimize));
-            Assert.All(new[] { recommend, account }, x => Assert.True(x.Bounds.Height <= caption.Bounds.Height));
+            Assert.True(account.Bounds.Height <= caption.Bounds.Height);
             Assert.InRange(caption.Bounds.Height, 1, 34);
 
             // The games come straight under the title bar.
@@ -117,20 +118,72 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RecommendShowsTheRecommendationsAndPressedAgainReturnsToTheGames()
+    public void RecommendShowsTheRecommendationsAndTheBackArrowReturnsToTheGames()
     {
         Open();
-        Button recommend = Find<Button>("RecommendButton");
+        TextBlock name = Find<TextBlock>("BreadcrumbText");
+        double start = name.TranslatePoint(default, window)!.Value.X;
 
-        Click(recommend);
+        Recommend();
+
         Assert.Equal(GameList.Recommended, library.List);
-        Assert.Contains("active", recommend.Classes);
+        Assert.Equal("Curator > Recommend", name.Text);
         Assert.True(Find<Button>("RunButton").IsEffectivelyVisible);
+        Button back = Find<Button>("BackButton");
+        Assert.True(back.IsEffectivelyVisible);
+        Assert.True(back.TranslatePoint(new(back.Bounds.Width, 0), window)!.Value.X <= start);
+        Assert.Equal(start, name.TranslatePoint(default, window)!.Value.X);
 
-        Click(recommend);
+        Click(back);
+
         Assert.Equal(GameList.All, library.List);
-        Assert.DoesNotContain("active", recommend.Classes);
+        Assert.Equal("Curator", name.Text);
+        Assert.False(back.IsEffectivelyVisible);
+        Assert.Equal(start, name.TranslatePoint(default, window)!.Value.X);
         Assert.False(Find<Button>("RunButton").IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheBreadcrumbAndTheBackArrowFollowAGameOpenedFromTheRecommendations()
+    {
+        Open();
+        IGameEntry game = library.Games[0];
+        Recommend();
+
+        game.OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal($"Curator > Recommend > {game.Name}", Find<TextBlock>("BreadcrumbText").Text);
+
+        Click(Find<Button>("BackButton"));
+        Assert.Equal("Curator > Recommend", Find<TextBlock>("BreadcrumbText").Text);
+        Assert.True(Find<RecommendationsView>("RecommendationsPage").IsEffectivelyVisible);
+
+        Click(Find<Button>("BackButton"));
+        Assert.Equal("Curator", Find<TextBlock>("BreadcrumbText").Text);
+        Assert.True(Games().IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ALongBreadcrumbIsCutShortOnlyWhereTheWindowHasNoRoomForIt()
+    {
+        string longName = string.Join(' ', Enumerable.Repeat("Alpha", 30));
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 999, Name = longName }));
+        window.Width = 3000;
+        Open();
+        library.Games[0].OpenCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        TextBlock name = Find<TextBlock>("BreadcrumbText");
+        double whole = name.Bounds.Width;
+
+        window.Width = 1000;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(whole > 600);
+        Assert.True(name.Bounds.Width < whole);
+        Assert.True(name.TranslatePoint(new(name.Bounds.Width, 0), window)!.Value.X <= Find<Button>("AccountButton").TranslatePoint(default, window)!.Value.X);
         window.Close();
     }
 
@@ -144,7 +197,7 @@ public sealed class LibraryViewTests
 
         Assert.Equal(top, Top(Games()));
 
-        Click(Find<Button>("RecommendButton"));
+        Recommend();
         Assert.Equal(top, Top(Find<Button>("RunButton")));
         Assert.Equal(top, Top(Find<RecommendationsView>("RecommendationsPage")));
         Assert.DoesNotContain(Texts(Find<Grid>("Browser")), x => x is "All games" or "Your games" or "Recommended for you" or "← Back");
@@ -159,7 +212,7 @@ public sealed class LibraryViewTests
         library.Tags.Choices.Single(x => x.Name == "Action").IncludeCommand.Execute(null);
         Control[] gamesOnly = [Find<ViewBarView>("ViewBar"), Find<TextBox>("FilterBox"), Find<FilterPanelView>("Filters")];
 
-        Click(Find<Button>("RecommendButton"));
+        Recommend();
 
         Button run = Find<Button>("RunButton");
         RecommendationFiltersView filters = Find<RecommendationFiltersView>("RecommendationFilters");
@@ -197,7 +250,7 @@ public sealed class LibraryViewTests
         Assert.Equal(2, library.ChosenFilterCount);
         Click(Find<Button>("ShowFiltersButton"));
 
-        Click(Find<Button>("RecommendButton"));
+        Click(Find<Button>("BackButton"));
 
         Assert.All(gamesOnly, x => Assert.True(x.IsEffectivelyVisible));
         Assert.False(run.IsEffectivelyVisible);
@@ -219,44 +272,48 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Open Games On Details", "Taste", "Sign Out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Recommend", "Taste", "Settings", "Sign Out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
-        Assert.Equal(MenuItemToggleType.CheckBox, items[1].ToggleType);
-        Assert.False(items[1].IsChecked);
 
         test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[3]);
+        Choose(items[4]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
         Assert.False(account.IsEffectivelyVisible);
-        Assert.False(Find<Button>("RecommendButton").IsEffectivelyVisible);
+        Assert.Equal("Curator", Find<TextBlock>("BreadcrumbText").Text);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void TheAccountOptionsToggleWhichTabAGameOpensOn()
+    public void TheSettingsScreenTogglesWhichTabAGameOpensOn()
     {
         Open();
-        Button account = Find<Button>("AccountButton");
-        Click(account);
-        MenuItem item = Assert.IsType<MenuFlyout>(account.Flyout).Items.OfType<MenuItem>().Single(x => x.Name == "OpensOnDetailsItem");
+        ChooseFromAccount("SettingsItem");
 
-        item.IsChecked = true;
-        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Curator > Settings", Find<TextBlock>("BreadcrumbText").Text);
+        Assert.False(Games().IsEffectivelyVisible);
+        ToggleSwitch toggle = Find<LibraryView>("Lists").FindControl<SettingsView>("SettingsPage")!.FindControl<ToggleSwitch>("OpensOnDetailsToggle")!;
+        Assert.True(toggle.IsEffectivelyVisible);
+        Assert.False(toggle.IsChecked);
+
+        Click(toggle);
 
         Assert.True(library.OpensOnDetails);
         Assert.True(test.Preferences.OpensOnDetails);
+        Click(Find<Button>("BackButton"));
+        Assert.True(Games().IsEffectivelyVisible);
+        Assert.False(toggle.IsEffectivelyVisible);
         library.Games[0].OpenCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
         Assert.True(library.Details!.IsDetailsShown);
         Assert.Contains("active", Find<LibraryView>("Lists").FindControl<DetailsView>("DetailsPage")!.FindControl<Button>("DetailsTab")!.Classes);
 
-        item.IsChecked = false;
-        Dispatcher.UIThread.RunJobs();
+        ChooseFromAccount("SettingsItem");
+        Click(toggle);
 
         Assert.False(library.OpensOnDetails);
         window.Close();
@@ -373,7 +430,7 @@ public sealed class LibraryViewTests
         Assert.Equal(["Alpha", "Beta", "Filler 01"], library.Games.Take(3).Select(x => x.Name));
         Assert.Contains("active", choices[5].Classes);
 
-        Click(Find<Button>("RecommendButton"));
+        Recommend();
         Assert.False(filters.FindControl<Expander>("SortSection")!.IsEffectivelyVisible);
         window.Close();
     }
@@ -415,7 +472,7 @@ public sealed class LibraryViewTests
     public void ClearUnderRunAppearsOnceRecommendationsHaveRunAndForgetsThem()
     {
         Open();
-        Click(Find<Button>("RecommendButton"));
+        Recommend();
         Button run = Find<Button>("RunButton");
         Button clear = Find<Button>("ClearButton");
         Assert.False(clear.IsEffectivelyVisible);
@@ -440,7 +497,7 @@ public sealed class LibraryViewTests
     public void TheRecommendationSidebarHasTheRangeSectionsWithShortcutsAndTypedBounds()
     {
         Open();
-        Click(Find<Button>("RecommendButton"));
+        Recommend();
         RecommendationFiltersView filters = Find<RecommendationFiltersView>("RecommendationFilters");
         IRecommendationFilters chosen = library.Recommendations.Filters;
 
@@ -468,7 +525,7 @@ public sealed class LibraryViewTests
         Assert.Contains("invalid", filters.FindControl<TextBox>("RatingMinimumBox")!.Classes);
         Assert.Equal(2, library.ChosenFilterCount);
 
-        Click(Find<Button>("RecommendButton"));
+        Click(Find<Button>("BackButton"));
 
         Assert.False(library.Rating.IsActive);
         Assert.False(library.ReviewCount.IsActive);
@@ -1009,7 +1066,7 @@ public sealed class LibraryViewTests
         Assert.Contains(Texts(details), x => x == "A fine game");
         Assert.False(Games().IsEffectivelyVisible);
 
-        Click(details.FindControl<Button>("BackButton")!);
+        Click(Find<Button>("BackButton"));
 
         Assert.True(Games().IsEffectivelyVisible);
         Assert.Equal(loaded, library.Page.Cards.Count);
@@ -1380,6 +1437,20 @@ public sealed class LibraryViewTests
     private void Show(GameOwnership ownership)
     {
         library.Show(ownership);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Recommend()
+        => ChooseFromAccount("RecommendItem");
+
+    // The menu is opened first, as its items are bound only once it has been.
+    private void ChooseFromAccount(string item)
+    {
+        Button account = Find<Button>("AccountButton");
+        Click(account);
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
+        Choose(menu.Items.OfType<MenuItem>().Single(x => x.Name == item));
+        menu.Hide();
         Dispatcher.UIThread.RunJobs();
     }
 

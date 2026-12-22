@@ -220,14 +220,13 @@ public sealed class MediaViewerTests
         ScrollViewer scroller = View<ScrollViewer>(details, "Scroller");
         List<Button> buttons =
         [
-            View<Button>(details, "BackButton"),
             View<AppraisalButton>(details, "DetailsAppraisal").FindControl<Button>("Choose")!,
             View<TrackingButton>(details, "DetailsTracking").FindControl<Button>("Choose")!,
             View<Button>(details, "StorePageButton")
         ];
         buttons = [.. buttons.Where(x => x.IsEffectivelyVisible)];
 
-        Assert.True(buttons.Count >= 4);
+        Assert.True(buttons.Count >= 3);
         Assert.Single(buttons.Select(x => x.Bounds.Height).Distinct());
         Assert.Single(buttons.Select(x => Math.Round(x.TranslatePoint(default, details)!.Value.Y)).Distinct());
         Assert.All(buttons, x => Assert.DoesNotContain(scroller, x.GetVisualAncestors()));
@@ -296,7 +295,7 @@ public sealed class MediaViewerTests
     private void Click(string name)
     {
         Dispatcher.UIThread.RunJobs();
-        ClickOn(name == "BackButton" ? View<Button>(Details(), name) : Media<Button>(name));
+        ClickOn(name == "BackButton" ? window.FindControl<TitleBar>("Caption")!.FindControl<Button>(name)! : Media<Button>(name));
     }
 
     private void ClickOn(Control control)

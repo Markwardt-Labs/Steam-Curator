@@ -66,9 +66,6 @@ internal interface IDescriptorScreen : INotifyPropertyChanged
     /// <summary>Raised with a branch to bring into sight.</summary>
     event Action<DescriptorBranch>? Revealed;
 
-    /// <summary>Gets the command that leaves the screen.</summary>
-    IRelayCommand BackCommand { get; }
-
     /// <summary>Gets the command that asks for a tree made from the trends in the user's games and anything asked for.</summary>
     IAsyncRelayCommand CreateCommand { get; }
 
@@ -110,11 +107,9 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
 
     /// <summary>Initializes a new instance of the <see cref="DescriptorScreen"/> class.</summary>
     /// <param name="descriptors">Keeps the tree and describes games.</param>
-    /// <param name="close">Leaves the screen.</param>
-    public DescriptorScreen(IDescriptorService descriptors, Action close)
+    public DescriptorScreen(IDescriptorService descriptors)
     {
         this.descriptors = descriptors;
-        BackCommand = new RelayCommand(close);
         CreateCommand = new AsyncRelayCommand(cancellation => Propose(Request, cancellation), () => CanAsk && !HasTree);
         TrendsCommand = new AsyncRelayCommand(cancellation => Propose(string.Empty, cancellation), () => CanAsk && HasTree);
         RequestCommand = new AsyncRelayCommand(cancellation => Propose(Request, cancellation), () => CanAsk && HasTree && !string.IsNullOrWhiteSpace(Request));
@@ -217,9 +212,6 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsCreating), nameof(IsRevising))]
     public partial IDescriptorForm? Form { get; private set; }
-
-    /// <inheritdoc />
-    public IRelayCommand BackCommand { get; }
 
     /// <inheritdoc />
     public IAsyncRelayCommand CreateCommand { get; }

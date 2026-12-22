@@ -53,12 +53,6 @@
   </UserControl.Styles>
 
   <DockPanel Background="{DynamicResource PageBrush}">
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="16,10,16,10">
-      <Button Name="TasteBackButton" Classes="action" Content="← Back" Command="{Binding BackCommand}" />
-      <TextBlock Grid.Column="1" Text="Taste" FontSize="26" Foreground="White" VerticalAlignment="Center" />
-    </Grid>
-    <Border DockPanel.Dock="Top" Classes="rule" />
-
     <Grid ColumnDefinitions="320,*" ColumnSpacing="14">
       <Border Name="TasteSidebar" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource FrameBrush}" BorderThickness="0,0,1,0" Padding="14">
         <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">

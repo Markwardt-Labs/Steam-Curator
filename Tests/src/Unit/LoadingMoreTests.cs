@@ -35,7 +35,7 @@ public sealed class LoadingMoreTests
         List<string?> changed = [];
         library.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
 
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
 
         Assert.True(library.IsDetailed);
         Assert.Contains(nameof(library.IsDetailed), changed);
@@ -210,7 +210,7 @@ public sealed class LoadingMoreTests
 
         Assert.Equal(Ids(11, 48), Shown());
         Assert.Equal(2, Searches());
-        library.ToggleRecommendationsCommand.Execute(null);
+        library.ShowCommand.Execute(GameList.Recommended);
         ReachEnd();
         library.ShowCommand.Execute(GameList.All);
         Assert.Equal(Ids(11, 24), Shown());

@@ -5,16 +5,12 @@
              x:ClassModifier="internal"
              x:DataType="app:IGameDetails">
   <DockPanel>
-    <!-- Outside the scrolling page, so that the way back and what can be done to the game are always at hand. -->
-    <Grid Name="Header" DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="16,10,16,10">
-      <Button Name="BackButton" Classes="action" Content="← Back" Command="{Binding BackCommand}" />
+    <!-- Outside the scrolling page, so that what can be done to the game is always at hand. -->
+    <Grid Name="Header" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,10,16,10">
+      <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
+                 VerticalAlignment="Center" />
 
-      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-        <TextBlock Name="DetailsTitle" Text="{Binding Entry.Name}" FontSize="26" Foreground="White" TextWrapping="Wrap" />
-        <TextBlock Name="DetailsRating" Text="{Binding RatingText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
-      </StackPanel>
-
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Button Name="LaunchButton" Classes="action" Content="{Binding Entry.LaunchText}" Command="{Binding Entry.LaunchCommand}"
                 IsVisible="{Binding Entry.CanLaunch}" />
         <Button Name="SteamMenuButton" Classes="action" Content="Steam" IsVisible="{Binding Entry.CanUseSteam}" ToolTip.Tip="Do more with it in Steam">

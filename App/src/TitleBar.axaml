@@ -6,8 +6,18 @@
              x:DataType="app:IMainViewModel">
   <!-- The background makes the empty space take the pointer, so the window can be dragged by it. -->
   <app:CenteringPanel x:Name="Bar" Height="32" Background="{DynamicResource ChromeBrush}">
-    <TextBlock Text="STEAM CURATOR" Margin="12,0" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" LetterSpacing="2"
-               Foreground="{DynamicResource TextBrush}" IsHitTestVisible="False" />
+    <DockPanel>
+      <!-- Keeps its width while there is nowhere to go back to, so that the name beside it stays put. -->
+      <Panel Name="BackArea" DockPanel.Dock="Left" Width="46">
+        <Button Name="BackButton" Classes="caption" ToolTip.Tip="Back" AutomationProperties.Name="Back" Command="{Binding Library.BackCommand}"
+                IsVisible="{Binding Library.CanGoBack}">
+          <Path Data="M5.5,0.5 L0.5,5 L5.5,9.5 M0.5,5 H10" />
+        </Button>
+      </Panel>
+      <TextBlock Name="BreadcrumbText" Text="{Binding Library.Breadcrumb}" Margin="4,0,12,0" TextTrimming="CharacterEllipsis"
+                 VerticalAlignment="Center" FontSize="12" FontWeight="Bold" LetterSpacing="1" Foreground="{DynamicResource TextBrush}"
+                 IsHitTestVisible="False" />
+    </DockPanel>
 
     <!-- Not hit by the pointer, so that the window can be dragged here too. -->
     <Panel IsHitTestVisible="False">
@@ -19,8 +29,6 @@
 
     <StackPanel Orientation="Horizontal">
       <StackPanel Name="AccountControls" Orientation="Horizontal" Margin="0,0,12,0" IsVisible="{Binding IsSignedIn}">
-        <Button Name="RecommendButton" Classes="bar" Classes.active="{Binding Library.IsRecommendedList}" Content="Recommend"
-                Command="{Binding Library.ToggleRecommendationsCommand}" />
         <Button Name="AccountButton" Classes="bar">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
@@ -30,8 +38,9 @@
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
               <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}" />
-              <MenuItem Name="OpensOnDetailsItem" Header="Open Games On Details" ToggleType="CheckBox" IsChecked="{Binding Library.OpensOnDetails, Mode=TwoWay}" />
+              <MenuItem Name="RecommendItem" Header="Recommend" Command="{Binding Library.ShowCommand}" CommandParameter="{x:Static app:GameList.Recommended}" />
               <MenuItem Name="TasteItem" Header="Taste" Command="{Binding Library.ShowTasteCommand}" />
+              <MenuItem Name="SettingsItem" Header="Settings" Command="{Binding Library.ShowSettingsCommand}" />
               <Separator />
               <MenuItem Header="Sign Out" Command="{Binding SignOutCommand}" />
             </MenuFlyout>

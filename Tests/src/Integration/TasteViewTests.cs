@@ -39,7 +39,8 @@ public sealed class TasteViewTests
         Open();
         TasteView taste = Taste();
 
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
 
         SeedsView seeds = Lists().FindControl<SeedsView>("RecommendationSeeds")!;
         RecommendationFiltersView filters = Lists().FindControl<RecommendationFiltersView>("RecommendationFilters")!;
@@ -125,7 +126,8 @@ public sealed class TasteViewTests
     private void OpenTaste()
     {
         Open();
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
         Taste().FindControl<Expander>("TasteSection")!.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
     }

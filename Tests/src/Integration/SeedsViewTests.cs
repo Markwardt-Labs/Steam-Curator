@@ -36,7 +36,8 @@ public sealed class SeedsViewTests
         Open();
         SeedsView seeds = Seeds();
 
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
 
         Expander section = seeds.FindControl<Expander>("SeedSection")!;
         RecommendationFiltersView filters = Lists().FindControl<RecommendationFiltersView>("RecommendationFilters")!;
@@ -172,7 +173,8 @@ public sealed class SeedsViewTests
     private void OpenSeeds()
     {
         Open();
-        Click(window.FindControl<TitleBar>("Caption")!.FindControl<Button>("RecommendButton")!);
+        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
         Seeds().FindControl<Expander>("SeedSection")!.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
     }

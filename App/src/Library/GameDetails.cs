@@ -93,9 +93,6 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets what the user writes of what they liked and disliked, or null where nothing can be written.</summary>
     INoteEditor? Note { get; }
 
-    /// <summary>Gets the command that leaves the screen for the list it was opened from.</summary>
-    IRelayCommand BackCommand { get; }
-
     /// <summary>Gets the command that shows the overview.</summary>
     IRelayCommand ShowOverviewCommand { get; }
 
@@ -118,10 +115,9 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="tags">Names the tags.</param>
 /// <param name="videos">Plays the videos.</param>
 /// <param name="country">The country the store is viewed from.</param>
-/// <param name="back">Leaves the screen.</param>
 /// <param name="storeOpened">Told when the user has gone to the game's store page, where it can be bought.</param>
 /// <param name="note">What the user writes of the game, or null where nothing can be written.</param>
-internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back, Action<IGameEntry>? storeOpened = null, INoteEditor? note = null) : ObservableObject, IGameDetails
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action<IGameEntry>? storeOpened = null, INoteEditor? note = null) : ObservableObject, IGameDetails
 {
     private IRelayCommand? showOverview;
     private IRelayCommand? showDetails;
@@ -131,9 +127,6 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
 
     /// <inheritdoc />
     public INoteEditor? Note => note;
-
-    /// <inheritdoc />
-    public IRelayCommand BackCommand { get; } = new RelayCommand(back);
 
     /// <inheritdoc />
     public IRelayCommand ShowOverviewCommand => showOverview ??= new RelayCommand(() => IsDetailsShown = false);
