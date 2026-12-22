@@ -33,6 +33,9 @@ internal interface IRecommendationSeeds : INotifyPropertyChanged
     /// <summary>Gets what is different from the default, or <c>Default</c>.</summary>
     string Summary { get; }
 
+    /// <summary>Gets the command that draws no game of any appraisal, leaving the games added and removed as they are.</summary>
+    IRelayCommand ZeroCommand { get; }
+
     /// <summary>Gets the command that puts the seeds back to the default.</summary>
     IRelayCommand ResetCommand { get; }
 
@@ -61,6 +64,7 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
         this.host = host;
         int maximum = 30;
         Counts = [.. defaults.Shares.Select(x => new SeedCount(x.Appraisal, x.Count, maximum, Change))];
+        ZeroCommand = new RelayCommand(Zero, () => Counts.Any(x => x.Count > 0));
         ResetCommand = new RelayCommand(Restore);
     }
 
@@ -121,6 +125,9 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
     }
 
     /// <inheritdoc />
+    public IRelayCommand ZeroCommand { get; }
+
+    /// <inheritdoc />
     public IRelayCommand ResetCommand { get; }
 
     private bool AreCountsDefault => Counts.Select(x => (x.Appraisal, x.Count)).SequenceEqual(defaults.Shares);
@@ -150,6 +157,16 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
 
     partial void OnSearchChanged(string value)
         => FindMatches();
+
+    private void Zero()
+    {
+        foreach (ISeedCount count in Counts)
+        {
+            count.Set(0);
+        }
+
+        Change();
+    }
 
     private void Restore()
     {
@@ -200,6 +217,7 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
         OnPropertyChanged(nameof(HasRemoved));
         OnPropertyChanged(nameof(IsDefault));
         OnPropertyChanged(nameof(Summary));
+        ZeroCommand.NotifyCanExecuteChanged();
         FindMatches();
     }
 

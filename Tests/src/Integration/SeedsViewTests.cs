@@ -96,6 +96,28 @@ public sealed class SeedsViewTests
     }
 
     [AvaloniaFact]
+    public void EveryCountIsSetToNoneAtOnce()
+    {
+        OpenSeeds();
+        SeedsView seeds = Seeds();
+        Button zero = seeds.FindControl<Button>("ZeroSeedsButton")!;
+        ItemsControl counts = seeds.FindControl<ItemsControl>("SeedCountList")!;
+        Assert.True(zero.IsEffectivelyEnabled);
+
+        Click(zero);
+
+        Assert.Equal(["0", "0", "0"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
+        Assert.Equal("0/0/0 Drawn", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
+        Assert.False(zero.IsEffectivelyEnabled);
+
+        Click(seeds.FindControl<Button>("ResetSeedsButton")!);
+
+        Assert.Equal(["12", "6", "4"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
+        Assert.True(zero.IsEffectivelyEnabled);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void GamesAreFoundByNameAndAddedOrRemovedAndTakenBack()
     {
         OpenSeeds();

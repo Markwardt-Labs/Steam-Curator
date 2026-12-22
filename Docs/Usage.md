@@ -452,6 +452,7 @@ what differs, such as `10/6/4 Drawn, 2 Added`.
 
 - `Drawn By Appraisal` has `−` and `+` for how many `Favorite`, `Love` and `Like` games are drawn at random, from none to
   30 each. They work as above, so a count an appraisal cannot fill is made up from the others unless all are none.
+  `Zero All` sets all three to none at once, which leaves the set to the games you add.
 - `Find A Game` searches the games the app knows the name of, those in your library and any it has shown, and lists up to
   eight. `Add` makes a game one that is always used, whatever its appraisal, even none, and whether or not it passes
   the `Type` and `Tags` filters. It comes on top of those drawn, and is not suggested itself. `Remove` makes a game one

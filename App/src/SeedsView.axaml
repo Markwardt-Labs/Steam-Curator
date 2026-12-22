@@ -60,6 +60,8 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Button Name="ZeroSeedsButton" Classes="chip" Content="Zero All" HorizontalAlignment="Right" Margin="0,2,0,0"
+                    Command="{Binding ZeroCommand}" />
           </StackPanel>
 
           <StackPanel Spacing="2">

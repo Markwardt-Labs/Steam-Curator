@@ -82,6 +82,43 @@ public sealed class RecommendationSeedsTests
     }
 
     [Fact]
+    public void ZeroingDrawsNoGameOfAnyAppraisalAndKeepsTheGamesChosenByHand()
+    {
+        seeds.Search = "alpha";
+        seeds.Matches[0].AddCommand.Execute(null);
+        seeds.Matches[1].RemoveCommand.Execute(null);
+        changes = 0;
+
+        seeds.ZeroCommand.Execute(null);
+
+        Assert.Equal(1, changes);
+        Assert.Equal([0, 0, 0], seeds.Counts.Select(x => x.Count));
+        Assert.Equal("0/0/0 Drawn, 1 Added, 1 Removed", seeds.Summary);
+        Assert.All(seeds.Choose(host.Object.Entry).Shares, x => Assert.Equal(0, x.Count));
+        Assert.Single(seeds.Added);
+        Assert.Single(seeds.Removed);
+    }
+
+    [Fact]
+    public void ZeroingIsOnlyOfferedWhileSomeGameIsDrawn()
+    {
+        List<bool> offered = [];
+        seeds.ZeroCommand.CanExecuteChanged += (_, _) => offered.Add(seeds.ZeroCommand.CanExecute(null));
+        Assert.True(seeds.ZeroCommand.CanExecute(null));
+
+        seeds.ZeroCommand.Execute(null);
+        Assert.False(seeds.ZeroCommand.CanExecute(null));
+
+        seeds.Counts[2].IncreaseCommand.Execute(null);
+        Assert.True(seeds.ZeroCommand.CanExecute(null));
+
+        seeds.Counts[2].DecreaseCommand.Execute(null);
+        seeds.Reset();
+
+        Assert.Equal([false, true, false, true], offered);
+    }
+
+    [Fact]
     public void SearchingFindsGamesToAddOrRemove()
     {
         seeds.Search = "alpha";
