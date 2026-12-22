@@ -62,6 +62,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             SeedTags = result.SeedTags,
             Appraisals = result.Appraisals,
             Notes = descriptors.Notes.ToList(),
+            SetScores = descriptors.SetScores,
             Candidates = suggestions.Values.Select(x =>
             {
                 double factor = reception.Factor(x.Game);

@@ -119,6 +119,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     private bool isFromRequest;
     private int listedVersion = -1;
     private IReadOnlyDictionary<int, int> listedScores = new Dictionary<int, int>();
+    private HashSet<int> listedSet = [];
 
     /// <summary>Initializes a new instance of the <see cref="DescriptorScreen"/> class.</summary>
     /// <param name="descriptors">Keeps the tree and describes games.</param>
@@ -269,7 +270,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     public void Rank()
     {
         IReadOnlyDictionary<int, int> scores = descriptors.Scores;
-        if (scores.Count != listedScores.Count || scores.Any(x => listedScores.GetValueOrDefault(x.Key) != x.Value))
+        if (scores.Count != listedScores.Count || scores.Any(x => listedScores.GetValueOrDefault(x.Key) != x.Value) || !listedSet.SetEquals(descriptors.SetScores.Keys))
         {
             List();
         }
@@ -450,6 +451,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         DescriptorTree tree = descriptors.Tree;
         listedVersion = tree.Version;
         listedScores = descriptors.Scores;
+        listedSet = [.. descriptors.SetScores.Keys];
         DescriptorTree after = tree.Apply(proposed).Tree;
         Dictionary<int, int> merged = proposed.Where(x => x.Kind == TreeChangeKind.Merge).DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => x.IntoId);
         List<IDescriptorLine> lines =
@@ -513,6 +515,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             Change = before is null ? DescriptorChange.Added : changes.Count > 0 ? DescriptorChange.Changed : DescriptorChange.None,
             Mark = before is null ? "Added" : changes.Count > 0 ? string.Join(", ", changes) : null,
             Score = listedScores.GetValueOrDefault(descriptor.Id),
+            IsSetByHand = listedSet.Contains(descriptor.Id),
             IsLocked = descriptors.Locked.Contains(descriptor.Id),
             CanEdit = proposed.Count == 0,
             EditCommand = new RelayCommand(() => Open(descriptors.Tree.Find(descriptor.Id))),
@@ -529,6 +532,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             Change = DescriptorChange.Removed,
             Mark = into is null ? "Removed" : $"Merged into {into.Name}",
             Score = listedScores.GetValueOrDefault(descriptor.Id),
+            IsSetByHand = listedSet.Contains(descriptor.Id),
             EditCommand = new RelayCommand(() => { }, () => false),
             LockCommand = new AsyncRelayCommand(() => Task.CompletedTask, () => false)
         };

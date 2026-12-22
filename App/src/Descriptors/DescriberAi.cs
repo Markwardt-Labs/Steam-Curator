@@ -159,6 +159,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                     LikedInNotesOfGames = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && mark.IsLiked),
                     DislikedInNotesOfGames = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && !mark.IsLiked)
                 }),
+                PlayerScores = evidence.SetScores.Select(x => new { Id = x.Key, Score = x.Value }),
                 Trends = evidence.Trends.Select(x => new { x.Tag, Leans = x.IsLiked ? "toward" : "away", GamesWanted = x.Wanted, GamesUnwanted = x.Unwanted }),
                 PlayerGames = evidence.Games.Select(x => new { x.Name, x.Verdict, x.Summary })
             },
@@ -236,12 +237,14 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
 
         string noted = " LikedInNotesOfGames and DislikedInNotesOfGames say of how many games the notes speak of a descriptor: the more, the finer the descriptors around it should be. "
             + "Never remove one of those, or merge it into a broader one, but merge those that mean the same, so that what is said of several games adds up.";
+        string scored = " PlayerScores says how much the player set by hand that they like descriptors, from -100 (dislike) to 100 (like), which says as much as their notes: "
+            + "never remove one of those, or merge it into a broader one, and make the descriptors around those far from zero finer.";
         string upkeep = " A descriptor marked IsLocked is to stay exactly as it is: do not redefine, rename or remove it, merge it away or merge another into it."
             + " Split nothing without cause and keep the tree from bloating. Redefine only where the meaning should change, since games are then checked again.";
         if (request.Length == 0)
         {
             return "Revise a tree of descriptors used for a player's game recommendations to fit their notes and the trends in their games as they are now. " + verdicts + weighing
-                + " First add a descriptor for anything the notes name that the tree does not say as specifically as they do, and make the descriptors around what they speak of finer." + noted
+                + " First add a descriptor for anything the notes name that the tree does not say as specifically as they do, and make the descriptors around what they speak of finer." + noted + scored
                 + " Then add fine-grained descriptors where the games show distinctions the tree misses, above all between games they want and games they do not, "
                 + "merge descriptors that mean the same (Merge with Id and IntoId), remove ones too vague to be useful, and leave everything else alone." + upkeep + rules;
         }

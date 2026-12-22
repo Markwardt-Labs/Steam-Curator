@@ -15,6 +15,12 @@ internal sealed record DescriptorState
     /// </summary>
     public IReadOnlyList<int> Locked { get; init; } = [];
 
+    /// <summary>
+    /// Gets how much the user set by hand that they like descriptors, from -100 to 100. Like the locks, they are kept apart
+    /// from the trees.
+    /// </summary>
+    public IReadOnlyDictionary<int, int> SetScores { get; init; } = new Dictionary<int, int>();
+
     /// <summary>Gets how the user has set describing.</summary>
     public DescribingSettings Settings { get; init; } = new();
 

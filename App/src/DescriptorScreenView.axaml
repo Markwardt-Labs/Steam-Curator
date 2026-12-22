@@ -12,17 +12,21 @@
           <Border Classes="tint" Background="{DynamicResource LikeBrush}" Opacity="{Binding Tint}" IsVisible="{Binding IsPositive}" />
           <Border Classes="tint" Background="{DynamicResource ErrorBrush}" Opacity="{Binding Tint}" IsVisible="{Binding IsNegative}" />
           <StackPanel Spacing="3" Margin="10,8">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
               <TextBlock Classes="name" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Classes="score" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
-              <Button Grid.Column="2" Name="LockButton" Classes="link" Command="{Binding LockCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center"
+              <Border Grid.Column="1" Name="SetByHandMark" Background="Transparent" IsVisible="{Binding IsSetByHand}" VerticalAlignment="Center"
+                      AutomationProperties.Name="Score Set By Hand" ToolTip.Tip="Score Set By Hand">
+                <Path Width="12" Height="12" Stretch="Uniform" Fill="{DynamicResource AccentBrush}" Data="{DynamicResource SetByHandGeometry}" />
+              </Border>
+              <TextBlock Grid.Column="2" Classes="score" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button Grid.Column="3" Name="LockButton" Classes="link" Command="{Binding LockCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center"
                       AutomationProperties.Name="{Binding LockText}" ToolTip.Tip="{Binding LockText}">
                 <Panel Width="14" Height="14">
                   <Path Classes="locked" Fill="{DynamicResource AccentBrush}" Data="{DynamicResource LockedGeometry}" IsVisible="{Binding IsLocked}" />
                   <Path Classes="unlocked" Fill="{DynamicResource MutedBrush}" Opacity="0.6" Data="{DynamicResource UnlockedGeometry}" IsVisible="{Binding !IsLocked}" />
                 </Panel>
               </Button>
-              <Button Grid.Column="3" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
+              <Button Grid.Column="4" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
             </Grid>
             <TextBlock Classes="mark" Text="{Binding Mark}" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="definition" Text="{Binding Definition}" />
@@ -129,17 +133,25 @@
           <ContentControl Name="FormHost" Grid.Row="2" Content="{Binding Form}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="app:IDescriptorForm">
-                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                   <TextBlock Classes="label accent" Text="{Binding Title}" />
                   <TextBox Name="NameBox" Grid.Row="1" AutomationProperties.Name="Name" PlaceholderText="Name" Text="{Binding Name}" />
                   <TextBox Name="DefinitionBox" Grid.Row="2" AutomationProperties.Name="Definition" PlaceholderText="What A Game Must Have"
                            AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Definition}" />
                   <CheckBox Name="JudgmentBox" Grid.Row="3" Content="Rates How Well It Is Done" IsChecked="{Binding IsJudgment}" IsVisible="{Binding IsNew}" />
-                  <TextBlock Name="FormProblem" Grid.Row="4" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                  <StackPanel Grid.Row="4">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <CheckBox Name="ScoreBox" Content="Set Score By Hand" IsChecked="{Binding IsScoreSet}" />
+                      <TextBlock Name="FormScore" Grid.Column="1" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </Grid>
+                    <Slider Name="ScoreSlider" AutomationProperties.Name="Score" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                            SmallChange="1" LargeChange="1" TickPlacement="BottomRight" IsEnabled="{Binding IsScoreSet}" Value="{Binding ScoreStep, Mode=TwoWay}" />
+                  </StackPanel>
+                  <TextBlock Name="FormProblem" Grid.Row="5" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
                              IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <Button Name="SaveDescriptorButton" Grid.Row="5" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
-                  <Button Name="DeleteDescriptorButton" Grid.Row="6" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
-                  <Button Name="CloseFormButton" Grid.Row="7" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
+                  <Button Name="SaveDescriptorButton" Grid.Row="6" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Name="DeleteDescriptorButton" Grid.Row="7" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
+                  <Button Name="CloseFormButton" Grid.Row="8" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
                 </Grid>
               </DataTemplate>
             </ContentControl.ContentTemplate>

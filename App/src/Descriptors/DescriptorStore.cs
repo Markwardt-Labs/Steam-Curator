@@ -27,6 +27,13 @@ internal interface IDescriptorStore
     /// <returns>A task that completes when they are kept.</returns>
     Task SaveLocked(string account, IReadOnlyList<int> locked, CancellationToken cancellation = default);
 
+    /// <summary>Keeps how much the user set by hand that they like descriptors.</summary>
+    /// <param name="account">The account name.</param>
+    /// <param name="scores">The scores by descriptor.</param>
+    /// <param name="cancellation">Abandons the write.</param>
+    /// <returns>A task that completes when they are kept.</returns>
+    Task SaveSetScores(string account, IReadOnlyDictionary<int, int> scores, CancellationToken cancellation = default);
+
     /// <summary>Keeps how the user has set describing.</summary>
     /// <param name="account">The account name.</param>
     /// <param name="settings">The settings.</param>
@@ -95,6 +102,7 @@ internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptor
     private readonly string previousName = "previous descriptor tree";
     private readonly string settingsName = "describing";
     private readonly string lockedName = "locked descriptors";
+    private readonly string scoresName = "descriptor scores";
     private readonly string seedsName = "expanded seeds";
     private readonly JsonSerializerOptions options = new() { IgnoreReadOnlyProperties = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -117,6 +125,10 @@ internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptor
     /// <inheritdoc />
     public Task SaveLocked(string account, IReadOnlyList<int> locked, CancellationToken cancellation = default)
         => databases.Run(account, connection => connection.SetDocument(lockedName, locked, options), cancellation);
+
+    /// <inheritdoc />
+    public Task SaveSetScores(string account, IReadOnlyDictionary<int, int> scores, CancellationToken cancellation = default)
+        => databases.Run(account, connection => connection.SetDocument(scoresName, scores, options), cancellation);
 
     /// <inheritdoc />
     public Task SaveSettings(string account, DescribingSettings settings, CancellationToken cancellation = default)
@@ -271,6 +283,7 @@ internal sealed class DescriptorStore(IAccountDatabases databases) : IDescriptor
             History = connection.Document<List<DescriptorTree>>(historyName, options, x => x.All(tree => tree is { IsWhole: true }))
                 ?? (connection.Document<DescriptorTree>(previousName, options, x => x.IsWhole) is DescriptorTree previous ? [previous] : []),
             Locked = connection.Document<List<int>>(lockedName, options, _ => true) ?? [],
+            SetScores = connection.Document<Dictionary<int, int>>(scoresName, options, _ => true) ?? [],
             Settings = connection.Document<DescribingSettings>(settingsName, options, _ => true) ?? new(),
             ExpandedSeeds = connection.Document<List<string>>(seedsName, options, x => x.All(seed => seed is not null)) ?? [],
             Descriptions = descriptions,

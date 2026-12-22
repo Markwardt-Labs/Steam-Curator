@@ -15,6 +15,15 @@ internal interface IDescriptorForm : INotifyPropertyChanged
     /// <summary>Gets or sets whether it says how well a game does something, which is only chosen when adding.</summary>
     bool IsJudgment { get; set; }
 
+    /// <summary>Gets or sets whether how much it is liked is set by hand, in place of what the notes say.</summary>
+    bool IsScoreSet { get; set; }
+
+    /// <summary>Gets or sets the score in steps of a sixth of 100, from -6 to 6, each what one liked note is worth.</summary>
+    double ScoreStep { get; set; }
+
+    /// <summary>Gets the score that saving would leave it with, with its sign.</summary>
+    string ScoreText { get; }
+
     /// <summary>Gets whether a descriptor is being added.</summary>
     bool IsNew { get; }
 
@@ -37,6 +46,9 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     private readonly IDescriptorService descriptors;
     private readonly Descriptor? edited;
     private readonly Action<int?> close;
+    private readonly NotePreference preference = new();
+    private readonly int? wasSet;
+    private readonly int noteScore;
 
     /// <summary>Initializes a new instance of the <see cref="DescriptorForm"/> class.</summary>
     /// <param name="descriptors">Keeps the tree.</param>
@@ -50,6 +62,10 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         Name = edited?.Name ?? string.Empty;
         Definition = edited?.Definition ?? string.Empty;
         IsJudgment = edited?.Kind == DescriptorKind.Judgment;
+        noteScore = edited is null ? 0 : descriptors.NoteScores.GetValueOrDefault(edited.Id);
+        wasSet = edited is not null && descriptors.SetScores.TryGetValue(edited.Id, out int set) ? set : null;
+        IsScoreSet = wasSet is not null;
+        ScoreStep = Step(wasSet ?? noteScore);
         SaveCommand = new AsyncRelayCommand(Save);
         DeleteCommand = new AsyncRelayCommand(Delete);
         CancelCommand = new RelayCommand(() => close(null));
@@ -71,6 +87,19 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     public partial bool IsJudgment { get; set; }
 
     /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScoreText))]
+    public partial bool IsScoreSet { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScoreText))]
+    public partial double ScoreStep { get; set; }
+
+    /// <inheritdoc />
+    public string ScoreText => preference.Text(IsScoreSet ? Chosen() : noteScore);
+
+    /// <inheritdoc />
     public bool IsNew => edited is null;
 
     /// <inheritdoc />
@@ -85,6 +114,22 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
 
     /// <inheritdoc />
     public IRelayCommand CancelCommand { get; }
+
+    partial void OnIsScoreSetChanged(bool value)
+    {
+        // Back to the notes, the slider shows what they say.
+        if (!value)
+        {
+            ScoreStep = Step(noteScore);
+        }
+    }
+
+    private double Step(int score)
+        => Math.Round(score * 6 / 100d, MidpointRounding.AwayFromZero);
+
+    // A score left where it was is kept exactly, even one the steps cannot say.
+    private int Chosen()
+        => wasSet is int set && ScoreStep == Step(set) ? set : (int)Math.Round(ScoreStep * 100 / 6, MidpointRounding.AwayFromZero);
 
     private async Task Save(CancellationToken cancellation = default)
     {
@@ -105,7 +150,7 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         }
         else
         {
-            await Make(Changes(name, definition), () => descriptors.Tree.Descriptors.FirstOrDefault(x => x.Name == name)?.Id, cancellation);
+            await Make(Changes(name, definition), () => descriptors.Tree.Descriptors.FirstOrDefault(x => x.Name == name)?.Id, KeepScore, cancellation);
         }
     }
 
@@ -113,7 +158,7 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     {
         if (edited is not null)
         {
-            await Make([new() { Kind = TreeChangeKind.Remove, Id = edited.Id }], () => null, cancellation);
+            await Make([new() { Kind = TreeChangeKind.Remove, Id = edited.Id }], () => null, null, cancellation);
         }
     }
 
@@ -140,12 +185,27 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         return changes;
     }
 
-    private async Task Make(IReadOnlyList<TreeChange> changes, Func<int?> kept, CancellationToken cancellation = default)
+    private async Task KeepScore(int descriptorId, CancellationToken cancellation = default)
+    {
+        int? wanted = IsScoreSet ? Chosen() : null;
+        if (wanted != wasSet)
+        {
+            await descriptors.SetScore(descriptorId, wanted, cancellation);
+        }
+    }
+
+    private async Task Make(IReadOnlyList<TreeChange> changes, Func<int?> kept, Func<int, CancellationToken, Task>? then, CancellationToken cancellation = default)
     {
         try
         {
             await descriptors.Accept(changes, cancellation);
-            close(kept());
+            int? number = kept();
+            if (then is not null && number is int added)
+            {
+                await then(added, cancellation);
+            }
+
+            close(number);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {

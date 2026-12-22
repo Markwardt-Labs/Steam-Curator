@@ -170,6 +170,22 @@ public sealed class DescriberAiTests
     }
 
     [Fact]
+    public async Task TheAiIsToldWhichDescriptorsWereScoredByHand()
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ChangeAnswer { Changes = [] });
+        };
+
+        await ai.Revise(PromptProvider.Claude, new() { Descriptors = descriptors }, new() { SetScores = new Dictionary<int, int> { [3] = -50 } }, string.Empty, TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text.Replace(" ", string.Empty).ToUpperInvariant();
+        Assert.Contains("PLAYERSCORESSAYSHOWMUCHTHEPLAYERSETBYHAND", sent, StringComparison.Ordinal);
+        Assert.Contains("\"SCORE\":-50", sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhatSeedsAddGoesByWhatWasWrittenOfThem()
     {
         prompter.OnCreate = x =>

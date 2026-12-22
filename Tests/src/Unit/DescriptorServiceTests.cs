@@ -453,6 +453,80 @@ public sealed class DescriptorServiceTests
     }
 
     [Fact]
+    public async Task AScoreSetByHandReplacesTheNotesAndIsKeptThroughUndoUntilTakenOff()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }]
+        };
+        await test.Open();
+        await Service.Accept([test.Add("Ghosts")], TestContext.Current.CancellationToken);
+        int changed = 0;
+        int reordered = 0;
+        Service.Changed += () => changed++;
+        Service.Described += _ => reordered++;
+
+        await Service.SetScore(1, -250, TestContext.Current.CancellationToken);
+        await Service.SetScore(1, -100, TestContext.Current.CancellationToken);
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal((-100, -100), (Service.SetScores[1], Service.Scores[1]));
+        Assert.Equal(17, Service.NoteScores[1]);
+        test.Store.Verify(x => x.SaveSetScores("user", It.Is<IReadOnlyDictionary<int, int>>(scores => scores.Count == 1), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal((2, 2), (changed, reordered));
+
+        await Service.SetScore(1, null, TestContext.Current.CancellationToken);
+
+        Assert.Empty(Service.SetScores);
+        Assert.Equal(17, Service.Scores[1]);
+        test.Store.Verify(x => x.SaveSetScores("user", It.Is<IReadOnlyDictionary<int, int>>(scores => scores.Count == 0), It.IsAny<CancellationToken>()), Times.Once);
+
+        await Service.SetScore(1, 50, TestContext.Current.CancellationToken);
+        Service.Close();
+
+        Assert.Empty(Service.SetScores);
+    }
+
+    [Fact]
+    public async Task ScoresSetByHandAreReadWithTheTree()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), SetScores = new Dictionary<int, int> { [1] = 67 } };
+
+        await test.Open();
+
+        Assert.Equal(67, Service.Scores[1]);
+    }
+
+    [Fact]
+    public async Task TrendsNeverSuggestTakingOutWhatWasGivenAScore()
+    {
+        test.State = new() { Tree = test.Tree("Gore", "Traps"), SetScores = new Dictionary<int, int> { [1] = -50, [9] = 17 } };
+        List<TreeEvidence> told = [];
+        test.Ai.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((PromptProvider _, DescriptorTree _, TreeEvidence evidence, string _, CancellationToken _) => told.Add(evidence))
+            .ReturnsAsync([new() { Kind = TreeChangeKind.Remove, Id = 1 }, new() { Kind = TreeChangeKind.Remove, Id = 2 }]);
+        await test.Open();
+
+        IReadOnlyList<TreeChange> suggested = await Service.Propose(string.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal([2], suggested.Select(x => x.Id));
+        Assert.Equal([(1, -50)], told[0].SetScores.Select(x => (x.Key, x.Value)));
+    }
+
+    [Fact]
+    public async Task MergingCarriesAScoreSetByHandToTheDescriptorThatStays()
+    {
+        test.State = new() { Tree = test.Tree("Gore", "Blood", "Traps", "Snares"), SetScores = new Dictionary<int, int> { [1] = 50, [3] = 17, [4] = -17 } };
+        await test.Open();
+
+        await Service.Accept([new() { Kind = TreeChangeKind.Merge, Id = 1, IntoId = 2 }, new() { Kind = TreeChangeKind.Merge, Id = 3, IntoId = 4 }], TestContext.Current.CancellationToken);
+
+        Assert.Equal([(2, 50), (4, -17)], Service.Scores.OrderBy(x => x.Key).Select(x => (x.Key, x.Value)));
+        test.Store.Verify(x => x.SaveSetScores("user", It.Is<IReadOnlyDictionary<int, int>>(scores => scores[2] == 50), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task ALockIsKeptThroughUndoUntilTakenOff()
     {
         test.State = new() { Tree = test.Tree("Gore") };

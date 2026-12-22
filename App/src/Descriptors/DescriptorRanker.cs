@@ -45,7 +45,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     {
         Dictionary<int, Descriptor> known = input.Tree.Descriptors.ToDictionary(x => x.Id);
         Dictionary<int, double> rarity = Rarity(input.Descriptions.Values, known);
-        IReadOnlyDictionary<int, double> preference = opinions.Weigh(input.Tree, input.Notes, x => Appraised(input.Appraisals, x));
+        IReadOnlyDictionary<int, double> preference = opinions.Weigh(input.Tree, input.Notes, x => Appraised(input.Appraisals, x), input.SetScores);
 
         // What the notes speak of counts for more when games are compared: what is liked is sought the harder and what is
         // disliked the less, while either tells appraised games apart.
@@ -155,7 +155,8 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
         Appraisal? appraisal = Appraised(input.Appraisals, appId);
         foreach (NoteMark mark in notes.GetValueOrDefault(appId)?.Marks ?? [])
         {
-            if (!known.ContainsKey(mark.DescriptorId))
+            // What was set by hand says how the descriptor is liked, whatever was written of this game.
+            if (!known.ContainsKey(mark.DescriptorId) || input.SetScores.ContainsKey(mark.DescriptorId))
             {
                 continue;
             }
@@ -168,6 +169,11 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             {
                 has.Remove(mark.DescriptorId);
             }
+        }
+
+        foreach (int disliked in input.SetScores.Where(x => x.Value < 0).Select(x => x.Key))
+        {
+            has.Remove(disliked);
         }
 
         foreach (int judgment in has.Keys.Where(x => known[x].Kind == DescriptorKind.Judgment).ToList())

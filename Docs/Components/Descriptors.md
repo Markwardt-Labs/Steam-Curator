@@ -15,8 +15,9 @@ the user's games and checks other games against. They are used on top of the tag
 - `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
   most helpful reviews of each kind that say enough, kept for 90 days.
 - `DescriptorRanker` and `DescriptorSuggestions` - the order of recommendations.
-- `NotePreference` - how much the notes like or dislike each descriptor. The ranker goes by it, and the `Taste` screen
-  and the descriptor filters show it on a scale of -100 to 100, so what is shown is what ranks.
+- `NotePreference` - how much the user likes or dislikes each descriptor: what their notes say, or the score they set
+  by hand. The ranker goes by it, and the `Taste` screen and the descriptor filters show it on a scale of -100 to 100,
+  so what is shown is what ranks.
 
 ## The AI
 
@@ -79,6 +80,12 @@ what is meant. It also grows by what picked seeds share.
 A locked descriptor is not changed by the AI: it is told which are locked, and whatever it suggests for one all the
 same is dropped, merging another into it included. Locks are kept apart from the trees, so that undoing unlocks nothing.
 
+A score set by hand replaces what the notes say of a descriptor rather than adding to it, which would keep moving as
+notes are written and be hard to foresee. Its steps are sixths of 100, each what one liked thing on a `Like` game is
+worth. Like a lock it is kept apart from the trees, so that undoing loses nothing. A suggestion from the trends may not
+remove a descriptor that has one, the AI is told the scores there, and a merge carries a score to the descriptor that
+stays unless that has its own. A request and hand edits may still remove it.
+
 Proposed changes are shown on the tree itself before they are made, and hand edits go through the same kinds of change.
 A merge carries what games had to the descriptor that stays. Up to 20 earlier trees are kept to undo to, and a reset is
 one more change, so it can be undone. Numbers are never given out again, so ratings made under an older tree stay
@@ -93,12 +100,13 @@ that pass the filters can join, when they would place among the first ten.
 A score multiplies:
 
 - Match: mostly the share of what the seeds have that the game has, each descriptor weighed by how rare it is and by
-  the square of how many seeds have it, plus the likeness to the two seeds it is closest to. A descriptor the notes
-  like counts up to seven times as much, and one they dislike is sought that much less.
+  the square of how many seeds have it, plus the likeness to the two seeds it is closest to. A liked descriptor counts
+  up to seven times as much, and a disliked one is sought that much less. What a seed's own note says of a descriptor
+  adds nothing where its score is set by hand, and one scored below zero is not sought at all.
 - Store tag likeness to the closest seeds, cubed.
 - Taste: how the 25 appraised games most like it were enjoyed, compared with the average. It needs 20 described
-  appraised games. A descriptor the notes speak of either way counts for more in that likeness.
-- What the notes like and dislike, which compounds. One liked thing a game is built around, said of a `Like`, about
+  appraised games. A descriptor liked or disliked counts for more in that likeness.
+- What is liked and disliked, which compounds. One liked thing a game is built around, said of a `Like`, about
   doubles its score, and of a `Favorite` about quadruples it. Dislikes of a `Hate` take as much away. More games and
   more such things move it further, up to twenty times either way.
 - The reviews, and a little of the usual score.

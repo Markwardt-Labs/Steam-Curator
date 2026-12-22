@@ -23,4 +23,7 @@ internal sealed record RankingInput
 
     /// <summary>Gets what the user wrote of games.</summary>
     public IReadOnlyList<GameNote> Notes { get; init; } = [];
+
+    /// <summary>Gets how much the user set by hand that they like descriptors, which replaces what the notes say of them.</summary>
+    public IReadOnlyDictionary<int, int> SetScores { get; init; } = new Dictionary<int, int>();
 }

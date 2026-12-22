@@ -63,7 +63,7 @@ calls and the bindable state the user answers through. `IUiDispatcher` moves tho
 `IDescriptorService` holds the descriptors of the account in use and describes games, over `IDescriptorStore`,
 `IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. `IDescriptorScreen`
 is the state of the `Taste` screen, listing the tree as `IDescriptorLine`s and editing one through an `IDescriptorForm`.
-`INotePreference` scores what the notes say, and `IDescriptorSections` splits a filter's descriptors by it into three
+`INotePreference` scores what the notes say and what was set by hand, and `IDescriptorSections` splits a filter's descriptors by it into three
 `IDescriptorSection`s,
 and an `IAppraisalEditor` that of the box where a game is appraised and written about, which
 `ILibraryViewModel` holds as its `Appraising` while it is open. It lists each side of a note as an `INoteSection` of

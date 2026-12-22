@@ -472,11 +472,18 @@ about each game. Recommendations are ordered by them, and games can be filtered 
 [Claude Code](https://claude.com/claude-code) or Codex command line tool, installed and signed in on this computer.
 
 Choose `Taste` from the menu under your account name. The controls are at the left and the descriptors, which are
-together called the tree, fill the rest. Those your notes like are in a column under `Positive` and those they dislike
-in one under `Negative`, the strongest at the top of each, and the rest are below under `Neutral`. Each shows its name,
-its meaning and a score from -100 to 100 for how much your notes like or dislike it, and is coloured green or red the
-more strongly the further that is from zero. A liked thing counts for more the higher you appraised its game, a
-disliked one the lower, and both the more games you say it of. 100 or -100 is as much as ranking counts.
+together called the tree, fill the rest. Those you like are in a column under `Positive` and those you dislike in one
+under `Negative`, the strongest at the top of each, and the rest are below under `Neutral`. Each shows its name, its
+meaning and a score from -100 to 100 for how much you like or dislike it, and is coloured green or red the more
+strongly the further that is from zero. The score comes from your notes: a liked thing counts for more the higher you
+appraised its game, a disliked one the lower, and both the more games you say it of. 100 or -100 is as much as ranking
+counts.
+
+`Set Score By Hand`, under `Edit` or `Add Descriptor`, gives a descriptor a score of your own in place of the one from
+your notes, in seven steps to each side of zero: one step is what one liked thing on a `Like` game is worth, and zero
+makes it neutral. It is marked with a pencil and stays, through `Undo Last Change` too, until you clear the box. A
+descriptor you have just added has no games yet: they are checked for it as they turn up in new results or when you
+redescribe them.
 
 The padlock on a descriptor locks it: the AI then suggests no change to it, neither a new meaning or name nor deleting
 or merging it. You can still change it by hand, and a lock stays through `Undo Last Change`.
@@ -497,10 +504,10 @@ games and dismissals. Anything you write in the box is covered too. Nothing is d
 With a tree, it is changed three ways:
 
 - `Suggest From Trends` asks for what your notes and games now call for. It never suggests removing a descriptor your
-  notes speak of.
+  notes speak of or one you set a score for.
 - `Suggest From Request` asks for what you wrote in the box, and nothing else.
-- `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name and meaning, or `Delete`. These are saved
-  at once.
+- `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name, meaning and score, or `Delete`. These are
+  saved at once.
 
 Suggestions are marked in the tree before anything changes: added with a green edge, changed with an amber one and
 what was there, and removed or merged with a red one and struck through. `Accept` makes them and `Cancel` drops them.

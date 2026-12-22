@@ -17,4 +17,7 @@ internal sealed record TreeEvidence
 
     /// <summary>Gets the descriptors of the tree that may not be changed.</summary>
     public IReadOnlyList<int> Locked { get; init; } = [];
+
+    /// <summary>Gets how much the user set by hand that they like descriptors of the tree, from -100 to 100.</summary>
+    public IReadOnlyDictionary<int, int> SetScores { get; init; } = new Dictionary<int, int>();
 }

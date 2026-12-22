@@ -577,6 +577,72 @@ public sealed class DescriptorViewTests
     }
 
     [AvaloniaFact]
+    public void AScoreCanBeSetByHandAndGivenBackToTheNotes()
+    {
+        NoteTheGames();
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        Assert.False(Mark("Traps").IsVisible);
+
+        Edit("Traps");
+
+        Assert.Equal((false, false, 2d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").IsEnabled, In<Slider>("ScoreSlider").Value));
+        Assert.Equal("+33", In<TextBlock>("FormScore").Text);
+
+        In<CheckBox>("ScoreBox").IsChecked = true;
+        In<Slider>("ScoreSlider").Value = -6;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(In<Slider>("ScoreSlider").IsEnabled);
+        Assert.Equal("−100", In<TextBlock>("FormScore").Text);
+
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Null(library.Taste!.Form);
+        Assert.Equal(-100, test.Descriptors.SetScores[2]);
+        Assert.Equal(["Traps", "Slugs", "Nets"], library.Taste.Negative.Select(x => x.Name));
+        Assert.True(Mark("Traps").IsVisible);
+        Assert.Equal(["Traps", "−100", "Has Traps."], Told("Traps"));
+        Assert.Equal("Traps", library.DescriptorSections.Negative.Choices[0].Name);
+        test.DescriptorStore.Verify(x => x.SaveSetScores("user", It.IsAny<IReadOnlyDictionary<int, int>>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        Edit("Traps");
+        Assert.Equal((true, -6d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").Value));
+        In<CheckBox>("ScoreBox").IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((2d, "+33"), (In<Slider>("ScoreSlider").Value, In<TextBlock>("FormScore").Text));
+
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Empty(test.Descriptors.SetScores);
+        Assert.Equal(["Traps", "Ghosts"], library.Taste.Positive.Select(x => x.Name));
+        Assert.False(Mark("Traps").IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ADescriptorCanBeGivenAScoreAsItIsAdded()
+    {
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+
+        Click(screen.FindControl<Button>("AddButton")!);
+        In<TextBox>("NameBox").Text = "Nets";
+        In<TextBox>("DefinitionBox").Text = "Has nets.";
+        In<CheckBox>("ScoreBox").IsChecked = true;
+        In<Slider>("ScoreSlider").Value = 3;
+        Dispatcher.UIThread.RunJobs();
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Equal((50, true), (Line("Nets").Score, Line("Nets").IsSetByHand));
+        Assert.Equal(["Nets"], library.Taste!.Positive.Select(x => x.Name));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void ALockedDescriptorSaysSoAndIsNotSuggestedForChange()
     {
         Open();
@@ -664,6 +730,12 @@ public sealed class DescriptorViewTests
 
     private IEnumerable<Border> Tints(string name)
         => Row(name).GetVisualDescendants().OfType<Border>().Where(x => x.Classes.Contains("tint") && x.IsVisible);
+
+    private Border Mark(string name)
+        => Row(name).GetVisualDescendants().OfType<Border>().Single(x => x.Name == "SetByHandMark");
+
+    private void Edit(string name)
+        => Click(Edits().Single(x => x.Content is "Edit" && ((IDescriptorLine)x.DataContext!).Name == name));
 
     private Button Lock(string name)
         => Row(name).GetVisualDescendants().OfType<Button>().Single(x => x.Name == "LockButton");

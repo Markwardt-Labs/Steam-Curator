@@ -16,7 +16,7 @@ its own file, since signing out deletes it and nothing else.
 | The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
 | The sizes games take to install, a row each, in a table made when it is first used | When Steam answers | When a card is shown |
 | Pictures, as downloaded | When downloaded | Before downloading |
-| The descriptor tree, up to 20 earlier ones to undo to, the locked descriptors and the describing settings, each whole as JSON | When changed | When the account is opened |
+| The descriptor tree, up to 20 earlier ones to undo to, the locked descriptors, the scores set by hand and the describing settings, each whole as JSON | When changed | When the account is opened |
 | What games were found to have, notes, and the games waiting to be described, a row each | As games are described, and when changed | When the account is opened |
 | What games are described from, a row each | When read for describing | Before reading again, for 90 days |
 

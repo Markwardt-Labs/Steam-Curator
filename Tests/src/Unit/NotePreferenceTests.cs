@@ -32,6 +32,25 @@ public sealed class NotePreferenceTests
     public void WhatCancelsOutAndWhatIsNoLongerThereIsLeftOut()
         => Assert.Empty(Score([Note(1, 1, true), Note(2, 1, false), Note(3, 9, true)], Appraisal.Like));
 
+    [Fact]
+    public void WhatIsSetByHandReplacesWhatNotesSay()
+    {
+        Dictionary<int, int> set = new() { [1] = -40, [2] = 17, [9] = 100 };
+
+        IReadOnlyDictionary<int, int> scores = preference.Score(tree, [Note(1, 1, true)], _ => Appraisal.Favorite, set);
+
+        Assert.Equal([(1, -40), (2, 17)], scores.OrderBy(x => x.Key).Select(x => (x.Key, x.Value)));
+        Assert.Equal(3, preference.Weigh(tree, [], _ => null, new Dictionary<int, int> { [1] = 100 })[1]);
+    }
+
+    [Fact]
+    public void SettingZeroByHandMakesADescriptorNeutral()
+        => Assert.Empty(preference.Score(tree, [Note(1, 1, true)], _ => Appraisal.Favorite, new Dictionary<int, int> { [1] = 0 }));
+
+    [Fact]
+    public void ScoresAreWrittenWithTheirSign()
+        => Assert.Equal(["+17", "−8", "0"], new[] { 17, -8, 0 }.Select(preference.Text));
+
     private IReadOnlyDictionary<int, int> Score(IEnumerable<GameNote> notes, Appraisal? appraisal)
         => preference.Score(tree, notes, _ => appraisal);
 

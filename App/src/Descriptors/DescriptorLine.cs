@@ -33,20 +33,23 @@ internal interface IDescriptorLine : INotifyPropertyChanged
     /// <summary>Gets whether it can be edited, which it cannot while changes wait to be accepted.</summary>
     bool CanEdit { get; }
 
-    /// <summary>Gets how much the notes like or dislike it, from -100 to 100.</summary>
+    /// <summary>Gets how much it is liked or disliked, from -100 to 100.</summary>
     int Score { get; }
 
     /// <summary>Gets <see cref="Score"/> with its sign.</summary>
     string ScoreText { get; }
 
-    /// <summary>Gets whether the notes like it.</summary>
+    /// <summary>Gets whether it is liked.</summary>
     bool IsPositive { get; }
 
-    /// <summary>Gets whether the notes dislike it.</summary>
+    /// <summary>Gets whether it is disliked.</summary>
     bool IsNegative { get; }
 
     /// <summary>Gets how strongly it is coloured for its score, from 0 to 1.</summary>
     double Tint { get; }
+
+    /// <summary>Gets whether <see cref="Score"/> was set by hand.</summary>
+    bool IsSetByHand { get; }
 
     /// <summary>Gets or sets whether the AI may not change it.</summary>
     bool IsLocked { get; set; }
@@ -67,6 +70,7 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
     // Most scores are small, so the faintest colour must already be told from none, and the strongest leave the text readable.
     private readonly double faintest = 0.08;
     private readonly double strongest = 0.32;
+    private readonly NotePreference preference = new();
 
     /// <inheritdoc />
     public required int Id { get; init; }
@@ -102,9 +106,7 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
     public int Score { get; init; }
 
     /// <inheritdoc />
-    public string ScoreText => Score > 0 ? string.Create(CultureInfo.InvariantCulture, $"+{Score}")
-        : Score < 0 ? string.Create(CultureInfo.InvariantCulture, $"−{-Score}")
-        : "0";
+    public string ScoreText => preference.Text(Score);
 
     /// <inheritdoc />
     public bool IsPositive => Score > 0;
@@ -114,6 +116,9 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
 
     /// <inheritdoc />
     public double Tint => Score == 0 ? 0 : faintest + ((strongest - faintest) * Math.Abs(Score) / 100);
+
+    /// <inheritdoc />
+    public bool IsSetByHand { get; init; }
 
     /// <inheritdoc />
     [ObservableProperty]

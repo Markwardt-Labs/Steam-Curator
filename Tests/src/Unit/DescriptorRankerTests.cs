@@ -140,6 +140,40 @@ public sealed class DescriptorRankerTests
         Assert.True(scores[11] > scores[10]);
     }
 
+    [Fact]
+    public void AScoreSetByHandCountsInPlaceOfWhatNotesSay()
+    {
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = new[] { Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core)) }.ToDictionary(x => x.AppId),
+            Notes = [Note(5, 1, true)],
+            SetScores = new Dictionary<int, int> { [1] = -100, [2] = 33 },
+            Candidates = [new(10, 1, 1), new(11, 1, 1)]
+        });
+
+        Assert.True(scores[11] > 1);
+        Assert.True(scores[10] < 1);
+    }
+
+    [Fact]
+    public void ASeedIsNotFollowedForWhatWasScoredAgainstByHand()
+    {
+        GameDescription[] games = [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))];
+
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = games.ToDictionary(x => x.AppId),
+            Seeds = [1],
+            Notes = [Note(1, 1, true)],
+            SetScores = new Dictionary<int, int> { [1] = -100 },
+            Candidates = [new(10, 1, 1), new(11, 1, 1)]
+        });
+
+        Assert.True(scores[11] > scores[10]);
+    }
+
     private IReadOnlyDictionary<uint, double> Score(GameDescription[] seeds, GameDescription[] candidates, uint[] picked, params GameNote[] notes)
         => ranker.Score(new()
         {
