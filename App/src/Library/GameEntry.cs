@@ -132,6 +132,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets whether the installed game is waiting for an update, being updated, or has one paused.</summary>
     bool HasUpdate { get; }
 
+    /// <summary>Gets whether the game can be played at once: released, in the account's library, and installed with no update outstanding.</summary>
+    bool IsReadyToPlay { get; }
+
     /// <summary>Gets how the game is installed, or empty if it is not.</summary>
     string InstallText { get; }
 
@@ -379,6 +382,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     /// <inheritdoc />
     public bool HasUpdate => Installed is { Update: not InstallUpdate.None };
+
+    /// <inheritdoc />
+    public bool IsReadyToPlay => IsOwned && !IsUnreleased && IsInstalled && !HasUpdate;
 
     /// <inheritdoc />
     public string InstallText => Installed?.Description ?? string.Empty;

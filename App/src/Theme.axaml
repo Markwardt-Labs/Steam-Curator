@@ -21,6 +21,7 @@
     <SolidColorBrush x:Key="PriorityBrush" Color="#F5A623" />
     <SolidColorBrush x:Key="TrackedBrush" Color="#5CC48A" />
     <SolidColorBrush x:Key="BackburnerBrush" Color="#6FA8DC" />
+    <SolidColorBrush x:Key="ReadyBrush" Color="#7BC043" />
 
     <!-- Drawn in 16 by 16, as the icons of appraisals and of tracking, which cards mark and sections of the grid are headed by. -->
     <StreamGeometry x:Key="FavoriteGeometry">M8,0.5 L10.2,5.3 L15.5,5.9 L11.6,9.5 L12.7,14.8 L8,12.1 L3.3,14.8 L4.4,9.5 L0.5,5.9 L5.8,5.3 Z</StreamGeometry>

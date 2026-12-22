@@ -115,6 +115,12 @@
                           <app:SizeMark DataContext="{Binding Entry}" />
                         </StackPanel>
                         <app:PriceMark Name="PosterPrice" DataContext="{Binding Entry}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" />
+                        <Border Name="PosterReady" Width="30" Height="30" CornerRadius="15" Background="#E6171A21" HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom" Margin="6" IsVisible="{Binding Entry.IsReadyToPlay}" ToolTip.Tip="Ready to play"
+                                AutomationProperties.Name="Ready to play">
+                          <Path Width="16" Height="16" Stroke="{DynamicResource ReadyBrush}" StrokeThickness="2.5" StrokeLineCap="Round"
+                                StrokeJoin="Round" Data="M2.5,8.5 L6.2,12.2 L13.5,4.2" />
+                        </Border>
                       </Panel>
                     </Border>
                   </app:RatioBox>

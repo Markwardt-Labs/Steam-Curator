@@ -149,7 +149,9 @@ The `Details` switch at the foot of the filter sidebar chooses how the shown gam
 recommendations each have a switch of their own, and it shows the one of the list in view. The recommendations'
 switch is on whenever the app starts, and is no part of a view. On,
 cards are as described above. Off, each game is only its upright cover art, in rows centered in the window, with its
-marks in the top right corner, the hours played in the top left and the price in the bottom left. Clicking and right clicking work as before, and pointing at a cover tells the
+marks in the top right corner, the hours played in the top left and the price in the bottom left. A green checkmark in
+the bottom right marks a game that is ready to play: released, in your library, and installed with no update waiting,
+running or paused. Clicking and right clicking work as before, and pointing at a cover tells the
 game's name, and among recommendations what it is similar to. A game without cover art shows its banner, or else its
 name.
 

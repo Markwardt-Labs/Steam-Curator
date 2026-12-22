@@ -980,6 +980,27 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
+    public void APosterMarksAGameThatIsReadyToPlayInItsBottomRightCorner()
+    {
+        test.Steam = new() { IsFound = true, Games = new Dictionary<uint, InstalledGame> { [1] = new() { AppId = 1, Path = "/games/alpha" } } };
+        Open();
+
+        Click(Find<ToggleSwitch>("DetailToggle"));
+
+        List<Button> posters = CardButtons().Where(x => x.Name == "PosterButton" && x.IsEffectivelyVisible).ToList();
+        Button alpha = posters.Single(x => ((IGameCard)x.DataContext!).Entry.AppId == 1);
+        Border mark = alpha.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PosterReady");
+        Assert.True(mark.IsEffectivelyVisible);
+        Point corner = mark.TranslatePoint(new(mark.Bounds.Width, mark.Bounds.Height), alpha)!.Value;
+        Assert.InRange(alpha.Bounds.Width - corner.X, 0, 10);
+        Assert.InRange(alpha.Bounds.Height - corner.Y, 0, 10);
+        Assert.All(
+            posters.Where(x => x != alpha),
+            x => Assert.False(x.GetVisualDescendants().OfType<Border>().Single(y => y.Name == "PosterReady").IsVisible));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheDetailsSwitchTurnsTheGridIntoPostersAndBack()
     {
         window.Height = 500;

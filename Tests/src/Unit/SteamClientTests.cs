@@ -188,9 +188,12 @@ public sealed class SteamClientTests
         LibraryViewModel library = await Open(TimeSpan.FromMilliseconds(20));
         IGameEntry entry = Entry(library, "Alpha");
         Assert.False(entry.IsInstalled);
+        Assert.False(entry.IsReadyToPlay);
 
         test.Steam = Steam(Game(1, 4096));
         await Eventually(() => entry.IsInstalled);
+
+        Assert.True(entry.IsReadyToPlay);
 
         Assert.Equal("4.0 KB", entry.SizeText);
 
@@ -198,6 +201,7 @@ public sealed class SteamClientTests
         await Eventually(() => entry.HasUpdate);
 
         Assert.Equal("Installed, 4.0 KB, updating", entry.InstallText);
+        Assert.False(entry.IsReadyToPlay);
 
         test.Steam = Steam();
         await Eventually(() => !entry.IsInstalled);
