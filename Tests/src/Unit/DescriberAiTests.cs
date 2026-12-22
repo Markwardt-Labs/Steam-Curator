@@ -134,7 +134,7 @@ public sealed class DescriberAiTests
         };
         TreeEvidence evidence = new()
         {
-            Notes = [("Seven", "Cursed relics", "Escort quests")],
+            Notes = [("Seven", Appraisal.Favorite, "Cursed relics", "Escort quests")],
             Marks = [new() { DescriptorId = 1, IsLiked = true }, new() { DescriptorId = 1, IsLiked = true }]
         };
 
@@ -144,9 +144,11 @@ public sealed class DescriberAiTests
         Assert.Contains("Cursed relics", sent, StringComparison.Ordinal);
         Assert.Contains("Escort quests", sent, StringComparison.Ordinal);
         Assert.Contains(request.Length == 0 ? "weighs far more than" : "the notes above all", sent, StringComparison.Ordinal);
+        Assert.Contains("Favorite", sent, StringComparison.Ordinal);
+        Assert.Contains("several games", sent, StringComparison.Ordinal);
         if (hasTree)
         {
-            Assert.Contains("\"TimesLikedInNotes\":2", sent.Replace(" ", string.Empty), StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("\"LikedInNotesOfGames\":2", sent.Replace(" ", string.Empty), StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -159,11 +161,12 @@ public sealed class DescriberAiTests
             x.Reply(new AddedAnswer { Added = [] });
         };
 
-        await ai.Expand(PromptProvider.Claude, new(), [game], [new() { AppId = 7, Liked = "Cursed relics" }], TestContext.Current.CancellationToken);
+        await ai.Expand(PromptProvider.Claude, new(), [game], [(new() { AppId = 7, Liked = "Cursed relics" }, Appraisal.Love)], TestContext.Current.CancellationToken);
 
         string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
         Assert.Contains("Cursed relics", sent, StringComparison.Ordinal);
         Assert.Contains("weighs far more", sent, StringComparison.Ordinal);
+        Assert.Contains("Love", sent, StringComparison.Ordinal);
     }
 
     private List<FakePromptSession> Sessions { get; } = [];

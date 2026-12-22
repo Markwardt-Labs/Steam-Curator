@@ -257,6 +257,36 @@ public sealed class DescriptorServiceTests
     }
 
     [Fact]
+    public async Task NotesAreReadOneAtATimeAndBeforeGamesSoThatEachSeesWhatTheOthersAdded()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Settings = new() { IsAllowed = false },
+            Notes = [new() { AppId = 1, Liked = "Salvaging wrecks" }, new() { AppId = 2, Liked = "Wreck salvage" }]
+        };
+        TaskCompletionSource<IReadOnlyList<NoteFinding>> first = new();
+        List<int> seen = [];
+        test.Ai.Setup(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()))
+            .Returns((PromptProvider _, DescriptorTree tree, GameDossier _, GameNote _, CancellationToken _) =>
+            {
+                seen.Add(tree.Descriptors.Count);
+                return seen.Count == 1 ? first.Task : Task.FromResult<IReadOnlyList<NoteFinding>>([]);
+            });
+        await test.Open();
+        await Want(QueuePriority.Library, 3);
+
+        await Service.Configure(new() { IsAllowed = true }, TestContext.Current.CancellationToken);
+
+        Assert.Single(seen);
+        Assert.Empty(test.Asked);
+        first.SetResult([new() { IsLiked = true, Added = test.Add("Salvage") }]);
+
+        Assert.Equal([1, 2], seen);
+        Assert.Single(test.Asked);
+    }
+
+    [Fact]
     public async Task ANoteBeingWrittenIsSavedButNotReadUntilItIsReleased()
     {
         test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
@@ -308,7 +338,7 @@ public sealed class DescriptorServiceTests
     public async Task PickedSeedsAddToTheTreeOnceAndBeforeGamesAreDescribed()
     {
         test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = false } };
-        test.Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<GameNote>>(), It.IsAny<CancellationToken>()))
+        test.Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<(GameNote Note, Appraisal? Appraisal)>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([test.Add("Ghosts")]);
         await test.Open();
 
@@ -320,7 +350,7 @@ public sealed class DescriptorServiceTests
 
         Assert.False(Service.IsExpanding([1, 2]));
         Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
-        test.Ai.Verify(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<GameNote>>(), It.IsAny<CancellationToken>()), Times.Once);
+        test.Ai.Verify(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<(GameNote Note, Appraisal? Appraisal)>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -355,11 +385,12 @@ public sealed class DescriptorServiceTests
             Notes = [new() { AppId = 1, Liked = "Ghosts", IsRead = true }, new() { AppId = 9, Liked = "Puzzles", IsRead = true }]
         };
         await test.Open();
+        Service.Appraised = x => x == 1 ? Appraisal.Love : null;
 
         Service.Expand([1, 2]);
 
         test.Ai.Verify(
-            x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.Is<IReadOnlyList<GameNote>>(notes => notes.Count == 1 && notes[0].Liked == "Ghosts"), It.IsAny<CancellationToken>()),
+            x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.Is<IReadOnlyList<(GameNote Note, Appraisal? Appraisal)>>(notes => notes.Count == 1 && notes[0].Note.Liked == "Ghosts" && notes[0].Appraisal == Appraisal.Love), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

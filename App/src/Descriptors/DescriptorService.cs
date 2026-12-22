@@ -15,6 +15,9 @@ internal interface IDescriptorService
     /// <summary>Gets or sets what tells of the user's games when changes to the tree are asked for.</summary>
     Func<CancellationToken, Task<TreeEvidence>>? Evidence { get; set; }
 
+    /// <summary>Gets or sets what tells the user's appraisal of a game, or null if there is none.</summary>
+    Func<uint, Appraisal?>? Appraised { get; set; }
+
     /// <summary>Gets whether an account's descriptors have been read.</summary>
     bool IsOpen { get; }
 
@@ -208,6 +211,9 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
 
     /// <inheritdoc />
     public Func<CancellationToken, Task<TreeEvidence>>? Evidence { get; set; }
+
+    /// <inheritdoc />
+    public Func<uint, Appraisal?>? Appraised { get; set; }
 
     /// <inheritdoc />
     public bool IsOpen => account is not null;
@@ -440,7 +446,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     public async Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default)
     {
         request = request.Trim();
-        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks).ToList() };
+        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks.Distinct()).ToList() };
         IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, evidence, request, cancellation);
 
         // Only the user takes out what their own notes speak of: trends alone never suggest it.
@@ -648,7 +654,14 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             return null;
         }
 
-        if (notes.Values.FirstOrDefault(x => !x.IsRead && !reading.Contains(x.AppId) && !held.ContainsKey(x.AppId)) is GameNote note)
+        // Notes are read one at a time and before anything else, so that what is said of one game can be given the same
+        // descriptor when it is said of the next, and games are asked about what the notes add.
+        if (reading.Count > 0)
+        {
+            return null;
+        }
+
+        if (notes.Values.FirstOrDefault(x => !x.IsRead && !held.ContainsKey(x.AppId)) is GameNote note)
         {
             reading.Add(note.AppId);
             return (current, cancellation) => ReadNote(current, note, cancellation);
@@ -831,7 +844,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             IReadOnlyList<TreeChange> added = [];
             try
             {
-                added = await ai.Expand(Settings.Provider, Tree, seeds.Where(dossiers.ContainsKey).Select(x => dossiers[x]).ToList(), seeds.Select(Note).OfType<GameNote>().ToList(), cancellation);
+                added = await ai.Expand(Settings.Provider, Tree, seeds.Where(dossiers.ContainsKey).Select(x => dossiers[x]).ToList(), seeds.Select(Note).OfType<GameNote>().Select(x => (x, Appraised?.Invoke(x.AppId))).ToList(), cancellation);
             }
             catch (AiRefusedException)
             {

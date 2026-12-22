@@ -24,6 +24,15 @@ internal sealed record StoreGameDetails
     /// <summary>Gets the address of the small banner that carries the game's title.</summary>
     public string? HeaderUrl { get; init; }
 
+    /// <summary>Gets the address of the same banner at twice the size.</summary>
+    public string? HeaderLargeUrl { get; init; }
+
+    /// <summary>
+    /// Gets where the title lettering made to lie over <see cref="BannerUrl"/> would be, or null where the banner carries the title
+    /// itself. The store does not list it, so there may be none there.
+    /// </summary>
+    public string? LogoUrl { get; init; }
+
     /// <summary>Gets the address of the upright cover art.</summary>
     public string? PosterUrl { get; init; }
 

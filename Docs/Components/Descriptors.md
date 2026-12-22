@@ -32,9 +32,9 @@ Games wait in a queue saved with the account: those of the current results first
 library, then anything shown. Nothing runs until `Allow Describing` is on, and turning it off lets running requests
 finish. Reaching the subscription's limit pauses until it resets, and any other failure for a few minutes.
 
-Ten games are asked about per request, two requests at a time. A game is described once; it is only checked again when
-it is part of new results, or when the user redescribes, and then only for descriptors that are new or redefined.
-"Not checked" is stored apart from "does not have it".
+Ten games are asked about per request, two requests at a time, except that notes are read first and alone. A game is
+described once; it is only checked again when it is part of new results, or when the user redescribes, and then only
+for descriptors that are new or redefined. "Not checked" is stored apart from "does not have it".
 
 A note is saved as it is written but not read while its box is open, so that the AI is not asked about half a sentence.
 One written back to what it was keeps what had been made of it.
@@ -53,8 +53,13 @@ them.
   specific as the user was, and go by them where they disagree with the trends. It is told which descriptors the notes
   speak of, so that it keeps them. A suggestion from trends to remove one is dropped, as a prompt alone does not ensure
   it; a request or a hand edit may still remove it.
-- A note is read into the tree's descriptors only where one says what was written. Where one is merely near or broader,
-  a new one is added.
+- How much a thing said matters goes by the verdict on its game: what was liked counts for more the higher the game
+  was appraised, and what was disliked the lower. A game without an appraisal counts as a `Like` or, for dislikes, the
+  same.
+- What several games say is common to the user's taste, so it counts for more the more say it. That only adds up where
+  it is one descriptor, so the AI is told to say a thing once however it was worded, and to read a note into a
+  descriptor the tree already has wherever it means the same. A new one is added only where the tree's are broader or
+  mean something else. Notes are read one at a time, so that each sees what the ones before it added.
 - In the order, they raise and lower games, and tell games apart more (see below).
 
 ## The tree
@@ -83,12 +88,13 @@ A score multiplies:
 
 - Match: mostly the share of what the seeds have that the game has, each descriptor weighed by how rare it is and by
   the square of how many seeds have it, plus the likeness to the two seeds it is closest to. A descriptor the notes
-  like counts up to three times as much, and one they dislike is sought that much less.
+  like counts up to seven times as much, and one they dislike is sought that much less.
 - Store tag likeness to the closest seeds, cubed.
 - Taste: how the 25 appraised games most like it were enjoyed, compared with the average. It needs 20 described
   appraised games. A descriptor the notes speak of either way counts for more in that likeness.
-- What the notes like and dislike, which compounds: one remark about a thing a game is built around about doubles or
-  halves its score, and several move it up to five times up or ten times down.
+- What the notes like and dislike, which compounds. One liked thing a game is built around, said of a `Like`, about
+  doubles its score, and of a `Favorite` about quadruples it. Dislikes of a `Hate` take as much away. More games and
+  more such things move it further, up to twenty times either way.
 - The reviews, and a little of the usual score.
 
 ## How it was chosen

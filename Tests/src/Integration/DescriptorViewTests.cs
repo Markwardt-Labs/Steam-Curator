@@ -218,7 +218,7 @@ public sealed class DescriptorViewTests
         Assert.Equal(("The ghosts\nThe dark", "The traps"), (test.Descriptors.Note(1)!.Liked, test.Descriptors.Note(1)!.Disliked));
         Assert.False(box.FindControl<TextBlock>("NoteFailure")!.IsVisible);
 
-        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+        Press(PhysicalKey.Escape);
 
         Assert.Null(library.Appraising);
         Assert.False(box.IsEffectivelyVisible);
@@ -292,6 +292,58 @@ public sealed class DescriptorViewTests
     }
 
     [AvaloniaFact]
+    public void TheNameStandsInForTheBannerOnlyWhereThereIsNone()
+    {
+        Open();
+
+        AppraisalView box = Appraise("Alpha");
+
+        Assert.True(box.FindControl<TextBlock>("GameTitle")!.IsEffectivelyVisible);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(900, 299)]
+    [InlineData(560, 0)]
+    public void TheBoxesBannerCarriesTheTitleAtFullWidthUnlessTheWindowIsShort(int height, int expected)
+    {
+        test.Store.Setup(x => x.GetDetails(It.IsAny<uint>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 1, Name = "Alpha" }, HeaderUrl = "header" });
+        test.Images.Setup(x => x.Load("header", It.IsAny<CancellationToken>()))
+            .Returns(() => Task.FromResult<Bitmap?>(new WriteableBitmap(new PixelSize(460, 215), new Vector(96, 96))));
+        Open();
+        window.Height = height;
+        Dispatcher.UIThread.RunJobs();
+
+        AppraisalView box = Appraise("Alpha");
+
+        Panel banner = box.FindControl<Panel>("BannerArea")!;
+        Assert.False(box.FindControl<TextBlock>("GameTitle")!.IsVisible);
+        Assert.Equal(expected > 0 ? expected : box.Bounds.Height * 0.4, banner.Bounds.Height, 2d);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheBoxHasNoCloseButtonAndEscapeClosesItWhereverTheKeyboardIs()
+    {
+        Open();
+        AppraisalView box = Appraise("Alpha");
+
+        Assert.DoesNotContain(box.GetVisualDescendants().OfType<Button>(), x => x.Content is "Close");
+
+        // Beside the lists, then with the keyboard nowhere at all.
+        Click(box.FindControl<Panel>("BannerArea")!);
+        Press(PhysicalKey.Escape);
+        Assert.Null(library.Appraising);
+
+        Appraise("Alpha");
+        window.FocusManager!.Focus(null);
+        Press(PhysicalKey.Escape);
+        Assert.Null(library.Appraising);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void TheInformationScreenHasNoNotes()
     {
         Open();
@@ -313,7 +365,7 @@ public sealed class DescriptorViewTests
 
         Assert.False(Aspects(box, "LikedSection").Single().IsEffectivelyEnabled);
         Assert.True(box.FindControl<Button>("LoveChoice")!.IsEffectivelyEnabled);
-        Assert.True(box.FindControl<Button>("CloseAppraisalButton")!.IsFocused);
+        Assert.True(box.IsFocused);
         Press(PhysicalKey.Escape);
         Assert.Null(library.Appraising);
         window.Close();
@@ -328,15 +380,14 @@ public sealed class DescriptorViewTests
 
         double Top(Control control)
             => control.TranslatePoint(default, window)!.Value.Y;
-        Image banner = box.FindControl<Image>("BannerImage")!;
-        TextBlock title = box.FindControl<TextBlock>("GameTitle")!;
+        Panel banner = box.FindControl<Panel>("BannerArea")!;
         UniformGrid choices = box.FindControl<UniformGrid>("Choices")!;
         NoteSectionView liked = box.FindControl<NoteSectionView>("LikedSection")!;
         NoteSectionView disliked = box.FindControl<NoteSectionView>("DislikedSection")!;
-        Assert.True(Top(banner) < Top(title) && Top(title) < Top(choices) && Top(choices) < Top(liked));
+        Assert.True(Top(banner) < Top(choices) && Top(choices) < Top(liked));
         Assert.Equal(Top(liked), Top(disliked));
         Assert.True(liked.TranslatePoint(new(liked.Bounds.Width, 0), window)!.Value.X < disliked.TranslatePoint(default, window)!.Value.X);
-        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate"], choices.Children.OfType<Button>()
+        Assert.Equal(["Hate", "Dislike", "Like", "Love", "Favorite"], choices.Children.OfType<Button>()
             .Select(x => x.GetVisualDescendants().OfType<TextBlock>().Single().Text));
         Assert.All(choices.Children.OfType<Button>(), x => Assert.Single(x.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()));
 
@@ -368,7 +419,7 @@ public sealed class DescriptorViewTests
         Click(box.FindControl<Button>("FavoriteChoice")!);
         Assert.Equal("Favorite", appraise.Content);
 
-        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+        Press(PhysicalKey.Escape);
 
         Assert.False(box.IsEffectivelyVisible);
         Assert.NotNull(library.Details);

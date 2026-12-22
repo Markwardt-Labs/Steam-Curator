@@ -18,7 +18,10 @@ clients, so catalog requests can never carry the sign in.
   content descriptor ids (3 adult only sexual content), from `GetItems` and `MoreLikeThis` alike.
 - The mature content note a developer writes comes with `include_ratings`, as `content_survey_notes` of
   `game_rating`, for many games at once, unlike the store's `appdetails`, which is rate limited.
-- The upright cover art is the asset named `library_capsule`, and the wide banner `header`.
+- The upright cover art is the asset named `library_capsule`, the small banner with the title `header` (twice the
+  size as `header_2x`) and the wide art without it `library_hero`. The logo made to lie over that art is not listed:
+  it is `logo.png` at the root of the game's assets for most older games and few newer ones, which keep it under a
+  folder that cannot be told, so the header is shown where it is missing.
 - `GetItems` lists mature screenshots apart from all ages ones. Both are read, in their numbered order. A file
   name gives the full picture, and with a size before its extension (`.600x338`, `.116x65`) a smaller one.
 - Trailers come from `GetItems` too, the highlights and then the others. Only adaptive streams are offered (HLS in

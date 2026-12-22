@@ -18,6 +18,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Gets the banner graphic, once downloaded.</summary>
     Bitmap? Banner { get; }
 
+    /// <summary>Gets the title lettering to lay over the banner, once downloaded, or null where the banner carries the title itself.</summary>
+    Bitmap? Logo { get; }
+
     /// <summary>Gets the screenshots and videos, or null while there are none to show.</summary>
     IMediaGallery? Gallery { get; }
 
@@ -153,6 +156,10 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
 
     /// <inheritdoc />
     [ObservableProperty]
+    public partial Bitmap? Logo { get; private set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
     public partial IMediaGallery? Gallery { get; private set; }
 
     /// <inheritdoc />
@@ -262,10 +269,7 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
             cancellation.ThrowIfCancellationRequested();
             Gallery = Details.Media.Count > 0 ? new MediaGallery(Details.Media, images, videos) : null;
             About = Details.DescriptionMarkup.Length > 0 ? new Description(new DescriptionParser().Parse(Details.DescriptionMarkup), images, videos) : null;
-            if (Details.BannerUrl is string banner)
-            {
-                Banner = await images.Load(banner, cancellation);
-            }
+            await ShowBanner(Details, cancellation);
 
             await Task.WhenAll(Gallery?.LoadThumbnails(cancellation) ?? Task.CompletedTask, About?.Load(cancellation) ?? Task.CompletedTask);
         }
@@ -280,6 +284,17 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
         {
             IsLoading = false;
         }
+    }
+
+    private async Task ShowBanner(StoreGameDetails shown, CancellationToken cancellation = default)
+    {
+        Bitmap? logo = shown.LogoUrl is string lettering ? await images.Load(lettering, cancellation) : null;
+
+        // Without the lettering to lay over the art, the small banner stands in for both, as it carries the title.
+        bool isUntitled = shown.LogoUrl is not null && logo is null;
+        string? banner = isUntitled ? shown.HeaderLargeUrl ?? shown.HeaderUrl ?? shown.BannerUrl : shown.BannerUrl;
+        Logo = logo;
+        Banner = banner is null ? null : await images.Load(banner, cancellation);
     }
 
     private string Join(IReadOnlyList<string>? names, string empty = "-")

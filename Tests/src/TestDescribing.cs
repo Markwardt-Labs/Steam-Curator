@@ -19,7 +19,7 @@ internal sealed class TestDescribing
             });
         Ai.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([Add("Gore"), Add("Puzzles")]);
-        Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<GameNote>>(), It.IsAny<CancellationToken>()))
+        Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<(GameNote Note, Appraisal? Appraisal)>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
         Ai.Setup(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);

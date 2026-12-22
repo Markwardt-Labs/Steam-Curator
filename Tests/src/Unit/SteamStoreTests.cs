@@ -7,7 +7,7 @@ public sealed class SteamStoreTests
           {"success":1,"appid":620,"name":"Portal 2","tags":[{"tagid":1664,"weight":9},{"tagid":3859,"weight":8}],
            "reviews":{"summary_filtered":{"review_count":393682,"percent_positive":98,"review_score_label":"Overwhelmingly Positive"}},
            "basic_info":{"short_description":"Portals &amp; cake","developers":[{"name":"Valve"}],"publishers":[{"name":"Valve"}]},
-           "assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1","header":"h/header.jpg","library_hero":"l/library_hero.jpg","library_capsule":"p/library_600x900.jpg"},
+           "assets":{"asset_url_format":"steam/apps/620/${FILENAME}?t=1","header":"h/header.jpg","header_2x":"h/header_2x.jpg","library_hero":"l/library_hero.jpg","library_capsule":"p/library_600x900.jpg"},
            "release":{"steam_release_date":1303171200},
            "best_purchase_option":{"formatted_final_price":"$9.99"},
            "screenshots":{"all_ages_screenshots":[{"filename":"steam/apps/620/ss_a.jpg?t=1"}]},
@@ -115,6 +115,8 @@ public sealed class SteamStoreTests
 
         Assert.Equal("Portals & cake", details.ShortDescription);
         Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/l/library_hero.jpg?t=1", details.BannerUrl);
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/logo.png?t=1", details.LogoUrl);
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/h/header_2x.jpg?t=1", details.HeaderLargeUrl);
         Assert.Equal(["https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/ss_a.600x338.jpg?t=1"], details.ScreenshotUrls);
         Assert.Equal(["Valve"], details.Developers);
         Assert.Equal(2011, details.ReleaseDate!.Value.Year);
@@ -122,6 +124,23 @@ public sealed class SteamStoreTests
         Assert.Equal("Story\n\nA sequel [sic].\n\n• One\n• Two", details.Description);
         Assert.StartsWith("[h2]Story[/h2]", details.DescriptionMarkup);
         Assert.Contains("[img src=\"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/extras/a.avif\"]", details.DescriptionMarkup);
+    }
+
+    [Fact]
+    public async Task AGameWithoutHeroArtIsShownByItsSmallBannerWithNoLogoOverIt()
+    {
+        SteamStore store = Create(
+            """
+            {"response":{"store_items":[{"success":1,"appid":1,"name":"Game",
+              "assets":{"asset_url_format":"apps/${FILENAME}","header":"header.jpg"}}]}}
+            """,
+            out _);
+
+        StoreGameDetails details = (await store.GetDetails(1, "US", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(details.HeaderUrl, details.BannerUrl);
+        Assert.Null(details.LogoUrl);
+        Assert.Null(details.HeaderLargeUrl);
     }
 
     [Fact]

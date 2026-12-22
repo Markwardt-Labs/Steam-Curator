@@ -9,9 +9,9 @@ internal sealed record TreeEvidence
     /// <summary>Gets the games the user has judged, dismissed or tracked: the name of each with what the user said of it.</summary>
     public IReadOnlyList<(string Name, string Verdict, string Summary)> Games { get; init; } = [];
 
-    /// <summary>Gets what the user wrote of games.</summary>
-    public IReadOnlyList<(string Name, string Liked, string Disliked)> Notes { get; init; } = [];
+    /// <summary>Gets what the user wrote of games, each with what they appraised the game, which says how much it matters.</summary>
+    public IReadOnlyList<(string Name, Appraisal? Appraisal, string Liked, string Disliked)> Notes { get; init; } = [];
 
-    /// <summary>Gets which descriptors of the tree the notes were understood to like and dislike, once for each time.</summary>
+    /// <summary>Gets which descriptors of the tree the notes were understood to like and dislike, once for each game.</summary>
     public IReadOnlyList<NoteMark> Marks { get; init; } = [];
 }

@@ -260,6 +260,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         descriptors.Changed += OnDescriptorsChanged;
         descriptors.Described += OnDescribed;
         descriptors.Evidence = GatherEvidence;
+        descriptors.Appraised = x => appraisals.TryGetValue(x, out Appraisal appraisal) ? appraisal : null;
         Traits = new TraitFilter();
         Traits.Changed += Apply;
         Appraisals = new AppraisalFilter();
@@ -1318,7 +1319,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             Games = judged
                 .Select(x => (x.Entry.Name, x.Verdict, string.Join(", ", (x.Entry.Info?.TagIds ?? []).Select(Tags.Name).OfType<string>().Take(evidenceTagCount))))
                 .ToList(),
-            Notes = descriptors.Notes.Select(x => (entries.TryGetValue(x.AppId, out IGameEntry? entry) ? entry.Name : $"App {x.AppId}", x.Liked, x.Disliked)).ToList()
+            Notes = descriptors.Notes
+                .Select(x => (entries.TryGetValue(x.AppId, out IGameEntry? entry) ? entry.Name : $"App {x.AppId}", descriptors.Appraised?.Invoke(x.AppId), x.Liked, x.Disliked))
+                .ToList()
         };
     }
 
@@ -2432,7 +2435,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             IReadOnlyDictionary<uint, StoreGameDetails> kept = await cardCache.Load([appId], cancellation);
             StoreGameDetails? found = kept.GetValueOrDefault(appId) ?? await store.GetDetails(appId, country, cancellation);
-            return (found?.HeaderUrl ?? found?.BannerUrl) is string url ? await cardImages.Load(url, cancellation) : null;
+            return (found?.HeaderLargeUrl ?? found?.HeaderUrl ?? found?.BannerUrl) is string url ? await cardImages.Load(url, cancellation) : null;
         }
         catch (SteamStoreException)
         {

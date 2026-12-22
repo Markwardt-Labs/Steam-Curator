@@ -254,13 +254,13 @@ in the grid. A bar along the top, which stays in place as the page scrolls, hold
 at the top, unless `Open Games On Details` is on in `Settings`, when it opens on `Details`.
 The choice is kept for the account, and changing it leaves a screen already open as it is. Switching tabs returns to the top.
 
-- `Overview` has the videos and screenshots on the left, and the banner, summary and facts on the right: release
-  date, developer, publisher, price, then, for a game in your library, how long you have played it, and what the store
-  says of it: the systems it runs on, how well it runs on a Steam Deck, how it is played, what else it offers (such
-  as achievements, cloud saves and controller support) and the languages of its text, voices and, where they differ
-  from its text, subtitles. Last come the store's tags. A discounted game shows the percentage
-  off, its price before the discount struck through, the price now and when the sale ends. A fact the store does not
-  give is left out.
+- `Overview` has the videos and screenshots on the left, and the banner with the game's logo, summary and facts on the
+  right: release date, developer, publisher, price, then, for a game in your library, how long you have played it, and
+  what the store says of it: the systems it runs on, how well it runs on a Steam Deck, how it is played, what else it
+  offers (such as achievements, cloud saves and controller support) and the languages of its text, voices and, where
+  they differ from its text, subtitles. Last come the store's tags. A discounted game shows the percentage off, its
+  price before the discount struck through, the price now and when the sale ends. A fact the store does not give is left
+  out.
 - `Details` has three columns across the window's width: the description, the positive reviews and the negative
   reviews.
 
@@ -319,14 +319,15 @@ writing your own are left to Steam. Steam may show anonymous readers reviews up 
 ## Appraisals
 
 Choose `Appraise` in a game's card menu, or press the appraisal button on its information screen. A box opens with the
-game's banner and name, the appraisals `Favorite`, `Love`, `Like`, `Dislike` and `Hate` to choose among, and under them
-two lists, `What You Liked` and `What You Disliked`. Choosing the appraisal the game has, which is lit, takes it away.
-Any game can be appraised, owned or not.
+game's banner, which carries its title, the appraisals `Hate`, `Dislike`, `Like`, `Love` and `Favorite` to choose among,
+and under them two lists, `What You Liked` and `What You Disliked`. Choosing the appraisal the game has, which is lit,
+takes it away. Any game can be appraised, owned or not.
 
 Write one aspect to a line. Enter goes on to a new one, Backspace in an empty one or `×` deletes it, and `+ Add Aspect`
-adds one. Everything is saved as you go; `Close` or Escape closes the box. Once a descriptor tree is set up (see
+adds one. Everything is saved as you go, and Escape closes the box. Once a descriptor tree is set up (see
 below), the AI turns what you wrote into descriptors, shown in the box, which strongly raise or lower games that have
-them: what you write here counts for more than anything else in making the tree and ordering games by it. It
+them: what you write here counts for more than anything else in making the tree and ordering games by it. A like counts
+for more the higher you appraised its game, a dislike the lower, and both the more games you say it of. It
 may also add judgments, such as tedious item hunting, which are rated from reviews. It reads them after the box is
 closed.
 

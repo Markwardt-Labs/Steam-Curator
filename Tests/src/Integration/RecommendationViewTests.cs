@@ -50,7 +50,8 @@ public sealed class RecommendationViewTests
         Dispatcher.UIThread.RunJobs();
         AppraisalView box = Lists().FindControl<AppraisalView>("AppraisalPage")!;
         Click(box.FindControl<Button>("FavoriteChoice")!);
-        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
 
         test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Favorite, It.IsAny<CancellationToken>()));
 
@@ -105,7 +106,8 @@ public sealed class RecommendationViewTests
         Click(appraise);
         AppraisalView box = Lists().FindControl<AppraisalView>("AppraisalPage")!;
         Click(box.FindControl<Button>("FavoriteChoice")!);
-        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
         Button track = details.FindControl<TrackingButton>("DetailsTracking")!.FindControl<Button>("Choose")!;
         Click(track);
         MenuFlyout levels = Assert.IsType<MenuFlyout>(track.Flyout);

@@ -3,58 +3,60 @@
              xmlns:app="clr-namespace:Markwardt.SteamCurator"
              x:Class="Markwardt.SteamCurator.AppraisalView"
              x:ClassModifier="internal"
-             x:DataType="app:IAppraisalEditor">
+             x:DataType="app:IAppraisalEditor"
+             Focusable="True">
   <!-- The background dims what is behind and keeps the pointer from it. -->
   <Border Background="#B0000000">
     <Border Name="AppraisalBox" Width="640" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" Background="{DynamicResource PanelBrush}"
             BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" KeyboardNavigation.TabNavigation="Cycle">
       <!-- Only the lists scroll, so that the game and its appraisal stay in sight however long they grow. -->
       <DockPanel>
-        <!-- A height of its own, so that nothing moves when the picture arrives. -->
-        <Border DockPanel.Dock="Top" Height="170" Background="{DynamicResource ChromeBrush}">
-          <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform" />
-        </Border>
+        <!-- A height of its own, so that nothing moves when the picture arrives. The picture carries the game's title, which
+             stands in for it only until then or where there is none. -->
+        <Panel Name="BannerArea" DockPanel.Dock="Top" Background="{DynamicResource ChromeBrush}">
+          <TextBlock Name="GameTitle" Text="{Binding Entry.Name}" FontSize="18" Foreground="White" TextWrapping="Wrap" Margin="18"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                     IsVisible="{Binding Banner, Converter={x:Static ObjectConverters.IsNull}}" />
+          <Image Name="BannerImage" Source="{Binding Banner}" Stretch="Uniform" AutomationProperties.Name="{Binding Entry.Name}" />
+        </Panel>
 
-        <StackPanel DockPanel.Dock="Top" Margin="18,12,18,12" Spacing="10">
-          <TextBlock Name="GameTitle" Text="{Binding Entry.Name}" FontSize="18" Foreground="White" TextWrapping="Wrap" />
-          <UniformGrid Name="Choices" Columns="5" ColumnSpacing="6" IsEnabled="{Binding Entry.CanAppraise}">
-            <Button Name="FavoriteChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Favorite}}"
-                    Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}" AutomationProperties.Name="Favorite">
-              <StackPanel Spacing="4">
-                <Path Width="18" Height="18" Fill="{DynamicResource FavoriteBrush}" Data="{DynamicResource FavoriteGeometry}" HorizontalAlignment="Center" />
-                <TextBlock Text="Favorite" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="LoveChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Love}}"
-                    Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Love}" AutomationProperties.Name="Love">
-              <StackPanel Spacing="4">
-                <Path Width="18" Height="18" Fill="{DynamicResource LoveBrush}" Data="{DynamicResource LoveGeometry}" HorizontalAlignment="Center" />
-                <TextBlock Text="Love" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="LikeChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Like}}"
-                    Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Like}" AutomationProperties.Name="Like">
-              <StackPanel Spacing="4">
-                <Path Width="18" Height="18" Fill="{DynamicResource LikeBrush}" Data="{DynamicResource LikeGeometry}" HorizontalAlignment="Center" />
-                <TextBlock Text="Like" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="DislikeChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Dislike}}"
-                    Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Dislike}" AutomationProperties.Name="Dislike">
-              <StackPanel Spacing="4">
-                <Path Width="18" Height="18" Fill="{DynamicResource DislikeBrush}" Data="{DynamicResource DislikeGeometry}" HorizontalAlignment="Center" />
-                <TextBlock Text="Dislike" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button Name="HateChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Hate}}"
-                    Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Hate}" AutomationProperties.Name="Hate">
-              <StackPanel Spacing="4">
-                <Path Width="18" Height="18" Fill="{DynamicResource HateBrush}" Data="{DynamicResource HateGeometry}" HorizontalAlignment="Center" />
-                <TextBlock Text="Hate" FontSize="11" HorizontalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </UniformGrid>
-        </StackPanel>
+        <UniformGrid Name="Choices" DockPanel.Dock="Top" Margin="18,12" Columns="5" ColumnSpacing="6" IsEnabled="{Binding Entry.CanAppraise}">
+          <Button Name="HateChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Hate}}"
+                  Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Hate}" AutomationProperties.Name="Hate">
+            <StackPanel Spacing="4">
+              <Path Width="18" Height="18" Fill="{DynamicResource HateBrush}" Data="{DynamicResource HateGeometry}" HorizontalAlignment="Center" />
+              <TextBlock Text="Hate" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="DislikeChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Dislike}}"
+                  Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Dislike}" AutomationProperties.Name="Dislike">
+            <StackPanel Spacing="4">
+              <Path Width="18" Height="18" Fill="{DynamicResource DislikeBrush}" Data="{DynamicResource DislikeGeometry}" HorizontalAlignment="Center" />
+              <TextBlock Text="Dislike" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="LikeChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Like}}"
+                  Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Like}" AutomationProperties.Name="Like">
+            <StackPanel Spacing="4">
+              <Path Width="18" Height="18" Fill="{DynamicResource LikeBrush}" Data="{DynamicResource LikeGeometry}" HorizontalAlignment="Center" />
+              <TextBlock Text="Like" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="LoveChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Love}}"
+                  Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Love}" AutomationProperties.Name="Love">
+            <StackPanel Spacing="4">
+              <Path Width="18" Height="18" Fill="{DynamicResource LoveBrush}" Data="{DynamicResource LoveGeometry}" HorizontalAlignment="Center" />
+              <TextBlock Text="Love" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="FavoriteChoice" Classes="choice" Classes.active="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Favorite}}"
+                  Command="{Binding ChooseCommand}" CommandParameter="{x:Static app:Appraisal.Favorite}" AutomationProperties.Name="Favorite">
+            <StackPanel Spacing="4">
+              <Path Width="18" Height="18" Fill="{DynamicResource FavoriteBrush}" Data="{DynamicResource FavoriteGeometry}" HorizontalAlignment="Center" />
+              <TextBlock Text="Favorite" FontSize="11" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </UniformGrid>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="18,10,18,14" Spacing="8">
           <TextBlock Name="NoteFailure" Text="{Binding Failure}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
@@ -73,7 +75,6 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button Name="CloseAppraisalButton" Content="Close" Command="{Binding CloseCommand}" HorizontalAlignment="Right" />
         </StackPanel>
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">

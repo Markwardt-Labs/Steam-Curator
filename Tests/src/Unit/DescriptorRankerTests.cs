@@ -53,6 +53,36 @@ public sealed class DescriptorRankerTests
         Assert.True(scores[12] > scores[11]);
     }
 
+    [Theory]
+    [InlineData(true, "Favorite", "Love")]
+    [InlineData(true, "Love", "Like")]
+    [InlineData(true, "Like", "Dislike")]
+    [InlineData(false, "Hate", "Dislike")]
+    [InlineData(false, "Dislike", "Like")]
+    [InlineData(false, "Like", "Favorite")]
+    public void LikesCountForMoreOnHigherAppraisedGamesAndDislikesOnLower(bool isLiked, string weightier, string lighter)
+    {
+        IReadOnlyDictionary<uint, double> scores = Noted(
+            new() { [5] = Enum.Parse<Appraisal>(weightier), [6] = Enum.Parse<Appraisal>(lighter) },
+            Note(5, 1, isLiked),
+            Note(6, 2, isLiked));
+
+        Assert.True(isLiked ? scores[10] > scores[11] : scores[10] < scores[11]);
+    }
+
+    [Fact]
+    public void WhatMoreGamesSayCountsForMoreThoughSaidTwiceOfOneGameCountsOnce()
+    {
+        IReadOnlyDictionary<uint, double> more = Noted([], Note(5, 1, true), Note(6, 1, true), Note(7, 1, true), Note(8, 2, true), Note(9, 2, true));
+        IReadOnlyDictionary<uint, double> twice = Noted(
+            [],
+            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }, new() { DescriptorId = 1, IsLiked = true }] },
+            Note(6, 2, true));
+
+        Assert.True(more[10] > more[11]);
+        Assert.Equal(twice[10], twice[11], 6);
+    }
+
     [Fact]
     public void WhatNotesLikeAmongWhatSeedsShareCountsForFarMore()
     {
@@ -119,6 +149,20 @@ public sealed class DescriptorRankerTests
             Notes = notes,
             Candidates = candidates.Select(x => new RankingCandidate(x.AppId, 1, 1)).ToList()
         });
+
+    // Two games alike but for which of the first two descriptors they have.
+    private IReadOnlyDictionary<uint, double> Noted(Dictionary<uint, Appraisal> appraisals, params GameNote[] notes)
+        => ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = new[] { Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core)) }.ToDictionary(x => x.AppId),
+            Appraisals = appraisals,
+            Notes = notes,
+            Candidates = [new(10, 1, 1), new(11, 1, 1)]
+        });
+
+    private GameNote Note(uint appId, int descriptorId, bool isLiked)
+        => new() { AppId = appId, IsRead = true, Marks = [new() { DescriptorId = descriptorId, IsLiked = isLiked }] };
 
     private GameDescription Game(uint appId, params (int Id, DescriptorLevel Level)[] has)
         => new() { AppId = appId, Ratings = has.ToDictionary(x => x.Id, x => new DescriptorRating(x.Level, 1)) };

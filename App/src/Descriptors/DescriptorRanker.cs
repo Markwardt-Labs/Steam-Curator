@@ -21,8 +21,11 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
     // The strength from which a game counts as having a descriptor when its rarity is judged.
     private readonly double counted = 0.7;
-    private readonly double leastNoteFactor = 0.1;
-    private readonly double mostNoteFactor = 5;
+    // The most the notes raise a game, or lower it, many times over.
+    private readonly double mostNoteFactor = 20;
+
+    // The most the notes speak of one descriptor, however many games say it.
+    private readonly double mostPreference = 3;
     private readonly TagLikeness likeness = new();
 
     // How many of the appraised games most like a game speak for it, how many it takes to speak at all, and how much one must
@@ -43,15 +46,15 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     {
         Dictionary<int, Descriptor> known = input.Tree.Descriptors.ToDictionary(x => x.Id);
         Dictionary<int, double> rarity = Rarity(input.Descriptions.Values, known);
-        Dictionary<int, double> preference = Preference(input.Notes, known);
+        Dictionary<int, double> preference = Preference(input.Notes, input.Appraisals, known);
 
         // What the notes speak of counts for more when games are compared: what is liked is sought the harder and what is
         // disliked the less, while either tells appraised games apart.
-        Dictionary<int, double> sought = Weigh(rarity, preference, x => x >= 0 ? 1 + (weights.NoteEmphasis * x) : 1 + x);
+        Dictionary<int, double> sought = Weigh(rarity, preference, x => x >= 0 ? 1 + (weights.NoteEmphasis * x) : 1 / (1 - (weights.NoteEmphasis * x)));
         Dictionary<int, double> telling = Weigh(rarity, preference, x => 1 + (weights.NoteEmphasis * Math.Abs(x)));
         Dictionary<uint, GameNote> notes = input.Notes.ToDictionary(x => x.AppId);
         List<Dictionary<int, double>> seeds = input.Seeds
-            .Select(x => Seed(x, input.Descriptions, notes, known))
+            .Select(x => Seed(x, input, notes, known))
             .Where(x => x.Count > 0)
             .ToList();
         Dictionary<int, double> shared = seeds.SelectMany(x => x.Keys).Distinct()
@@ -84,9 +87,11 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             x =>
             {
                 double match = seeds.Count == 0 ? 1 : ((1 - weights.NearestShare) * x.Shared / mostShared) + (weights.NearestShare * x.Nearest / mostNearest);
-                double noted = Math.Exp(weights.NoteWeight * x.Has.Sum(had => had.Value * preference.GetValueOrDefault(had.Key)));
+                // Levels off toward the limit, so that among games the notes speak well of, more still counts.
+                double limit = Math.Log(mostNoteFactor);
+                double noted = Math.Exp(limit * Math.Tanh(weights.NoteWeight * x.Has.Sum(had => had.Value * preference.GetValueOrDefault(had.Key)) / limit));
                 return x.Candidate.Reception * (floor + Math.Pow(match, weights.MatchPower)) * (1 + (weights.MeritShare * x.Candidate.Merit / mostMerit))
-                    * Math.Clamp(noted, leastNoteFactor, mostNoteFactor) * tagged[x.Candidate.AppId]
+                    * noted * tagged[x.Candidate.AppId]
                     * Math.Exp(weights.TasteWeight * taste.GetValueOrDefault(x.Candidate.AppId));
             });
     }
@@ -143,11 +148,12 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             .Where(x => x.Strength > 0)
             .ToDictionary(x => x.Id, x => x.Strength);
 
-    // What a seed is to be matched in: what it contains, but not how well it does it. What the user liked of it counts in
-    // full, and what they disliked of it is not looked for.
-    private Dictionary<int, double> Seed(uint appId, IReadOnlyDictionary<uint, GameDescription> descriptions, Dictionary<uint, GameNote> notes, Dictionary<int, Descriptor> known)
+    // What a seed is to be matched in: what it contains, but not how well it does it. What the user liked of it counts over
+    // the rest, the more the higher they appraised it, and what they disliked of it is not looked for.
+    private Dictionary<int, double> Seed(uint appId, RankingInput input, Dictionary<uint, GameNote> notes, Dictionary<int, Descriptor> known)
     {
-        Dictionary<int, double> has = descriptions.GetValueOrDefault(appId) is GameDescription description ? Has(description, known) : [];
+        Dictionary<int, double> has = input.Descriptions.GetValueOrDefault(appId) is GameDescription description ? Has(description, known) : [];
+        Appraisal? appraisal = Appraised(input.Appraisals, appId);
         foreach (NoteMark mark in notes.GetValueOrDefault(appId)?.Marks ?? [])
         {
             if (!known.ContainsKey(mark.DescriptorId))
@@ -157,7 +163,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
             if (mark.IsLiked)
             {
-                has[mark.DescriptorId] = 2;
+                has[mark.DescriptorId] = 1 + LikedImportance(appraisal);
             }
             else
             {
@@ -192,14 +198,39 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     private Dictionary<int, double> Weigh(Dictionary<int, double> rarity, Dictionary<int, double> preference, Func<double, double> factor)
         => rarity.Keys.Union(preference.Keys).ToDictionary(x => x, x => rarity.GetValueOrDefault(x, rarityFloor) * factor(preference.GetValueOrDefault(x)));
 
-    // What the notes say of each descriptor, from -1 to 1. One remark counts half, and more of them count for more.
-    private Dictionary<int, double> Preference(IReadOnlyList<GameNote> notes, Dictionary<int, Descriptor> known)
-        => notes.SelectMany(x => x.Marks)
+    // What the notes say of each descriptor, above zero where it is liked. Each game that says it adds to it, a liked thing
+    // the more the higher the game was appraised, and a disliked one the more the lower.
+    private Dictionary<int, double> Preference(IReadOnlyList<GameNote> notes, IReadOnlyDictionary<uint, Appraisal> appraisals, Dictionary<int, Descriptor> known)
+        => notes.SelectMany(note => note.Marks.Distinct().Select(mark =>
+                (mark.DescriptorId, Said: mark.IsLiked ? LikedImportance(Appraised(appraisals, note.AppId)) : -DislikedImportance(Appraised(appraisals, note.AppId)))))
             .Where(x => known.ContainsKey(x.DescriptorId))
             .GroupBy(x => x.DescriptorId)
-            .Select(x => (Id: x.Key, Net: x.Sum(mark => mark.IsLiked ? 1 : -1)))
+            .Select(x => (Id: x.Key, Net: x.Sum(mark => mark.Said)))
             .Where(x => x.Net != 0)
-            .ToDictionary(x => x.Id, x => Math.Sign(x.Net) * (1 - Math.Pow(0.5, Math.Abs(x.Net))));
+            .ToDictionary(x => x.Id, x => Math.Clamp(x.Net / 2, -mostPreference, mostPreference));
+
+    private Appraisal? Appraised(IReadOnlyDictionary<uint, Appraisal> appraisals, uint appId)
+        => appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null;
+
+    private double LikedImportance(Appraisal? appraisal)
+        => appraisal switch
+        {
+            Appraisal.Favorite => 2,
+            Appraisal.Love => 1.5,
+            Appraisal.Dislike => 0.75,
+            Appraisal.Hate => 0.5,
+            _ => 1
+        };
+
+    private double DislikedImportance(Appraisal? appraisal)
+        => appraisal switch
+        {
+            Appraisal.Hate => 2,
+            Appraisal.Dislike => 1.5,
+            Appraisal.Love => 0.75,
+            Appraisal.Favorite => 0.5,
+            _ => 1
+        };
 
     private double Covered(Dictionary<int, double> shared, Dictionary<int, double> has)
     {
