@@ -18,9 +18,6 @@ internal sealed record TreeChange
     /// <summary>Gets the meaning, when adding or redefining.</summary>
     public string Definition { get; init; } = string.Empty;
 
-    /// <summary>Gets the branch, when adding or moving.</summary>
-    public string Category { get; init; } = string.Empty;
-
     /// <summary>Gets the sort of descriptor, when adding.</summary>
     public DescriptorKind DescriptorKind { get; init; }
 

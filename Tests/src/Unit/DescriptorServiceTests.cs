@@ -409,6 +409,77 @@ public sealed class DescriptorServiceTests
         Assert.Equal(0, Service.WaitingCount);
     }
 
+    [Fact]
+    public async Task FourRequestsOfTenGamesRunAtOnce()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        TaskCompletionSource<IReadOnlyList<GameReading>> answer = new();
+        test.Ai.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .Returns(answer.Task);
+        await test.Open();
+
+        await Want(QueuePriority.Library, Enumerable.Range(1, 55).Select(x => (uint)x).ToArray());
+
+        Assert.Equal(40, Service.RunningCount);
+        Assert.Equal(15, Service.WaitingCount);
+        test.Ai.Verify(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.Is<IReadOnlyList<GameDossier>>(games => games.Count == 10), It.IsAny<CancellationToken>()), Times.Exactly(4));
+        Service.Close();
+    }
+
+    [Fact]
+    public async Task TheAiSuggestsNoChangeToALockedDescriptor()
+    {
+        test.State = new() { Tree = test.Tree("Gore", "Puzzles", "Traps"), Locked = [1] };
+        TreeEvidence? told = null;
+        IReadOnlyList<TreeChange> suggested =
+        [
+            new() { Kind = TreeChangeKind.Redefine, Id = 1, Definition = "Other." },
+            new() { Kind = TreeChangeKind.Rename, Id = 1, Name = "Blood" },
+            new() { Kind = TreeChangeKind.Remove, Id = 1 },
+            new() { Kind = TreeChangeKind.Merge, Id = 1, IntoId = 2 },
+            new() { Kind = TreeChangeKind.Merge, Id = 2, IntoId = 1 },
+            new() { Kind = TreeChangeKind.Remove, Id = 3 },
+            test.Add("Ghosts")
+        ];
+        test.Ai.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((PromptProvider _, DescriptorTree _, TreeEvidence evidence, string _, CancellationToken _) => told = evidence)
+            .ReturnsAsync(suggested);
+        await test.Open();
+
+        IReadOnlyList<TreeChange> changes = await Service.Propose("tidy up", TestContext.Current.CancellationToken);
+
+        Assert.Equal([(TreeChangeKind.Remove, 3), (TreeChangeKind.Add, 0)], changes.Select(x => (x.Kind, x.Id)));
+        Assert.Equal([1], told!.Locked);
+    }
+
+    [Fact]
+    public async Task ALockIsKeptThroughUndoUntilTakenOff()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        await test.Open();
+        await Service.Accept([test.Add("Ghosts")], TestContext.Current.CancellationToken);
+        int changed = 0;
+        Service.Changed += () => changed++;
+
+        await Service.Lock(1, true, TestContext.Current.CancellationToken);
+        await Service.Lock(1, true, TestContext.Current.CancellationToken);
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal([1], Service.Locked);
+        Assert.Equal(2, changed);
+        test.Store.Verify(x => x.SaveLocked("user", It.Is<IReadOnlyList<int>>(ids => ids.Count == 1), It.IsAny<CancellationToken>()), Times.Once);
+
+        await Service.Lock(1, false, TestContext.Current.CancellationToken);
+
+        Assert.Empty(Service.Locked);
+        test.Store.Verify(x => x.SaveLocked("user", It.Is<IReadOnlyList<int>>(ids => ids.Count == 0), It.IsAny<CancellationToken>()), Times.Once);
+
+        await Service.Lock(1, true, TestContext.Current.CancellationToken);
+        Service.Close();
+
+        Assert.Empty(Service.Locked);
+    }
+
     private Task Want(QueuePriority priority, params uint[] appIds)
         => Service.Want(appIds, priority, TestContext.Current.CancellationToken);
 }

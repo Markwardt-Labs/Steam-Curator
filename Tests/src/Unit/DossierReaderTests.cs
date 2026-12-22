@@ -55,6 +55,21 @@ public sealed class DossierReaderTests
         store.Verify(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), "US", It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task ReadsOfSeveralRequestsShareHowManyGamesSteamIsAskedAboutAtOnce()
+    {
+        TaskCompletionSource<StoreReviewPage> answer = new();
+        store.Setup(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>())).Returns(answer.Task);
+
+        Task first = Read([.. Enumerable.Range(1, 10).Select(x => (uint)x)]);
+        Task second = Read([.. Enumerable.Range(11, 10).Select(x => (uint)x)]);
+
+        store.Verify(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(8));
+        answer.SetResult(new() { Reviews = [] });
+        await Task.WhenAll(first, second);
+        store.Verify(x => x.GetReviews(It.IsAny<StoreReviewQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(40));
+    }
+
     private Task<IReadOnlyDictionary<uint, GameDossier>> Read(params uint[] appIds)
         => reader.Read("user", appIds, "US", TestContext.Current.CancellationToken);
 

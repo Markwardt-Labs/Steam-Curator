@@ -6,6 +6,9 @@ internal interface ITagFilter : INotifyPropertyChanged
     /// <summary>Raised when the chosen tags change.</summary>
     event Action? Changed;
 
+    /// <summary>Raised when the choices and the search are cleared.</summary>
+    event Action? Cleared;
+
     /// <summary>Gets or sets the text that offered tag names must contain.</summary>
     string Search { get; set; }
 
@@ -61,6 +64,9 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
     /// <inheritdoc />
     public event Action? Changed;
+
+    /// <inheritdoc />
+    public event Action? Cleared;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -165,6 +171,7 @@ internal sealed partial class TagFilter : ObservableObject, ITagFilter
 
         Search = string.Empty;
         Offer();
+        Cleared?.Invoke();
     }
 
     partial void OnSearchChanged(string value)

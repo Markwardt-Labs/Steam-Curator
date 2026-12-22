@@ -14,6 +14,7 @@ public sealed class DescriptorStoreTests : IDisposable
         DescriptorState state = await Load();
 
         Assert.Empty(state.Tree.Descriptors);
+        Assert.Empty(state.Locked);
         Assert.Empty(state.History);
         Assert.False(state.Settings.IsAllowed);
         Assert.Equal(PromptProvider.Claude, state.Settings.Provider);
@@ -26,9 +27,10 @@ public sealed class DescriptorStoreTests : IDisposable
     [Fact]
     public async Task KeepsEverythingBetweenRuns()
     {
-        DescriptorTree tree = new() { Descriptors = [new() { Id = 1, Name = "Gore", Definition = "Has gore.", Category = "Violence", Kind = DescriptorKind.Judgment }], NextId = 2, Version = 3 };
+        DescriptorTree tree = new() { Descriptors = [new() { Id = 1, Name = "Gore", Definition = "Has gore.", Kind = DescriptorKind.Judgment }], NextId = 2, Version = 3 };
         await store.SaveTree("user", tree, [new(), tree with { Version = 2 }], Cancellation);
         await store.SaveSettings("user", new() { Provider = PromptProvider.Codex, IsAllowed = true }, Cancellation);
+        await store.SaveLocked("user", [1, 4], Cancellation);
         await store.SaveDescriptions("user", [new() { AppId = 5, Ratings = new Dictionary<int, DescriptorRating> { [1] = new(DescriptorLevel.Prominent, 1) } }, new() { AppId = 6, RefusedAt = 3 }], Cancellation);
         await store.SaveNote("user", new() { AppId = 5, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }, Cancellation);
         await store.Enqueue("user", [new() { AppId = 7, Priority = QueuePriority.Seen, Order = 1 }, new() { AppId = 8, Priority = QueuePriority.Results, Order = 2 }], Cancellation);
@@ -38,6 +40,8 @@ public sealed class DescriptorStoreTests : IDisposable
         await store.SaveDossiers("user", [new() { Game = new() { AppId = 5, Name = "Five" }, Summary = "About it", Tags = ["Action"] }], Cancellation);
 
         DescriptorState state = await Load();
+
+        Assert.Equal([1, 4], state.Locked);
 
         Assert.Equal("Gore", Assert.Single(state.Tree.Descriptors).Name);
         Assert.Equal(DescriptorKind.Judgment, state.Tree.Descriptors[0].Kind);

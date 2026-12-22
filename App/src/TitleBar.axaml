@@ -21,8 +21,15 @@
 
     <!-- Not hit by the pointer, so that the window can be dragged here too. -->
     <Panel IsHitTestVisible="False">
+      <DockPanel Name="SignInStatusArea" Margin="12,0" IsVisible="{Binding IsSigningIn}">
+        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="{Binding IsSigningIn}" Width="80" MinWidth="80" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock Name="SignInStatusText" Text="{Binding Status}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
       <DockPanel Name="StatusArea" Margin="12,0" IsVisible="{Binding Library.Status, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <ProgressBar DockPanel.Dock="Left" IsIndeterminate="True" Width="80" MinWidth="80" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <!-- Counting what is left where there is a count, and hidden where nothing is under way. -->
+        <ProgressBar Name="StatusProgress" DockPanel.Dock="Left" Width="80" MinWidth="80" Margin="0,0,8,0" VerticalAlignment="Center"
+                     IsVisible="{Binding Library.IsStatusBusy}" IsIndeterminate="{Binding !Library.StatusTotal}"
+                     Maximum="{Binding Library.StatusTotal}" Value="{Binding Library.StatusDone}" />
         <TextBlock Name="StatusText" Text="{Binding Library.Status}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Panel>

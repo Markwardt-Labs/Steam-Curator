@@ -9,9 +9,6 @@ internal sealed record AddedDescriptor
     /// <summary>Gets its meaning.</summary>
     public required string Definition { get; init; }
 
-    /// <summary>Gets its branch.</summary>
-    public required string Category { get; init; }
-
     /// <summary>Gets whether it is about sexual content.</summary>
     public bool IsSexual { get; init; }
 }

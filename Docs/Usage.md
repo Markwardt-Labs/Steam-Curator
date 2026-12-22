@@ -178,10 +178,12 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | `Price` | Lowest and highest price | `Under` and `Over` $10, $20, $40 and $60 |
 | `Discount` | Smallest and largest percentage off | `20%+`, `40%+`, `60%+`, `80%+` |
 | `Tags` | Store tags to require or hide | |
-| `Descriptors` | Descriptors to require or hide | |
+| `Positive`, `Negative` and `Neutral Descriptors` | Descriptors to require or hide | |
 
 - Press `+` beside a type or tag to show only games that have it, or `−` to hide games that have it: a
   game must have all the `+` ones and none of the `−` ones. `Find A Tag` narrows the tags offered.
+- Descriptors are offered in three sections, by whether your notes like them, dislike them or neither, the most
+  liked or disliked first and those you have chosen above the rest. Each section has its own `Find A Descriptor`.
 - Under `Status` and `Tracking` a game only has to be one of the `+` ones, so `+` on `Owned` and `Shared` is your whole
   library. It must still be none of the `−` ones. `Unreleased` is the exception: `+` on it keeps only games not yet
   released, among those the other `+` ones allow. `−` on it hides them, on the store too.
@@ -200,7 +202,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 `Search By Name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
 
-Unless `Status` or `Descriptors` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+Unless `Status` or a descriptor section has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
 
 - Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
@@ -402,11 +404,11 @@ you are likeliest to enjoy first, each naming the games it is similar to or that
 loading as you scroll, as with the games.
 
 Once descriptors are set up (see below), the suggestions show at once and their games are described meanwhile, up to
-the first 300. A bar above them says how far that has got, and `Update Order` then puts them in the order the
-descriptors give. Cards placed by descriptors alone say `Matches by descriptors`.
+the first 300. The top bar says how far that has got, and `Update Order`, over the top of the cards, then puts them in
+the order the descriptors give. Cards placed by descriptors alone say `Matches by descriptors`.
 
 - The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`,
-  `Tags` and `Descriptors`, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
+  `Tags` and the three descriptor sections, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
   the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
   here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
 - `Type` and `Tags` apply to both sides: only your appraised games that pass them are compared against, and only games
@@ -480,10 +482,19 @@ Descriptors are fine-grained things games contain, much more specific than store
 about each game. Recommendations are ordered by them, and games can be filtered by them. This needs the
 [Claude Code](https://claude.com/claude-code) or Codex command line tool, installed and signed in on this computer.
 
-Choose `Taste` from the menu under your account name. The controls are at the left and the tree of descriptors fills
-the rest:
+Choose `Taste` from the menu under your account name. The controls are at the left and the descriptors, which are
+together called the tree, fill the rest. Those your notes like are in a column under `Positive` and those they dislike
+in one under `Negative`, the strongest at the top of each, and the rest are below under `Neutral`. Each shows its name,
+its meaning and a score from -100 to 100 for how much your notes like or dislike it, and is coloured green or red the
+more strongly the further that is from zero. A liked thing counts for more the higher you appraised its game, a
+disliked one the lower, and both the more games you say it of. 100 or -100 is as much as ranking counts.
 
-- `AI` chooses `Claude` or `Codex`. Describing spends that subscription.
+The padlock on a descriptor locks it: the AI then suggests no change to it, neither a new meaning or name nor deleting
+or merging it. You can still change it by hand, and a lock stays through `Undo Last Change`.
+
+The controls are:
+
+- `AI` chooses `Claude` or `Codex`. Describing spends that subscription, four requests of ten games at a time.
 - `Allow Describing` is off to begin with. While it is on and there is a tree, games are described in the background:
   the current suggestions first, then a game you open, then your library, then others shown. Turned off, what is
   running finishes and the rest waits. Waiting games are kept when the app closes, and it pauses at your
@@ -499,16 +510,16 @@ With a tree, it is changed three ways:
 - `Suggest From Trends` asks for what your notes and games now call for. It never suggests removing a descriptor your
   notes speak of.
 - `Suggest From Request` asks for what you wrote in the box, and nothing else.
-- `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name, category and meaning, or `Delete`. These
-  are saved at once.
+- `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name and meaning, or `Delete`. These are saved
+  at once.
 
-Suggestions are marked in the tree before anything changes: added in green, changed in amber with what was there, and
-removed or merged in red and struck through. `Accept` makes them and `Cancel` drops them.
+Suggestions are marked in the tree before anything changes: added with a green edge, changed with an amber one and
+what was there, and removed or merged with a red one and struck through. `Accept` makes them and `Cancel` drops them.
 
 `Undo Last Change` takes changes back one at a time, up to 20, and `Reset Tree` empties the tree, which can be undone
 the same way.
 
-A `+` under `Descriptors` lists only described games that have it, and `−` hides those that do.
+A `+` on a descriptor in the sidebar lists only described games that have it, and `−` hides those that do.
 
 ## Tracking
 
@@ -558,7 +569,7 @@ again after 5, 15 and 45 seconds, and when you come back again for the next ten 
 Steam has installed that the app does not know as owned also prompts one such look. These looks only add games, and
 leave out games shared with you.
 
-You can keep using the app meanwhile; the top bar says what is being read. Your games as last read show at once,
+You can keep using the app meanwhile; the top bar says what is being read, described or signed in to. Your games as last read show at once,
 and games appear in, move within and leave the shown list as answers arrive, without losing your place. The
 cards on screen are brought up to date too. Owned games come first, and the ones found
 through licenses or your Steam Family a little later. The store is not searched again from the start unless the

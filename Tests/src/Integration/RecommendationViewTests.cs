@@ -80,6 +80,95 @@ public sealed class RecommendationViewTests
         window.Close();
     }
 
+    // On the dispatcher, as in the app, where the describing that runs at once never does so on two threads.
+    [AvaloniaFact]
+    public async Task UpdateOrderFloatsOverTheTopOfTheCardsWhereverTheyAreScrolledTo()
+    {
+        test.Appraisals[1] = Appraisal.Favorite;
+        TaskCompletionSource answers = new();
+        test.Described = new()
+        {
+            Tree = new DescriptorTree().Apply([new() { Kind = TreeChangeKind.Add, Name = "Ghosts", Definition = "Has ghosts." }]).Tree,
+            Settings = new() { IsAllowed = true }
+        };
+        test.Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .Returns(async (PromptProvider _, IReadOnlyList<Descriptor> asked, IReadOnlyList<GameDossier> games, CancellationToken _) =>
+            {
+                await answers.Task;
+                return games.Select(game => new GameReading
+                {
+                    AppId = game.Game.AppId,
+                    Levels = asked.ToDictionary(x => x.Id, _ => game.Game.AppId is 1 or 15 ? DescriptorLevel.Core : DescriptorLevel.Absent)
+                }).ToList();
+            });
+        window.Height = 500;
+        window.Show();
+        ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        library.ShowCommand.Execute(GameList.Recommended);
+        await library.Recommendations.FindCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        RecommendationsView page = Lists().FindControl<RecommendationsView>("RecommendationsPage")!;
+        Border floating = page.FindControl<Border>("UpdateOrderFloat")!;
+        TitleBar bar = window.FindControl<TitleBar>("Caption")!;
+
+        Assert.StartsWith("Describing 0 of ", bar.FindControl<TextBlock>("StatusText")!.Text, StringComparison.Ordinal);
+        Assert.False(bar.FindControl<ProgressBar>("StatusProgress")!.IsIndeterminate);
+        Assert.DoesNotContain(page.GetVisualDescendants().OfType<TextBlock>(), x => x.IsEffectivelyVisible && x.Text?.StartsWith("Describing", StringComparison.Ordinal) == true);
+        Assert.False(floating.IsVisible);
+
+        answers.SetResult();
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        CardPageView cards = page.FindControl<CardPageView>("RecommendationCards")!;
+        Point at = floating.TranslatePoint(default, page)!.Value;
+        Assert.True(floating.IsEffectivelyVisible);
+        Assert.InRange(at.X + (floating.Bounds.Width / 2) - (page.Bounds.Width / 2), -1, 1);
+        Assert.InRange(at.Y - cards.TranslatePoint(default, page)!.Value.Y, 0, 30);
+
+        ScrollViewer scroller = cards.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroller.Offset = new(0, 200);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(scroller.Offset.Y > 0);
+        Assert.Equal(at, floating.TranslatePoint(default, page)!.Value);
+
+        Click(page.FindControl<Button>("UpdateOrderButton")!);
+
+        Assert.False(floating.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SigningInIsToldInTheTopBar()
+    {
+        TaskCompletionSource<SteamSession> signedIn = new();
+        test.Library
+            .Setup(x => x.SignIn("user", "secret", It.IsAny<IAuthenticator>(), It.IsAny<IProgress<string>>(), It.IsAny<CancellationToken>()))
+            .Returns((string _, string _, IAuthenticator _, IProgress<string> progress, CancellationToken _) =>
+            {
+                progress.Report("Connecting to Steam...");
+                return signedIn.Task;
+            });
+        window.Show();
+        ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        TitleBar bar = window.FindControl<TitleBar>("Caption")!;
+        TextBlock status = bar.FindControl<TextBlock>("SignInStatusText")!;
+
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.Equal("Connecting to Steam...", status.Text);
+        Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), x => x.IsEffectivelyVisible && x.Text == "Connecting to Steam...");
+        Assert.Single(window.GetVisualDescendants().OfType<ProgressBar>(), x => x.IsEffectivelyVisible);
+
+        signedIn.SetResult(test.Session);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(status.IsEffectivelyVisible);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void ClickingACardShowsTheGamesDetails()
     {

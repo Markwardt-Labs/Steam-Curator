@@ -24,6 +24,9 @@ internal interface IDescriptorService
     /// <summary>Gets the tree of descriptors.</summary>
     DescriptorTree Tree { get; }
 
+    /// <summary>Gets the descriptors the AI may not change.</summary>
+    IReadOnlySet<int> Locked { get; }
+
     /// <summary>Gets whether there is a change to the tree to undo.</summary>
     bool CanUndo { get; }
 
@@ -35,6 +38,11 @@ internal interface IDescriptorService
 
     /// <summary>Gets what the user wrote of games.</summary>
     IReadOnlyCollection<GameNote> Notes { get; }
+
+    /// <summary>
+    /// Gets how much the notes like or dislike each descriptor, from -100 to 100, leaving out those they are neutral on.
+    /// </summary>
+    IReadOnlyDictionary<int, int> Scores { get; }
 
     /// <summary>Gets how many games and notes wait, not counting those being worked on.</summary>
     int WaitingCount { get; }
@@ -134,6 +142,16 @@ internal interface IDescriptorService
     /// <exception cref="AiUnavailableException">The AI cannot be used for now.</exception>
     Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default);
 
+    /// <summary>
+    /// Locks a descriptor, so that the AI suggests no change to it, or unlocks it. It can still be changed by hand, and a
+    /// lock is no change to the tree to be undone.
+    /// </summary>
+    /// <param name="descriptorId">The descriptor.</param>
+    /// <param name="isLocked">Whether it is to be locked.</param>
+    /// <param name="cancellation">Abandons the write.</param>
+    /// <returns>A task that completes when it is kept.</returns>
+    Task Lock(int descriptorId, bool isLocked, CancellationToken cancellation = default);
+
     /// <summary>Makes proposed changes to the tree, which can be undone.</summary>
     /// <param name="changes">The changes.</param>
     /// <param name="cancellation">Abandons the write.</param>
@@ -158,11 +176,6 @@ internal interface IDescriptorService
     /// <returns>How many.</returns>
     int Affected(IReadOnlyList<TreeChange> changes);
 
-    /// <summary>Counts the games that have a descriptor.</summary>
-    /// <param name="descriptorId">The descriptor.</param>
-    /// <returns>How many.</returns>
-    int Count(int descriptorId);
-
     /// <summary>Has every outdated game checked again, and those the AI declined tried once more.</summary>
     /// <param name="cancellation">Abandons the write.</param>
     /// <returns>A task that completes when they are waiting.</returns>
@@ -177,15 +190,17 @@ internal interface IDescriptorService
 internal sealed class DescriptorService(IDescriptorStore store, IDossierReader reader, IDescriberAi ai, TimeProvider clock) : IDescriptorService
 {
     private readonly int batchSize = 10;
-    private readonly int batchesAtOnce = 2;
+    private readonly int batchesAtOnce = 4;
     private readonly TimeSpan unavailableWait = TimeSpan.FromMinutes(15);
     private readonly TimeSpan storeWait = TimeSpan.FromMinutes(2);
     private readonly int historyLimit = 20;
+    private readonly NotePreference preference = new();
     private readonly List<DescriptorTree> history = [];
     private readonly Dictionary<uint, GameDescription> descriptions = [];
     private readonly Dictionary<uint, GameNote> notes = [];
     private readonly Dictionary<uint, QueuedGame> queue = [];
     private readonly HashSet<uint> running = [];
+    private readonly HashSet<int> locked = [];
 
     // Games of a batch the AI would not answer, which are asked about one at a time to find the one it was about.
     private readonly HashSet<uint> alone = [];
@@ -234,6 +249,12 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     public IReadOnlyCollection<GameNote> Notes => notes.Values;
 
     /// <inheritdoc />
+    public IReadOnlySet<int> Locked => locked;
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<int, int> Scores => preference.Score(Tree, notes.Values, x => Appraised?.Invoke(x));
+
+    /// <inheritdoc />
     public int WaitingCount => queue.Keys.Count(x => !running.Contains(x)) + notes.Values.Count(x => !x.IsRead && !reading.Contains(x.AppId));
 
     /// <inheritdoc />
@@ -259,6 +280,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         this.country = country;
         Tree = state.Tree;
         history.AddRange(state.History);
+        locked.UnionWith(state.Locked);
         Settings = state.Settings;
         foreach (GameDescription description in state.Descriptions)
         {
@@ -290,6 +312,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         account = null;
         Tree = new();
         history.Clear();
+        locked.Clear();
         Settings = new();
         order = 0;
         descriptions.Clear();
@@ -389,6 +412,18 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         => account is string current ? (await store.LoadDossiers(current, appIds, cancellation)).Values.Select(x => x.Game).ToList() : [];
 
     /// <inheritdoc />
+    public async Task Lock(int descriptorId, bool isLocked, CancellationToken cancellation = default)
+    {
+        if (account is not string current || !(isLocked ? locked.Add(descriptorId) : locked.Remove(descriptorId)))
+        {
+            return;
+        }
+
+        Changed?.Invoke();
+        await store.SaveLocked(current, locked.Order().ToList(), cancellation);
+    }
+
+    /// <inheritdoc />
     public async Task Write(uint appId, string liked, string disliked, CancellationToken cancellation = default)
     {
         if (account is not string current)
@@ -446,7 +481,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     public async Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default)
     {
         request = request.Trim();
-        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks.Distinct()).ToList() };
+        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks.Distinct()).ToList(), Locked = locked.Order().ToList() };
         IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, evidence, request, cancellation);
 
         // Only the user takes out what their own notes speak of: trends alone never suggest it.
@@ -456,6 +491,11 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             changes = changes.Where(x => x.Kind != TreeChangeKind.Remove || !noted.Contains(x.Id)).ToList();
         }
 
+        // Told not to is not enough, and a descriptor may have been locked while the AI was thinking. Merging into one would
+        // change what it has as much as merging it away.
+        changes = changes
+            .Where(x => x.Kind == TreeChangeKind.Add || (!locked.Contains(x.Id) && !(x.Kind == TreeChangeKind.Merge && locked.Contains(x.IntoId))))
+            .ToList();
         return Tree.Apply(changes).Made.Select((made, _) => made.Kind == TreeChangeKind.Add ? made with { Id = 0 } : made).ToList();
     }
 
@@ -535,10 +575,6 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         bool asksAnew = changes.Any(x => x.Kind is TreeChangeKind.Add or TreeChangeKind.Redefine);
         return asksAnew ? descriptions.Values.Count(x => x.RefusedAt is null) : 0;
     }
-
-    /// <inheritdoc />
-    public int Count(int descriptorId)
-        => descriptions.Values.Count(x => x.Strength(descriptorId) > 0);
 
     /// <inheritdoc />
     public async Task Redescribe(CancellationToken cancellation = default)

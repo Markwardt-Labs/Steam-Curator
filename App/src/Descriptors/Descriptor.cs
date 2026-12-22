@@ -12,9 +12,6 @@ internal sealed record Descriptor
     /// <summary>Gets what a game must have for it to apply.</summary>
     public required string Definition { get; init; }
 
-    /// <summary>Gets the branch of the tree it is under, from the root, with a slash between the levels.</summary>
-    public required string Category { get; init; }
-
     /// <summary>Gets what sort of thing it says.</summary>
     public DescriptorKind Kind { get; init; }
 

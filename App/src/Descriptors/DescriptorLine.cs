@@ -33,16 +33,41 @@ internal interface IDescriptorLine : INotifyPropertyChanged
     /// <summary>Gets whether it can be edited, which it cannot while changes wait to be accepted.</summary>
     bool CanEdit { get; }
 
-    /// <summary>Gets or sets how many games have it, and whether it is a judgment.</summary>
-    string Detail { get; set; }
+    /// <summary>Gets how much the notes like or dislike it, from -100 to 100.</summary>
+    int Score { get; }
+
+    /// <summary>Gets <see cref="Score"/> with its sign.</summary>
+    string ScoreText { get; }
+
+    /// <summary>Gets whether the notes like it.</summary>
+    bool IsPositive { get; }
+
+    /// <summary>Gets whether the notes dislike it.</summary>
+    bool IsNegative { get; }
+
+    /// <summary>Gets how strongly it is coloured for its score, from 0 to 1.</summary>
+    double Tint { get; }
+
+    /// <summary>Gets or sets whether the AI may not change it.</summary>
+    bool IsLocked { get; set; }
+
+    /// <summary>Gets what <see cref="LockCommand"/> would do, in a word.</summary>
+    string LockText { get; }
 
     /// <summary>Gets the command that edits it.</summary>
     IRelayCommand EditCommand { get; }
+
+    /// <summary>Gets the command that locks it, or unlocks it if it is locked.</summary>
+    IAsyncRelayCommand LockCommand { get; }
 }
 
 /// <inheritdoc cref="IDescriptorLine" />
 internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
 {
+    // Most scores are small, so the faintest colour must already be told from none, and the strongest leave the text readable.
+    private readonly double faintest = 0.08;
+    private readonly double strongest = 0.32;
+
     /// <inheritdoc />
     public required int Id { get; init; }
 
@@ -74,9 +99,33 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
     public bool CanEdit { get; init; }
 
     /// <inheritdoc />
+    public int Score { get; init; }
+
+    /// <inheritdoc />
+    public string ScoreText => Score > 0 ? string.Create(CultureInfo.InvariantCulture, $"+{Score}")
+        : Score < 0 ? string.Create(CultureInfo.InvariantCulture, $"−{-Score}")
+        : "0";
+
+    /// <inheritdoc />
+    public bool IsPositive => Score > 0;
+
+    /// <inheritdoc />
+    public bool IsNegative => Score < 0;
+
+    /// <inheritdoc />
+    public double Tint => Score == 0 ? 0 : faintest + ((strongest - faintest) * Math.Abs(Score) / 100);
+
+    /// <inheritdoc />
     [ObservableProperty]
-    public partial string Detail { get; set; } = string.Empty;
+    [NotifyPropertyChangedFor(nameof(LockText))]
+    public partial bool IsLocked { get; set; }
+
+    /// <inheritdoc />
+    public string LockText => IsLocked ? "Unlock" : "Lock";
 
     /// <inheritdoc />
     public required IRelayCommand EditCommand { get; init; }
+
+    /// <inheritdoc />
+    public required IAsyncRelayCommand LockCommand { get; init; }
 }

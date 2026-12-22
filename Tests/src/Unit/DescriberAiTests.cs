@@ -8,9 +8,9 @@ public sealed class DescriberAiTests
     private readonly DescriberAi ai;
     private readonly IReadOnlyList<Descriptor> descriptors =
     [
-        new() { Id = 1, Name = "Gore", Definition = "Shows gore.", Category = "Violence" },
-        new() { Id = 2, Name = "Tedious", Definition = "Is tedious.", Category = "Play", Kind = DescriptorKind.Judgment },
-        new() { Id = 3, Name = "Ghosts", Definition = "Has ghosts.", Category = "Creatures" }
+        new() { Id = 1, Name = "Gore", Definition = "Shows gore." },
+        new() { Id = 2, Name = "Tedious", Definition = "Is tedious.", Kind = DescriptorKind.Judgment },
+        new() { Id = 3, Name = "Ghosts", Definition = "Has ghosts." }
     ];
 
     private readonly GameDossier game = new() { Game = new() { AppId = 7, Name = "Seven" }, PositiveReviews = ["Good", "Great"] };
@@ -70,13 +70,13 @@ public sealed class DescriberAiTests
     [Fact]
     public async Task ProposesChangesAndAddedDescriptors()
     {
-        prompter.OnCreate = x => x.Reply(new ChangeAnswer { Changes = [new() { Kind = TreeChangeKind.Add, Name = "Riddles", Definition = "Has riddles.", Category = "Play", IsJudgment = true }] });
+        prompter.OnCreate = x => x.Reply(new ChangeAnswer { Changes = [new() { Kind = TreeChangeKind.Add, Name = "Riddles", Definition = "Has riddles.", IsJudgment = true }] });
 
         TreeChange change = Assert.Single(await ai.Revise(PromptProvider.Claude, new(), new(), string.Empty, TestContext.Current.CancellationToken));
 
         Assert.Equal(("Riddles", DescriptorKind.Judgment), (change.Name, change.DescriptorKind));
 
-        prompter.OnCreate = x => x.Reply(new AddedAnswer { Added = [new() { Name = "Traps", Definition = "Has traps.", Category = "Play" }] });
+        prompter.OnCreate = x => x.Reply(new AddedAnswer { Added = [new() { Name = "Traps", Definition = "Has traps." }] });
 
         change = Assert.Single(await ai.Expand(PromptProvider.Claude, new(), [game], [], TestContext.Current.CancellationToken));
 
@@ -150,6 +150,23 @@ public sealed class DescriberAiTests
         {
             Assert.Contains("\"LikedInNotesOfGames\":2", sent.Replace(" ", string.Empty), StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public async Task TheAiIsToldWhichDescriptorsAreLocked()
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ChangeAnswer { Changes = [] });
+        };
+
+        await ai.Revise(PromptProvider.Claude, new() { Descriptors = descriptors }, new() { Locked = [3] }, "tidy up", TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text.Replace(" ", string.Empty).ToUpperInvariant();
+        Assert.Contains("MARKEDISLOCKEDISTOSTAYEXACTLYASITIS", sent, StringComparison.Ordinal);
+        Assert.Equal(1, sent.Split("\"ISLOCKED\":TRUE", StringSplitOptions.None).Length - 1);
+        Assert.Equal(2, sent.Split("\"ISLOCKED\":FALSE", StringSplitOptions.None).Length - 1);
     }
 
     [Fact]

@@ -14,4 +14,7 @@ internal sealed record TreeEvidence
 
     /// <summary>Gets which descriptors of the tree the notes were understood to like and dislike, once for each game.</summary>
     public IReadOnlyList<NoteMark> Marks { get; init; } = [];
+
+    /// <summary>Gets the descriptors of the tree that may not be changed.</summary>
+    public IReadOnlyList<int> Locked { get; init; } = [];
 }

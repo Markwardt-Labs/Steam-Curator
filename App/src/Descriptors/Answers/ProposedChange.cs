@@ -18,9 +18,6 @@ internal sealed record ProposedChange
     /// <summary>Gets the meaning.</summary>
     public string? Definition { get; init; }
 
-    /// <summary>Gets the branch.</summary>
-    public string? Category { get; init; }
-
     /// <summary>Gets whether an added descriptor is a judgment.</summary>
     public bool IsJudgment { get; init; }
 

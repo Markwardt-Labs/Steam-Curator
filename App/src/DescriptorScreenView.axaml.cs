@@ -26,7 +26,7 @@ internal sealed partial class DescriptorScreenView : UserControl
         }
     }
 
-    // Once the branches just listed have been laid out.
-    private void Reveal(DescriptorBranch branch)
-        => Dispatcher.UIThread.Post(() => BranchList.ScrollIntoView(branch), DispatcherPriority.Background);
+    // Once the rows just listed have been laid out.
+    private void Reveal(DescriptorRow row)
+        => Dispatcher.UIThread.Post(() => RowList.ScrollIntoView(row), DispatcherPriority.Background);
 }

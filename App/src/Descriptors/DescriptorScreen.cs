@@ -12,12 +12,6 @@ internal interface IDescriptorScreen : INotifyPropertyChanged
     /// <summary>Gets or sets whether games may be described.</summary>
     bool IsAllowed { get; set; }
 
-    /// <summary>Gets how far describing has got.</summary>
-    string Progress { get; }
-
-    /// <summary>Gets whether describing is under way.</summary>
-    bool IsDescribing { get; }
-
     /// <summary>Gets what last went wrong, or null.</summary>
     string? Problem { get; }
 
@@ -57,14 +51,31 @@ internal interface IDescriptorScreen : INotifyPropertyChanged
     /// <summary>Gets how many games are behind the tree, or null when none are.</summary>
     string? Outdated { get; }
 
-    /// <summary>Gets the tree, branch by branch, marked with the changes waiting to be accepted.</summary>
-    IReadOnlyList<DescriptorBranch> Branches { get; }
+    /// <summary>
+    /// Gets every descriptor in the order listed, marked with the changes waiting to be accepted: the liked, then the
+    /// disliked, then the rest.
+    /// </summary>
+    IReadOnlyList<IDescriptorLine> Lines { get; }
+
+    /// <summary>Gets those the notes like, the most liked first.</summary>
+    IReadOnlyList<IDescriptorLine> Positive { get; }
+
+    /// <summary>Gets those the notes dislike, the most disliked first.</summary>
+    IReadOnlyList<IDescriptorLine> Negative { get; }
+
+    /// <summary>Gets those the notes neither like nor dislike, by name.</summary>
+    IReadOnlyList<IDescriptorLine> Neutral { get; }
+
+    /// <summary>
+    /// Gets the rows listed: the liked and the disliked side by side under their headings, then the rest, two to a row.
+    /// </summary>
+    IReadOnlyList<DescriptorRow> Rows { get; }
 
     /// <summary>Gets the form a descriptor is added or edited in, or null when none is open.</summary>
     IDescriptorForm? Form { get; }
 
-    /// <summary>Raised with a branch to bring into sight.</summary>
-    event Action<DescriptorBranch>? Revealed;
+    /// <summary>Raised with the row of a descriptor to bring into sight.</summary>
+    event Action<DescriptorRow>? Revealed;
 
     /// <summary>Gets the command that asks for a tree made from the trends in the user's games and anything asked for.</summary>
     IAsyncRelayCommand CreateCommand { get; }
@@ -93,6 +104,9 @@ internal interface IDescriptorScreen : INotifyPropertyChanged
     /// <summary>Gets the command that has the games behind the tree described again.</summary>
     IAsyncRelayCommand RedescribeCommand { get; }
 
+    /// <summary>Lists the descriptors anew if the notes have come to like or dislike them more or less.</summary>
+    void Rank();
+
     /// <summary>Stops following the descriptors and abandons what is being asked for.</summary>
     void Close();
 }
@@ -104,6 +118,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     private IReadOnlyList<TreeChange> proposed = [];
     private bool isFromRequest;
     private int listedVersion = -1;
+    private IReadOnlyDictionary<int, int> listedScores = new Dictionary<int, int>();
 
     /// <summary>Initializes a new instance of the <see cref="DescriptorScreen"/> class.</summary>
     /// <param name="descriptors">Keeps the tree and describes games.</param>
@@ -125,7 +140,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     }
 
     /// <inheritdoc />
-    public event Action<DescriptorBranch>? Revealed;
+    public event Action<DescriptorRow>? Revealed;
 
     /// <inheritdoc />
     public IReadOnlyList<PromptProvider> Providers { get; } = [PromptProvider.Claude, PromptProvider.Codex];
@@ -143,14 +158,6 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         get => descriptors.Settings.IsAllowed;
         set => _ = Keep(() => descriptors.Configure(descriptors.Settings with { IsAllowed = value }));
     }
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial string Progress { get; private set; } = string.Empty;
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial bool IsDescribing { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -206,7 +213,23 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
 
     /// <inheritdoc />
     [ObservableProperty]
-    public partial IReadOnlyList<DescriptorBranch> Branches { get; private set; } = [];
+    public partial IReadOnlyList<IDescriptorLine> Lines { get; private set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IReadOnlyList<IDescriptorLine> Positive { get; private set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IReadOnlyList<IDescriptorLine> Negative { get; private set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IReadOnlyList<IDescriptorLine> Neutral { get; private set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IReadOnlyList<DescriptorRow> Rows { get; private set; } = [];
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -241,6 +264,16 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     public IAsyncRelayCommand RedescribeCommand { get; }
 
     private bool CanAsk => descriptors.IsOpen && !HasChanges && !IsProposing;
+
+    /// <inheritdoc />
+    public void Rank()
+    {
+        IReadOnlyDictionary<int, int> scores = descriptors.Scores;
+        if (scores.Count != listedScores.Count || scores.Any(x => listedScores.GetValueOrDefault(x.Key) != x.Value))
+        {
+            List();
+        }
+    }
 
     /// <inheritdoc />
     public void Close()
@@ -327,12 +360,17 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     private void Open(Descriptor? edited)
         => Form = new DescriptorForm(descriptors, edited, CloseForm);
 
-    private void CloseForm(string? category)
+    private void CloseForm(int? id)
     {
         Form = null;
-        if (category is not null && Branches.FirstOrDefault(x => x.Category == Shown(category)) is DescriptorBranch branch)
+        Reveal(x => x.Id == id);
+    }
+
+    private void Reveal(Func<IDescriptorLine, bool> wanted)
+    {
+        if (Rows.FirstOrDefault(x => (x.Left is IDescriptorLine left && wanted(left)) || (x.Right is IDescriptorLine right && wanted(right))) is DescriptorRow row)
         {
-            Revealed?.Invoke(branch);
+            Revealed?.Invoke(row);
         }
     }
 
@@ -345,9 +383,9 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         Consequence = affected == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{affected:N0} games will need redescribing.");
         List();
         Offered();
-        if (HasChanges && Branches.FirstOrDefault(x => x.Descriptors.Any(line => line.Change != DescriptorChange.None)) is DescriptorBranch first)
+        if (HasChanges)
         {
-            Revealed?.Invoke(first);
+            Reveal(x => x.Change != DescriptorChange.None);
         }
     }
 
@@ -373,24 +411,14 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         }
     }
 
-    // Updated in place, as listing the tree anew would send the user back to the top of it.
     private void OnDescribed(IReadOnlyList<uint> appIds)
-    {
-        foreach (IDescriptorLine line in Branches.SelectMany(x => x.Descriptors))
-        {
-            line.Detail = Detail(descriptors.Tree.Find(line.Id));
-        }
-
-        Follow();
-    }
+        => Follow();
 
     private void Follow()
     {
         OnPropertyChanged(nameof(Provider));
         OnPropertyChanged(nameof(IsAllowed));
-        IsDescribing = descriptors.IsRunning;
         HasTree = descriptors.Tree.Descriptors.Count > 0;
-        Progress = Telling();
         if (!IsProposing && !HasChanges)
         {
             Problem = descriptors.Problem ?? Problem;
@@ -404,18 +432,16 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         {
             List();
         }
-    }
-
-    private string Telling()
-    {
-        int waiting = descriptors.WaitingCount;
-        if (descriptors.RunningCount > 0)
+        else
         {
-            return string.Create(CultureInfo.InvariantCulture, $"Describing {descriptors.RunningCount:N0}, {waiting:N0} waiting");
+            // Only when a score moves, as listing anew for every game described would be wasted.
+            Rank();
         }
 
-        return waiting == 0 ? "Nothing waiting"
-            : string.Create(CultureInfo.InvariantCulture, $"{waiting:N0} waiting{(HasTree ? string.Empty : " for a tree")}");
+        foreach (IDescriptorLine line in Lines)
+        {
+            line.IsLocked = descriptors.Locked.Contains(line.Id);
+        }
     }
 
     // The tree as it is, with what the changes waiting would do marked on it, what they would take out included.
@@ -423,26 +449,43 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     {
         DescriptorTree tree = descriptors.Tree;
         listedVersion = tree.Version;
+        listedScores = descriptors.Scores;
         DescriptorTree after = tree.Apply(proposed).Tree;
         Dictionary<int, int> merged = proposed.Where(x => x.Kind == TreeChangeKind.Merge).DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => x.IntoId);
-        List<(string Category, IDescriptorLine Line)> lines =
+        List<IDescriptorLine> lines =
         [
-            .. after.Descriptors.Select(x => (x.Category, Line(x, proposed.Count == 0 ? x : tree.Find(x.Id)))),
+            .. after.Descriptors.Select(x => Line(x, proposed.Count == 0 ? x : tree.Find(x.Id))),
             .. tree.Descriptors.Where(x => after.Find(x.Id) is null)
-                .Select(x => (x.Category, Removed(x, merged.TryGetValue(x.Id, out int into) ? after.Find(into) : null)))
+                .Select(x => Removed(x, merged.TryGetValue(x.Id, out int into) ? after.Find(into) : null))
         ];
-        AddedCount = lines.Count(x => x.Line.IsAdded);
-        ChangedCount = lines.Count(x => x.Line.IsChanged);
-        RemovedCount = lines.Count(x => x.Line.IsRemoved);
-        Branches = lines
-            .GroupBy(x => x.Category)
-            .OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Select(x => new DescriptorBranch
+        AddedCount = lines.Count(x => x.IsAdded);
+        ChangedCount = lines.Count(x => x.IsChanged);
+        RemovedCount = lines.Count(x => x.IsRemoved);
+        Positive = lines.Where(x => x.IsPositive).OrderByDescending(x => x.Score).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        Negative = lines.Where(x => x.IsNegative).OrderBy(x => x.Score).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        Neutral = lines.Where(x => x.Score == 0).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        Lines = [.. Positive, .. Negative, .. Neutral];
+        Rows = Arranged();
+    }
+
+    private List<DescriptorRow> Arranged()
+    {
+        List<DescriptorRow> rows = Enumerable.Range(0, Math.Max(Positive.Count, Negative.Count))
+            .Select(i => new DescriptorRow
             {
-                Category = Shown(x.Key),
-                Descriptors = x.Select(entry => entry.Line).OrderBy(line => line.Name, StringComparer.CurrentCultureIgnoreCase).ToList()
+                LeftHeading = i == 0 ? "POSITIVE" : null,
+                RightHeading = i == 0 ? "NEGATIVE" : null,
+                Left = Positive.ElementAtOrDefault(i),
+                Right = Negative.ElementAtOrDefault(i)
             })
             .ToList();
+        rows.AddRange(Neutral.Chunk(2).Select((pair, i) => new DescriptorRow
+        {
+            LeftHeading = i == 0 ? "NEUTRAL" : null,
+            Left = pair[0],
+            Right = pair.ElementAtOrDefault(1)
+        }));
+        return rows;
     }
 
     private IDescriptorLine Line(Descriptor descriptor, Descriptor? before)
@@ -453,11 +496,6 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             if (before.Name != descriptor.Name)
             {
                 changes.Add($"Renamed from {before.Name}");
-            }
-
-            if (before.Category != descriptor.Category)
-            {
-                changes.Add($"Moved from {Shown(before.Category)}");
             }
 
             if (before.Definition != descriptor.Definition)
@@ -474,9 +512,11 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             OldDefinition = before is null || before.Definition == descriptor.Definition ? null : before.Definition,
             Change = before is null ? DescriptorChange.Added : changes.Count > 0 ? DescriptorChange.Changed : DescriptorChange.None,
             Mark = before is null ? "Added" : changes.Count > 0 ? string.Join(", ", changes) : null,
-            Detail = before is null ? string.Empty : Detail(before),
+            Score = listedScores.GetValueOrDefault(descriptor.Id),
+            IsLocked = descriptors.Locked.Contains(descriptor.Id),
             CanEdit = proposed.Count == 0,
-            EditCommand = new RelayCommand(() => Open(descriptors.Tree.Find(descriptor.Id)))
+            EditCommand = new RelayCommand(() => Open(descriptors.Tree.Find(descriptor.Id))),
+            LockCommand = new AsyncRelayCommand(() => Keep(() => descriptors.Lock(descriptor.Id, !descriptors.Locked.Contains(descriptor.Id))))
         };
     }
 
@@ -488,24 +528,8 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             Definition = descriptor.Definition,
             Change = DescriptorChange.Removed,
             Mark = into is null ? "Removed" : $"Merged into {into.Name}",
-            Detail = Detail(descriptor),
-            EditCommand = new RelayCommand(() => { }, () => false)
+            Score = listedScores.GetValueOrDefault(descriptor.Id),
+            EditCommand = new RelayCommand(() => { }, () => false),
+            LockCommand = new AsyncRelayCommand(() => Task.CompletedTask, () => false)
         };
-
-    private string Detail(Descriptor? descriptor)
-    {
-        if (descriptor is null)
-        {
-            return string.Empty;
-        }
-
-        // A count of none says nothing before games have been described.
-        int games = descriptors.Count(descriptor.Id);
-        string count = games == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{games:N0}");
-        string kind = descriptor.Kind == DescriptorKind.Judgment ? "judgment" : string.Empty;
-        return string.Join(", ", new[] { kind, count }.Where(x => x.Length > 0));
-    }
-
-    private string Shown(string category)
-        => category.Replace("/", " / ", StringComparison.Ordinal);
 }

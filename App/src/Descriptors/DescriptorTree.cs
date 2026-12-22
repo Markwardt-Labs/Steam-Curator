@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The descriptors games are described by, arranged in branches by their categories.</summary>
+/// <summary>The descriptors games are described by.</summary>
 internal sealed record DescriptorTree
 {
     /// <summary>Gets the descriptors.</summary>
@@ -14,7 +14,7 @@ internal sealed record DescriptorTree
 
     /// <summary>Gets whether nothing is missing from it, as JSON can put a null wherever the types say there is none.</summary>
     [JsonIgnore]
-    public bool IsWhole => Descriptors is not null && Descriptors.All(x => x is { Name: not null, Definition: not null, Category: not null });
+    public bool IsWhole => Descriptors is not null && Descriptors.All(x => x is { Name: not null, Definition: not null });
 
     /// <summary>Finds a descriptor.</summary>
     /// <param name="id">Its number.</param>
@@ -38,7 +38,6 @@ internal sealed record DescriptorTree
             int index = items.FindIndex(x => x.Id == change.Id);
             string name = change.Name.Trim();
             string definition = change.Definition.Trim();
-            string category = Tidy(change.Category);
             bool isTaken = items.Any(x => x.Id != change.Id && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             switch (change.Kind)
             {
@@ -48,20 +47,16 @@ internal sealed record DescriptorTree
                         Id = next,
                         Name = name,
                         Definition = definition,
-                        Category = category,
                         Kind = change.DescriptorKind,
                         IsSexual = change.IsSexual
                     });
-                    made.Add(change with { Id = next++, Name = name, Definition = definition, Category = category });
+                    made.Add(change with { Id = next++, Name = name, Definition = definition });
                     continue;
                 case TreeChangeKind.Redefine when index >= 0 && definition.Length > 0 && definition != items[index].Definition:
                     items[index] = items[index] with { Definition = definition, Revision = items[index].Revision + 1 };
                     break;
                 case TreeChangeKind.Rename when index >= 0 && name.Length > 0 && !isTaken && name != items[index].Name:
                     items[index] = items[index] with { Name = name };
-                    break;
-                case TreeChangeKind.Move when index >= 0 && category != items[index].Category:
-                    items[index] = items[index] with { Category = category };
                     break;
                 case TreeChangeKind.Remove when index >= 0:
                     items.RemoveAt(index);
@@ -77,11 +72,5 @@ internal sealed record DescriptorTree
         }
 
         return made.Count == 0 ? (this, made) : (new() { Descriptors = items, NextId = next, Version = Version + 1 }, made);
-    }
-
-    private string Tidy(string category)
-    {
-        string tidy = string.Join('/', category.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        return tidy.Length == 0 ? "Other" : tidy;
     }
 }

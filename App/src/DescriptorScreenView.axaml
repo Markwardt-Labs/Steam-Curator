@@ -4,6 +4,34 @@
              x:Class="Markwardt.SteamCurator.DescriptorScreenView"
              x:ClassModifier="internal"
              x:DataType="app:IDescriptorScreen">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Line" x:DataType="app:IDescriptorLine">
+      <Border Classes="line" Classes.added="{Binding IsAdded}" Classes.changed="{Binding IsChanged}" Classes.removed="{Binding IsRemoved}">
+        <Panel>
+          <!-- Laid over the neutral background, the more strongly the more the notes like or dislike it. -->
+          <Border Classes="tint" Background="{DynamicResource LikeBrush}" Opacity="{Binding Tint}" IsVisible="{Binding IsPositive}" />
+          <Border Classes="tint" Background="{DynamicResource ErrorBrush}" Opacity="{Binding Tint}" IsVisible="{Binding IsNegative}" />
+          <StackPanel Spacing="3" Margin="10,8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+              <TextBlock Classes="name" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="score" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Name="LockButton" Classes="link" Command="{Binding LockCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center"
+                      AutomationProperties.Name="{Binding LockText}" ToolTip.Tip="{Binding LockText}">
+                <Panel Width="14" Height="14">
+                  <Path Classes="locked" Fill="{DynamicResource AccentBrush}" Data="{DynamicResource LockedGeometry}" IsVisible="{Binding IsLocked}" />
+                  <Path Classes="unlocked" Fill="{DynamicResource MutedBrush}" Opacity="0.6" Data="{DynamicResource UnlockedGeometry}" IsVisible="{Binding !IsLocked}" />
+                </Panel>
+              </Button>
+              <Button Grid.Column="3" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock Classes="mark" Text="{Binding Mark}" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="definition" Text="{Binding Definition}" />
+            <TextBlock Classes="old" Text="{Binding OldDefinition}" IsVisible="{Binding OldDefinition, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Panel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Button.wide">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -14,18 +42,14 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="3,0,0,0" />
       <Setter Property="CornerRadius" Value="3" />
-      <Setter Property="Padding" Value="10,8" />
     </Style>
     <Style Selector="Border.line.added">
-      <Setter Property="Background" Value="#24391F" />
       <Setter Property="BorderBrush" Value="{DynamicResource LikeBrush}" />
     </Style>
     <Style Selector="Border.line.changed">
-      <Setter Property="Background" Value="#3A3220" />
       <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
     </Style>
     <Style Selector="Border.line.removed">
-      <Setter Property="Background" Value="#3A2226" />
       <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
     </Style>
     <Style Selector="Border.line TextBlock.definition, Border.line TextBlock.old">
@@ -64,8 +88,6 @@
             </Grid>
             <ToggleSwitch Name="AllowToggle" AutomationProperties.Name="Allow Describing" OnContent="Allow Describing" OffContent="Allow Describing"
                           IsChecked="{Binding IsAllowed, Mode=TwoWay}" />
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsDescribing}" MinWidth="0" />
-            <TextBlock Name="DescribingProgressText" Text="{Binding Progress}" TextWrapping="Wrap" />
             <TextBlock Name="OutdatedText" Text="{Binding Outdated}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"
                        IsVisible="{Binding Outdated, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Button Name="RedescribeButton" Classes="wide" Content="Redescribe" Command="{Binding RedescribeCommand}"
@@ -107,26 +129,23 @@
           <ContentControl Name="FormHost" Grid.Row="2" Content="{Binding Form}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="app:IDescriptorForm">
-                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                   <TextBlock Classes="label accent" Text="{Binding Title}" />
                   <TextBox Name="NameBox" Grid.Row="1" AutomationProperties.Name="Name" PlaceholderText="Name" Text="{Binding Name}" />
-                  <AutoCompleteBox Name="CategoryBox" Grid.Row="2" AutomationProperties.Name="Category" PlaceholderText="Category, Like Violence/Weapons"
-                                   ItemsSource="{Binding Categories}" FilterMode="Contains" MinimumPrefixLength="0" Text="{Binding Category}" />
-                  <TextBox Name="DefinitionBox" Grid.Row="3" AutomationProperties.Name="Definition" PlaceholderText="What A Game Must Have"
+                  <TextBox Name="DefinitionBox" Grid.Row="2" AutomationProperties.Name="Definition" PlaceholderText="What A Game Must Have"
                            AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Definition}" />
-                  <CheckBox Name="JudgmentBox" Grid.Row="4" Content="Rates How Well It Is Done" IsChecked="{Binding IsJudgment}" IsVisible="{Binding IsNew}" />
-                  <TextBlock Name="FormProblem" Grid.Row="5" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                  <CheckBox Name="JudgmentBox" Grid.Row="3" Content="Rates How Well It Is Done" IsChecked="{Binding IsJudgment}" IsVisible="{Binding IsNew}" />
+                  <TextBlock Name="FormProblem" Grid.Row="4" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
                              IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <Button Name="SaveDescriptorButton" Grid.Row="6" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
-                  <Button Name="DeleteDescriptorButton" Grid.Row="7" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
-                  <Button Name="CloseFormButton" Grid.Row="8" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
+                  <Button Name="SaveDescriptorButton" Grid.Row="5" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Name="DeleteDescriptorButton" Grid.Row="6" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
+                  <Button Name="CloseFormButton" Grid.Row="7" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
                 </Grid>
               </DataTemplate>
             </ContentControl.ContentTemplate>
           </ContentControl>
 
           <StackPanel Grid.Row="3" Spacing="8">
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsProposing}" MinWidth="0" />
             <Button Name="StopButton" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsProposing}" />
             <TextBlock Name="TasteProblem" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
                        IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
@@ -141,38 +160,18 @@
 
       <Panel Grid.Column="1">
         <TextBlock Name="EmptyTreeText" Text="No tree yet" Foreground="{DynamicResource MutedBrush}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Branches.Count}" />
-        <!-- A list, so that only the branches on screen are built however large the tree gets. -->
-        <ListBox Name="BranchList" Classes="tags" Margin="0,8,2,0" ItemsSource="{Binding Branches}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Lines.Count}" />
+        <!-- A list, so that only the rows on screen are built however many descriptors there are. -->
+        <ListBox Name="RowList" Classes="tags" Margin="0,8,2,0" ItemsSource="{Binding Rows}"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="app:DescriptorBranch">
-              <StackPanel Spacing="8" Margin="0,4,0,14">
-                <TextBlock Classes="label accent" Text="{Binding Category}" />
-                <ItemsControl ItemsSource="{Binding Descriptors}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <app:CardGrid />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="app:IDescriptorLine">
-                      <Border Classes="line" Classes.added="{Binding IsAdded}" Classes.changed="{Binding IsChanged}" Classes.removed="{Binding IsRemoved}">
-                        <StackPanel Spacing="3">
-                          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBlock Classes="name" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
-                            <Button Grid.Column="2" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
-                          </Grid>
-                          <TextBlock Classes="mark" Text="{Binding Mark}" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                          <TextBlock Classes="definition" Text="{Binding Definition}" />
-                          <TextBlock Classes="old" Text="{Binding OldDefinition}" IsVisible="{Binding OldDefinition, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        </StackPanel>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
+            <DataTemplate x:DataType="app:DescriptorRow">
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,0,8">
+                <TextBlock Classes="label accent" Text="{Binding LeftHeading}" Margin="0,6,0,8" IsVisible="{Binding LeftHeading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <TextBlock Grid.Column="1" Classes="label accent" Text="{Binding RightHeading}" Margin="0,6,0,8" IsVisible="{Binding RightHeading, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ContentControl Grid.Row="1" Content="{Binding Left}" ContentTemplate="{StaticResource Line}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding Right}" ContentTemplate="{StaticResource Line}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

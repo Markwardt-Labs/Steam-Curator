@@ -51,6 +51,15 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets what is being loaded or searched for in the background, or null when nothing is.</summary>
     string? Status { get; }
 
+    /// <summary>Gets whether what <see cref="Status"/> tells of is under way, rather than waiting on something.</summary>
+    bool IsStatusBusy { get; }
+
+    /// <summary>Gets how much there is to do of what <see cref="Status"/> counts, or zero if it counts nothing.</summary>
+    int StatusTotal { get; }
+
+    /// <summary>Gets how much of <see cref="StatusTotal"/> is done.</summary>
+    int StatusDone { get; }
+
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
@@ -263,6 +272,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Tags = new TagFilter();
         Tags.Changed += Apply;
         Descriptors = new TagFilter();
+        DescriptorSections = new DescriptorSections(Descriptors);
         Descriptors.Changed += Apply;
         descriptors.Changed += OnDescriptorsChanged;
         descriptors.Described += OnDescribed;
@@ -342,6 +352,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public ITagFilter Descriptors { get; }
+
+    /// <inheritdoc />
+    public IDescriptorSections DescriptorSections { get; }
 
     /// <inheritdoc />
     public IViewPrompt? Prompt => Views.Prompt;
@@ -426,7 +439,16 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public ICardPage Page { get; }
 
     /// <inheritdoc />
-    public string? Status => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus ?? DescribingStatus;
+    public string? Status => WorkStatus ?? SuggestingStatus ?? RecommendedStatus ?? DescribingStatus ?? WaitingStatus;
+
+    /// <inheritdoc />
+    public bool IsStatusBusy => (WorkStatus ?? SuggestingStatus) is not null || (RecommendedStatus is null ? DescribingStatus is not null : Recommendations.IsDescribing);
+
+    /// <inheritdoc />
+    public int StatusTotal => IsStatusCounted ? Recommendations.DescribingCount : 0;
+
+    /// <inheritdoc />
+    public int StatusDone => IsStatusCounted ? Recommendations.DescribedCount : 0;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -504,18 +526,32 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     // Kept apart so that a search ending does not hide that a refresh is still under way, and the other way round.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(IsStatusBusy), nameof(StatusTotal), nameof(StatusDone))]
     private partial string? SearchStatus { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(IsStatusBusy), nameof(StatusTotal), nameof(StatusDone))]
     private partial string? RefreshStatus { get; set; }
 
     private bool IsEditable => web is not null && areListsLoaded;
 
+    private string? WorkStatus => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus;
+
+    // How describing the games suggested is going, which is only of interest beside them.
+    private string? RecommendedStatus => List == GameList.Recommended && Recommendations.DescribingText.Length > 0 ? Recommendations.DescribingText : null;
+
+    private bool IsStatusCounted => WorkStatus is null && RecommendedStatus is not null && Recommendations.IsDescribing;
+
+    private string? SuggestingStatus => Taste?.IsProposing == true ? "Suggesting changes..." : null;
+
+    // Notes being read and seeds being added to the tree are work without games being described.
     private string? DescribingStatus => !descriptors.IsRunning ? null
-        : descriptors.WaitingCount == 0 ? "Describing games..."
-        : string.Create(CultureInfo.InvariantCulture, $"Describing games, {descriptors.WaitingCount:N0} waiting...");
+        : descriptors.RunningCount == 0 ? "Describing games..."
+        : string.Create(CultureInfo.InvariantCulture, $"Describing {descriptors.RunningCount:N0}, {descriptors.WaitingCount:N0} waiting...");
+
+    // Where describing is set up, what waits is of interest even while nothing runs.
+    private string? WaitingStatus => Taste is null || descriptors.WaitingCount == 0 ? null
+        : string.Create(CultureInfo.InvariantCulture, $"{descriptors.WaitingCount:N0} waiting{(descriptors.Tree.Descriptors.Count > 0 ? string.Empty : " for a tree")}");
 
     // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
     // machine has. Everything else is searched for in the store.
@@ -710,9 +746,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private void OnRecommending(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(IRecommendations.IsSearching) or nameof(IRecommendations.Status))
+        if (args.PropertyName is nameof(IRecommendations.IsSearching) or nameof(IRecommendations.Status) or nameof(IRecommendations.IsDescribing)
+            or nameof(IRecommendations.DescribingText) or nameof(IRecommendations.DescribedCount) or nameof(IRecommendations.DescribingCount))
         {
-            OnPropertyChanged(nameof(Status));
+            OnStatusChanged();
         }
     }
 
@@ -956,6 +993,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             appraisals.Remove(entry.AppId);
         }
 
+        RankDescriptors();
+
         // The row stays in a list filtered by appraisal until the user rebuilds it.
         kept.Add(entry.AppId);
         entry.Appraisal = appraisal;
@@ -1064,6 +1103,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     partial void OnListChanged(GameList value)
     {
+        OnStatusChanged();
         OnPropertyChanged(nameof(IsRecommendedList));
         OnPropertyChanged(nameof(IsDetailed));
         OnPropertyChanged(nameof(ChosenFilterCount));
@@ -1376,11 +1416,30 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         List<StoreTag> offered = descriptors.Tree.Descriptors.Select(x => new StoreTag { Id = x.Id, Name = x.Name }).ToList();
         Descriptors.SetTags(offered);
         Recommendations.Filters.Descriptors.SetTags(offered);
+        RankDescriptors();
+        OnStatusChanged();
+    }
+
+    private void OnStatusChanged()
+    {
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(IsStatusBusy));
+        OnPropertyChanged(nameof(StatusTotal));
+        OnPropertyChanged(nameof(StatusDone));
+    }
+
+    // Whatever lists descriptors by how much they are liked follows the notes and the appraisals of their games.
+    private void RankDescriptors()
+    {
+        IReadOnlyDictionary<int, int> scores = descriptors.Scores;
+        DescriptorSections.Rank(scores);
+        Recommendations.Filters.DescriptorSections.Rank(scores);
+        Taste?.Rank();
     }
 
     private void OnDescribed(IReadOnlyList<uint> appIds)
     {
+        RankDescriptors();
         if (Descriptors.ChosenCount == 0)
         {
             return;
@@ -1443,6 +1502,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         Show(GameList.All);
         Taste = new DescriptorScreen(descriptors);
+        Taste.PropertyChanged += OnTasteChanged;
+        OnStatusChanged();
     }
 
     private void ShowSettings()
@@ -1455,7 +1516,20 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         IDescriptorScreen? closing = Taste;
         Taste = null;
-        closing?.Close();
+        if (closing is not null)
+        {
+            closing.PropertyChanged -= OnTasteChanged;
+            closing.Close();
+            OnStatusChanged();
+        }
+    }
+
+    private void OnTasteChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(IDescriptorScreen.IsProposing))
+        {
+            OnStatusChanged();
+        }
     }
 
     // Read once per account, so that a refresh leaves the filters as the user has them.
@@ -1586,6 +1660,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 entry.CanAppraise = true;
             }
 
+            RankDescriptors();
             Recommendations.Reconsider();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)

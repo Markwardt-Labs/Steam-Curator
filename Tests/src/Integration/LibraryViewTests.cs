@@ -221,9 +221,9 @@ public sealed class LibraryViewTests
         Assert.All(gamesOnly, x => Assert.False(x.IsEffectivelyVisible));
         Assert.True(filters.IsEffectivelyVisible);
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
-        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection", "DescriptorSection"], sections.Select(x => x.Name));
+        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection", "PositiveDescriptorSection", "NegativeDescriptorSection", "NeutralDescriptorSection"], sections.Select(x => x.Name));
         Assert.All(sections, x => Assert.False(x.IsExpanded));
-        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "DISCOUNT", "TAGS", "DESCRIPTORS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "DISCOUNT", "TAGS", "POSITIVE DESCRIPTORS", "NEGATIVE DESCRIPTORS", "NEUTRAL DESCRIPTORS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
         Expand(filters, "TypeSection");
         Expand(filters, "TagSection");
         ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
@@ -399,8 +399,8 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection", "DescriptorSection"], sections.Select(x => x.Name));
-        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection", "PositiveDescriptorSection", "NegativeDescriptorSection", "NeutralDescriptorSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });

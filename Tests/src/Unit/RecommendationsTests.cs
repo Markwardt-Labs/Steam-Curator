@@ -626,7 +626,7 @@ public sealed class RecommendationsTests
         TaskCompletionSource<bool> answers = new();
         test.Described = new()
         {
-            Tree = new DescriptorTree().Apply([new() { Kind = TreeChangeKind.Add, Name = "Ghosts", Definition = "Has ghosts.", Category = "Creatures" }]).Tree,
+            Tree = new DescriptorTree().Apply([new() { Kind = TreeChangeKind.Add, Name = "Ghosts", Definition = "Has ghosts." }]).Tree,
             Settings = new() { IsAllowed = true }
         };
         test.Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
@@ -640,11 +640,19 @@ public sealed class RecommendationsTests
                 }).ToList();
             });
         await Open();
+        library.ShowCommand.Execute(GameList.Recommended);
 
         await recommendations.FindCommand.ExecuteAsync(null);
 
         Assert.True(recommendations.IsDescribing);
         Assert.StartsWith("Describing 0 of ", recommendations.DescribingText, StringComparison.Ordinal);
+        Assert.Equal(recommendations.DescribingText, library.Status);
+        Assert.Equal((true, recommendations.DescribingCount, 0), (library.IsStatusBusy, library.StatusTotal, library.StatusDone));
+        library.ShowCommand.Execute(GameList.All);
+        Assert.StartsWith("Describing ", library.Status, StringComparison.Ordinal);
+        Assert.EndsWith(" waiting...", library.Status, StringComparison.Ordinal);
+        Assert.Equal(0, library.StatusTotal);
+        library.ShowCommand.Execute(GameList.Recommended);
         Assert.False(recommendations.CanUpdateOrder);
         uint first = recommendations.Page.Cards[0].Entry.AppId;
         Assert.NotEqual(129u, first);

@@ -12,7 +12,7 @@ public sealed class DescriptorViewTests
         test.Add(2, "Beta", tags: 1);
         test.Described = new()
         {
-            Tree = new DescriptorTree().Apply([Added("Ghosts", "Creatures"), Added("Traps", "Play")]).Tree,
+            Tree = new DescriptorTree().Apply([Added("Ghosts"), Added("Traps")]).Tree,
             Descriptions = [new() { AppId = 1, Ratings = new Dictionary<int, DescriptorRating> { [1] = new(DescriptorLevel.Core, 1) } }]
         };
         test.Defaults = new() { IncludedOwnership = GameOwnership.Owned };
@@ -25,14 +25,14 @@ public sealed class DescriptorViewTests
     public void SuggestedChangesAreMarkedInTheTreeAndMadeOnlyOnceAccepted()
     {
         Open();
-        Suggest("more traps", Added("Spike pits", "Play"), new() { Kind = TreeChangeKind.Remove, Id = 1 });
+        Suggest("more traps", Added("Spike pits"), new() { Kind = TreeChangeKind.Remove, Id = 1 });
 
         library.ShowTasteCommand.Execute(null);
         DescriptorScreenView screen = Screen();
 
         Assert.False(library.IsBrowsing);
-        Assert.Equal(["Creatures", "Play"], library.Taste!.Branches.Select(x => x.Category));
-        Assert.Equal("1", Line("Ghosts").Detail);
+        Assert.Equal(["Ghosts", "Traps"], library.Taste!.Neutral.Select(x => x.Name));
+        Assert.Equal("0", Line("Ghosts").ScoreText);
         Assert.False(screen.FindControl<Button>("UndoButton")!.IsEffectivelyVisible);
         Assert.False(screen.FindControl<Button>("CreateButton")!.IsEffectivelyVisible);
         Assert.False(screen.FindControl<Button>("RequestButton")!.IsEffectivelyEnabled);
@@ -56,7 +56,7 @@ public sealed class DescriptorViewTests
         Assert.Equal(["Traps", "Spike pits"], test.Descriptors.Tree.Descriptors.Select(x => x.Name));
         Assert.False(library.Taste.HasChanges);
         Assert.Empty(library.Taste.Request);
-        Assert.All(library.Taste.Branches.SelectMany(x => x.Descriptors), x => Assert.Equal(DescriptorChange.None, x.Change));
+        Assert.All(library.Taste.Lines, x => Assert.Equal(DescriptorChange.None, x.Change));
         Assert.NotNull(library.Taste.Outdated);
         Assert.True(screen.FindControl<Button>("RedescribeButton")!.IsVisible);
 
@@ -79,21 +79,19 @@ public sealed class DescriptorViewTests
             string.Empty,
             new() { Kind = TreeChangeKind.Rename, Id = 1, Name = "Spirits" },
             new() { Kind = TreeChangeKind.Redefine, Id = 1, Definition = "Has spirits." },
-            new() { Kind = TreeChangeKind.Move, Id = 1, Category = "Horror/Beings" },
             new() { Kind = TreeChangeKind.Merge, Id = 2, IntoId = 1 });
         library.ShowTasteCommand.Execute(null);
 
         Click(Screen().FindControl<Button>("TrendsButton")!);
 
         IDescriptorLine renamed = Line("Spirits");
-        Assert.Equal((DescriptorChange.Changed, "Renamed from Ghosts, Moved from Creatures, Redefined"), (renamed.Change, renamed.Mark));
+        Assert.Equal((DescriptorChange.Changed, "Renamed from Ghosts, Redefined"), (renamed.Change, renamed.Mark));
         Assert.Equal(("Has spirits.", "Has Ghosts."), (renamed.Definition, renamed.OldDefinition));
         Assert.Equal((DescriptorChange.Removed, "Merged into Spirits"), (Line("Traps").Change, Line("Traps").Mark));
-        Assert.Equal(["Horror / Beings", "Play"], library.Taste!.Branches.Select(x => x.Category));
 
         Click(Screen().FindControl<Button>("DiscardButton")!);
 
-        Assert.Equal(["Creatures", "Play"], library.Taste.Branches.Select(x => x.Category));
+        Assert.Equal(["Ghosts", "Traps"], library.Taste!.Lines.Select(x => x.Name));
         Assert.False(library.Taste.HasChanges);
         window.Close();
     }
@@ -102,14 +100,14 @@ public sealed class DescriptorViewTests
     public void AResetTreeIsCreatedAnewFromTrendsAndAnythingAskedFor()
     {
         Open();
-        Suggest("zombies", Added("Zombies", "Creatures"));
+        Suggest("zombies", Added("Zombies"));
         library.ShowTasteCommand.Execute(null);
         DescriptorScreenView screen = Screen();
 
         Click(screen.FindControl<Button>("ResetButton")!);
 
         Assert.Empty(test.Descriptors.Tree.Descriptors);
-        Assert.Empty(library.Taste!.Branches);
+        Assert.Empty(library.Taste!.Lines);
         Assert.True(screen.FindControl<TextBlock>("EmptyTreeText")!.IsVisible);
         Assert.True(screen.FindControl<Button>("CreateButton")!.IsEffectivelyVisible);
         Assert.False(screen.FindControl<Button>("TrendsButton")!.IsEffectivelyVisible);
@@ -148,7 +146,6 @@ public sealed class DescriptorViewTests
 
         In<TextBox>("NameBox").Text = "traps";
         In<TextBox>("DefinitionBox").Text = "Has snares.";
-        In<AutoCompleteBox>("CategoryBox").Text = "Play";
         Dispatcher.UIThread.RunJobs();
         Click(In<Button>("SaveDescriptorButton"));
 
@@ -161,16 +158,16 @@ public sealed class DescriptorViewTests
         Assert.Null(library.Taste.Form);
         Assert.Equal(["Ghosts", "Traps", "Snares"], test.Descriptors.Tree.Descriptors.Select(x => x.Name));
 
-        Click(Edits().Single(x => ((IDescriptorLine)x.DataContext!).Name == "Snares"));
+        Click(Edits().Single(x => x.Content is "Edit" && ((IDescriptorLine)x.DataContext!).Name == "Snares"));
         In<TextBox>("NameBox").Text = "Nets";
         In<TextBox>("DefinitionBox").Text = "Has nets.";
         Dispatcher.UIThread.RunJobs();
         Click(In<Button>("SaveDescriptorButton"));
 
         Descriptor nets = test.Descriptors.Tree.Find(3)!;
-        Assert.Equal(("Nets", "Has nets.", "Play", 2), (nets.Name, nets.Definition, nets.Category, nets.Revision));
+        Assert.Equal(("Nets", "Has nets.", 2), (nets.Name, nets.Definition, nets.Revision));
 
-        Click(Edits().Single(x => ((IDescriptorLine)x.DataContext!).Name == "Nets"));
+        Click(Edits().Single(x => x.Content is "Edit" && ((IDescriptorLine)x.DataContext!).Name == "Nets"));
         Click(In<Button>("DeleteDescriptorButton"));
 
         Assert.Equal(["Ghosts", "Traps"], test.Descriptors.Tree.Descriptors.Select(x => x.Name));
@@ -514,12 +511,169 @@ public sealed class DescriptorViewTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task TheTasteScreenListsTheLikedAndDislikedInColumnsByStrengthAndTheRestBelow()
+    {
+        NoteTheGames();
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+
+        Assert.Equal(["Traps", "Ghosts"], library.Taste!.Positive.Select(x => x.Name));
+        Assert.Equal(["Slugs", "Nets"], library.Taste.Negative.Select(x => x.Name));
+        Assert.Equal(["Bogs", "Tedious"], library.Taste.Neutral.Select(x => x.Name));
+        Assert.Equal(["+33", "+8", "−33", "−8", "0", "0"], library.Taste.Lines.Select(x => x.ScoreText));
+        Assert.True(Line("Traps").Tint > Line("Ghosts").Tint && Line("Ghosts").Tint > 0);
+        Assert.Equal(Line("Traps").Tint, Line("Slugs").Tint);
+        Assert.Equal(0, Line("Tedious").Tint);
+
+        Assert.True(Corner(Row("Traps")).X < Corner(Row("Slugs")).X);
+        Assert.Equal(Corner(Row("Traps")).Y, Corner(Row("Slugs")).Y);
+        Assert.True(Corner(Row("Ghosts")).Y > Corner(Row("Traps")).Y);
+        Assert.True(Corner(Row("Bogs")).Y > Corner(Row("Ghosts")).Y + Row("Ghosts").Bounds.Height);
+        Assert.Equal(["POSITIVE", "NEGATIVE", "NEUTRAL"], library.Taste.Rows.SelectMany(x => new[] { x.LeftHeading, x.RightHeading }).OfType<string>());
+        Assert.Equal(["Traps", "+33", "Has Traps."], Told("Traps"));
+        Assert.Equal(["Tedious", "0", "Has Tedious."], Told("Tedious"));
+        Assert.Single(Tints("Traps"));
+        Assert.Empty(Tints("Tedious"));
+
+        await library.Games.Single(x => x.Name == "Alpha").AppraiseCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["+17", "+8"], library.Taste.Positive.Select(x => x.ScoreText));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void OnlyTheRowsInSightAreBuiltHoweverManyDescriptorsThereAre()
+    {
+        test.Described = new() { Tree = new DescriptorTree().Apply(Enumerable.Range(100, 300).Select(x => Added($"Thing {x}")).ToList()).Tree };
+        Open();
+
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+
+        Assert.Equal(150, library.Taste!.Rows.Count);
+        Assert.InRange(Rows().Count(), 2, 60);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task TheDescriptorFiltersAreSplitIntoThoseLikedDislikedAndTheRestByStrength()
+    {
+        NoteTheGames();
+        Open();
+
+        Assert.Equal(["Traps", "Ghosts"], library.DescriptorSections.Positive.Choices.Select(x => x.Name));
+        Assert.Equal(["Slugs", "Nets"], library.DescriptorSections.Negative.Choices.Select(x => x.Name));
+        Assert.Equal(["Bogs", "Tedious"], library.DescriptorSections.Neutral.Choices.Select(x => x.Name));
+        Assert.Equal(["Traps", "Ghosts"], library.Recommendations.Filters.DescriptorSections.Positive.Choices.Select(x => x.Name));
+
+        await library.Games.Single(x => x.Name == "Beta").AppraiseCommand.ExecuteAsync(Appraisal.Favorite);
+
+        Assert.Equal(["Ghosts", "Traps"], library.DescriptorSections.Positive.Choices.Select(x => x.Name));
+        Assert.Equal(["Nets", "Slugs"], library.DescriptorSections.Negative.Choices.Select(x => x.Name).Order());
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ALockedDescriptorSaysSoAndIsNotSuggestedForChange()
+    {
+        Open();
+        Suggest("tidy up", new() { Kind = TreeChangeKind.Remove, Id = 1 }, new() { Kind = TreeChangeKind.Remove, Id = 2 });
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        Assert.Equal("Lock", Line("Ghosts").LockText);
+
+        Click(Lock("Ghosts"));
+
+        Assert.Equal((true, "Unlock"), (Line("Ghosts").IsLocked, Line("Ghosts").LockText));
+        Assert.Equal([1], test.Descriptors.Locked);
+        Assert.Single(Lock("Ghosts").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), x => x.IsVisible && x.Classes.Contains("locked"));
+        test.DescriptorStore.Verify(x => x.SaveLocked("user", It.Is<IReadOnlyList<int>>(ids => ids.Count == 1), It.IsAny<CancellationToken>()));
+
+        screen.FindControl<TextBox>("RequestBox")!.Text = "tidy up";
+        Dispatcher.UIThread.RunJobs();
+        Click(screen.FindControl<Button>("RequestButton")!);
+
+        Assert.Equal((DescriptorChange.None, DescriptorChange.Removed), (Line("Ghosts").Change, Line("Traps").Change));
+        Assert.False(Lock("Ghosts").IsVisible);
+
+        Click(screen.FindControl<Button>("DiscardButton")!);
+        Click(Lock("Ghosts"));
+
+        Assert.False(Line("Ghosts").IsLocked);
+        Assert.Empty(test.Descriptors.Locked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void WhatWaitsAndWhatIsBeingSuggestedIsToldInTheTopBar()
+    {
+        TaskCompletionSource<IReadOnlyList<TreeChange>> answer = new();
+        test.Describer.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(answer.Task);
+        test.Described = test.Described with { Queue = [new() { AppId = 2, Priority = QueuePriority.Library, Order = 1 }] };
+        Open();
+        Assert.Null(library.Status);
+
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        TitleBar bar = window.FindControl<TitleBar>("Caption")!;
+
+        Assert.Equal("1 waiting", bar.FindControl<TextBlock>("StatusText")!.Text);
+        Assert.False(bar.FindControl<ProgressBar>("StatusProgress")!.IsVisible);
+        Assert.DoesNotContain(screen.GetVisualDescendants().OfType<ProgressBar>(), x => x.IsEffectivelyVisible);
+
+        Click(screen.FindControl<Button>("TrendsButton")!);
+
+        Assert.Equal("Suggesting changes...", bar.FindControl<TextBlock>("StatusText")!.Text);
+        Assert.True(bar.FindControl<ProgressBar>("StatusProgress")!.IsVisible);
+
+        answer.SetResult([]);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("1 waiting", library.Status);
+        window.Close();
+    }
+
+    // Five descriptors and a judgment, of which the notes of two appraised games like two and dislike two.
+    private void NoteTheGames()
+    {
+        test.Appraisals[1] = Appraisal.Favorite;
+        test.Appraisals[2] = Appraisal.Hate;
+        test.Described = new()
+        {
+            Tree = new DescriptorTree().Apply([Added("Ghosts"), Added("Traps"), Added("Nets"), Added("Slugs"), Added("Bogs"), Added("Tedious") with { DescriptorKind = DescriptorKind.Judgment }]).Tree,
+            Notes =
+            [
+                new() { AppId = 1, Liked = "Traps", Disliked = "Nets", IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = true }, new() { DescriptorId = 3, IsLiked = false }] },
+                new() { AppId = 2, Liked = "Ghosts", Disliked = "Slugs", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }, new() { DescriptorId = 4, IsLiked = false }] }
+            ]
+        };
+    }
+
+    private Point Corner(Visual within)
+        => within.TranslatePoint(default, window)!.Value;
+
+    private Border Row(string name)
+        => Rows().Single(x => ((IDescriptorLine)x.DataContext!).Name == name);
+
+    private IEnumerable<string> Told(string name)
+        => Row(name).GetVisualDescendants().OfType<TextBlock>().Where(x => x.IsEffectivelyVisible && !x.GetVisualAncestors().OfType<Button>().Any()).Select(x => x.Text!);
+
+    private IEnumerable<Border> Tints(string name)
+        => Row(name).GetVisualDescendants().OfType<Border>().Where(x => x.Classes.Contains("tint") && x.IsVisible);
+
+    private Button Lock(string name)
+        => Row(name).GetVisualDescendants().OfType<Button>().Single(x => x.Name == "LockButton");
+
     private void Suggest(string request, params TreeChange[] changes)
         => test.Describer.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), request, It.IsAny<CancellationToken>()))
             .ReturnsAsync(changes);
 
     private IDescriptorLine Line(string name)
-        => library.Taste!.Branches.SelectMany(x => x.Descriptors).Single(x => x.Name == name);
+        => library.Taste!.Lines.Single(x => x.Name == name);
 
     private IEnumerable<Border> Rows()
         => Screen().GetVisualDescendants().OfType<Border>().Where(x => x.Classes.Contains("line"));
@@ -531,8 +685,8 @@ public sealed class DescriptorViewTests
         where T : Control
         => Screen().GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
 
-    private TreeChange Added(string name, string category)
-        => new() { Kind = TreeChangeKind.Add, Name = name, Definition = $"Has {name}.", Category = category };
+    private TreeChange Added(string name)
+        => new() { Kind = TreeChangeKind.Add, Name = name, Definition = $"Has {name}." };
 
     private void Open()
     {

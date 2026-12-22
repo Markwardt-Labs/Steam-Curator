@@ -74,9 +74,6 @@
                         HorizontalAlignment="Center" />
               </StackPanel>
 
-              <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
-              <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" />
-
               <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" Padding="14"
                       IsVisible="{Binding Guard.Message, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel Spacing="10">

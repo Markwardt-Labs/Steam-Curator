@@ -28,9 +28,10 @@ internal sealed class DossierReader(ISteamStore store, IDescriptorStore kept, Ti
     // A shorter review seldom says much about what is in a game.
     private readonly int substantialLength = 400;
     private readonly int tagsKept = 20;
-    private readonly int readsAtOnce = 4;
     private readonly Regex markup = new(@"\[/?[a-zA-Z0-9*]+[^\]]*\]", RegexOptions.Compiled);
     private readonly Regex space = new(@"\s+", RegexOptions.Compiled);
+    // Shared by every read there is at once, so that Steam is asked no faster however many requests are being prepared.
+    private readonly SemaphoreSlim gate = new(8, 8);
     private Dictionary<int, string>? tagNames;
 
     /// <inheritdoc />
@@ -46,7 +47,6 @@ internal sealed class DossierReader(ISteamStore store, IDescriptorStore kept, Ti
 
         tagNames ??= (await store.GetTags(cancellation)).ToDictionary(x => x.Id, x => x.Name);
         IReadOnlyList<StoreGameDetails> games = await store.GetCards(missing, country, cancellation);
-        using SemaphoreSlim gate = new(readsAtOnce, readsAtOnce);
         GameDossier[] read = await Task.WhenAll(games.Select(async details =>
         {
             await gate.WaitAsync(cancellation);

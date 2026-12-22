@@ -1,12 +1,12 @@
 # Descriptors
 
 Store tags are too general to tell what a game is after: extreme gore and unease are both `Psychological Horror`.
-Descriptors are a tree of much finer, factual things a game contains, which an AI makes from the user's games and
-checks other games against. They are used on top of the tags, never instead of them.
+Descriptors are much finer, factual things a game contains, listed in what is called the tree, which an AI makes from
+the user's games and checks other games against. They are used on top of the tags, never instead of them.
 
 ## Parts
 
-- `DescriptorTree` - the descriptors, under categories. A number is never given to a second descriptor, and a redefined
+- `DescriptorTree` - the descriptors, as a flat list. A number is never given to a second descriptor, and a redefined
   one gets a new revision, so what was found under the old meaning is told apart.
 - `DescriptorService` - the queue, the jobs, the tree with its history and what is known of each game. It is used from
   the UI thread only.
@@ -15,6 +15,8 @@ checks other games against. They are used on top of the tags, never instead of t
 - `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
   most helpful reviews of each kind that say enough, kept for 90 days.
 - `DescriptorRanker` and `DescriptorSuggestions` - the order of recommendations.
+- `NotePreference` - how much the notes like or dislike each descriptor. The ranker goes by it, and the `Taste` screen
+  and the descriptor filters show it on a scale of -100 to 100, so what is shown is what ranks.
 
 ## The AI
 
@@ -32,7 +34,8 @@ Games wait in a queue saved with the account: those of the current results first
 library, then anything shown. Nothing runs until `Allow Describing` is on, and turning it off lets running requests
 finish. Reaching the subscription's limit pauses until it resets, and any other failure for a few minutes.
 
-Ten games are asked about per request, two requests at a time, except that notes are read first and alone. A game is
+Ten games are asked about per request, four requests at a time, except that notes are read first and alone. The
+requests read their games' reviews through one limit, so Steam is asked about no more than eight games at once. A game is
 described once; it is only checked again when it is part of new results, or when the user redescribes, and then only
 for descriptors that are new or redefined. "Not checked" is stored apart from "does not have it".
 
@@ -72,6 +75,9 @@ how many wanted and unwanted games have each, every appraised, tracked and dismi
 capped on its own, so that none crowds out another. After that the AI is asked one of two different things. From the
 trends, it may add, merge and remove. From a request, it changes only what was asked, with the games there to explain
 what is meant. It also grows by what picked seeds share.
+
+A locked descriptor is not changed by the AI: it is told which are locked, and whatever it suggests for one all the
+same is dropped, merging another into it included. Locks are kept apart from the trees, so that undoing unlocks nothing.
 
 Proposed changes are shown on the tree itself before they are made, and hand edits go through the same kinds of change.
 A merge carries what games had to the descriptor that stays. Up to 20 earlier trees are kept to undo to, and a reset is

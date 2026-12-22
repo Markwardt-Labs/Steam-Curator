@@ -15,9 +15,6 @@ internal sealed record ProposedMark
     /// <summary>Gets the meaning of a new descriptor.</summary>
     public string? Definition { get; init; }
 
-    /// <summary>Gets the branch of a new descriptor.</summary>
-    public string? Category { get; init; }
-
     /// <summary>Gets whether a new descriptor is a judgment.</summary>
     public bool IsJudgment { get; init; }
 

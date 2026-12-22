@@ -122,7 +122,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                 Task = "A player picked these games as examples and wants more games with the same content. Give fine-grained content descriptors that these games share (with many games: that several share) and that the tree below lacks. "
                     + "Each is a concrete, factual thing a game contains or depicts, such as a particular kind of violence, horror, creature, sexual content, setting, theme, or way the player takes part, and is much more specific than a store tag such as Gore or Psychological Horror. "
                     + "Capture above all what makes these games unlike most games with the same tags, including the combinations that matter (two things occurring together). No judgments of quality, difficulty or mood. "
-                    + "Do not repeat a descriptor the tree already has, even in other words. Give up to 16, and none if the tree already says everything they share. Definitions are one sentence. Category is a branch of the tree such as Violence or Setting/Places."
+                    + "Do not repeat a descriptor the tree already has, even in other words. Give up to 16, and none if the tree already says everything they share. Definitions are one sentence."
                     + (notes.Count == 0 ? string.Empty : " PlayerNotes is what the player wrote of these games, and weighs far more than anything the games merely have in common: "
                         + "cover every content they say they liked first and most finely, even where only one game has it, and add nothing for what they only disliked." + importance),
                 PlayerNotes = notes.Select(x => new
@@ -136,7 +136,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                 Games = seeds.Select(x => Told(x, false))
             },
             cancellation);
-        return (answer.Added ?? []).Select(x => new TreeChange { Kind = TreeChangeKind.Add, Name = x.Name, Definition = x.Definition, Category = x.Category, IsSexual = x.IsSexual }).ToList();
+        return (answer.Added ?? []).Select(x => new TreeChange { Kind = TreeChangeKind.Add, Name = x.Name, Definition = x.Definition, IsSexual = x.IsSexual }).ToList();
     }
 
     /// <inheritdoc />
@@ -152,10 +152,10 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                 Tree = tree.Descriptors.Select(x => new
                 {
                     x.Id,
-                    x.Category,
                     x.Name,
                     x.Definition,
                     IsJudgment = x.Kind == DescriptorKind.Judgment,
+                    IsLocked = evidence.Locked.Contains(x.Id),
                     LikedInNotesOfGames = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && mark.IsLiked),
                     DislikedInNotesOfGames = evidence.Marks.Count(mark => mark.DescriptorId == x.Id && !mark.IsLiked)
                 }),
@@ -170,7 +170,6 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
             IntoId = x.IntoId,
             Name = x.Name ?? string.Empty,
             Definition = x.Definition ?? string.Empty,
-            Category = x.Category ?? string.Empty,
             DescriptorKind = x.IsJudgment ? DescriptorKind.Judgment : DescriptorKind.Content,
             IsSexual = x.IsSexual
         }).ToList();
@@ -206,7 +205,6 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
                     Kind = TreeChangeKind.Add,
                     Name = x.Name!,
                     Definition = x.Definition ?? x.Name!,
-                    Category = x.Category ?? string.Empty,
                     DescriptorKind = x.IsJudgment ? DescriptorKind.Judgment : DescriptorKind.Content,
                     IsSexual = x.IsSexual
                 }
@@ -228,21 +226,22 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
         {
             return "Make a tree of descriptors for a player's game recommendations, built from their notes and the trends in their games. " + verdicts + weighing
                 + " Start from the notes: give every thing they name, liked or disliked, a descriptor of its own that is as specific as they were (a judgment where they speak of how well something is done), "
-                + "add finer ones around each, and let these and their branches be the larger share of the tree."
+                + "add finer ones around each, and let these and those around them be the larger share of the tree."
                 + " Then work out what sets the games they want apart from those they do not, and what the wanted ones have in common that a store tag is too coarse to say. "
-                + "In all make about 150 fine-grained, factual content descriptors under categories (branches, with a slash between levels), finest along those lines, so that two games this player feels differently about are told apart. "
-                + "Size branches by how much of their interest they cover, and keep a smaller share for the rest (mechanics, structure, challenge, narrative, themes, setting, creatures, violence, horror, sexual content, art, sound and social play) so that unlike games can still be described."
+                + "In all make about 150 fine-grained, factual content descriptors, finest along those lines, so that two games this player feels differently about are told apart. "
+                + "Give each area as many as its share of their interest calls for, and keep a smaller share for the rest (mechanics, structure, challenge, narrative, themes, setting, creatures, violence, horror, sexual content, art, sound and social play) so that unlike games can still be described."
                 + (request.Length == 0 ? string.Empty : " Also cover what Request asks for, in as much detail as it calls for.")
                 + " Every change is an Add." + rules;
         }
 
-        string noted = " LikedInNotesOfGames and DislikedInNotesOfGames say of how many games the notes speak of a descriptor: the more, the finer the branch around it should be. "
+        string noted = " LikedInNotesOfGames and DislikedInNotesOfGames say of how many games the notes speak of a descriptor: the more, the finer the descriptors around it should be. "
             + "Never remove one of those, or merge it into a broader one, but merge those that mean the same, so that what is said of several games adds up.";
-        string upkeep = " Split nothing without cause and keep the tree from bloating. Redefine only where the meaning should change, since games are then checked again.";
+        string upkeep = " A descriptor marked IsLocked is to stay exactly as it is: do not redefine, rename or remove it, merge it away or merge another into it."
+            + " Split nothing without cause and keep the tree from bloating. Redefine only where the meaning should change, since games are then checked again.";
         if (request.Length == 0)
         {
             return "Revise a tree of descriptors used for a player's game recommendations to fit their notes and the trends in their games as they are now. " + verdicts + weighing
-                + " First add a descriptor for anything the notes name that the tree does not say as specifically as they do, and make the branches around what they speak of finer." + noted
+                + " First add a descriptor for anything the notes name that the tree does not say as specifically as they do, and make the descriptors around what they speak of finer." + noted
                 + " Then add fine-grained descriptors where the games show distinctions the tree misses, above all between games they want and games they do not, "
                 + "merge descriptors that mean the same (Merge with Id and IntoId), remove ones too vague to be useful, and leave everything else alone." + upkeep + rules;
         }

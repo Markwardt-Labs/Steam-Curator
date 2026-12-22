@@ -9,6 +9,12 @@ internal sealed record DescriptorState
     /// <summary>Gets the trees that can be returned to, the one the last change was made to last.</summary>
     public IReadOnlyList<DescriptorTree> History { get; init; } = [];
 
+    /// <summary>
+    /// Gets the descriptors the AI may not change. They are kept apart from the trees, so that returning to an earlier one
+    /// unlocks nothing.
+    /// </summary>
+    public IReadOnlyList<int> Locked { get; init; } = [];
+
     /// <summary>Gets how the user has set describing.</summary>
     public DescribingSettings Settings { get; init; } = new();
 

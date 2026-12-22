@@ -18,6 +18,9 @@ internal interface IMainViewModel : INotifyPropertyChanged
     /// <summary>Gets the current stage of the sign in.</summary>
     string? Status { get; }
 
+    /// <summary>Gets whether <see cref="Status"/> is telling how signing in is going.</summary>
+    bool IsSigningIn { get; }
+
     /// <summary>Gets why the last sign in or sign out failed.</summary>
     string? ErrorMessage { get; }
 
@@ -80,15 +83,21 @@ internal sealed partial class MainViewModel : ObservableObject, IMainViewModel
 
     /// <inheritdoc />
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSigningIn))]
     public partial bool IsBusy { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSigningIn))]
     public partial bool IsSignedIn { get; private set; }
 
     /// <inheritdoc />
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSigningIn))]
     public partial string? Status { get; private set; }
+
+    /// <inheritdoc />
+    public bool IsSigningIn => IsBusy && !IsSignedIn && Status is not null;
 
     /// <inheritdoc />
     [ObservableProperty]

@@ -51,7 +51,7 @@ internal sealed class TestDescribing
     /// <param name="name">Its name.</param>
     /// <returns>The change.</returns>
     public TreeChange Add(string name)
-        => new() { Kind = TreeChangeKind.Add, Name = name, Definition = $"Has {name}.", Category = "Things" };
+        => new() { Kind = TreeChangeKind.Add, Name = name, Definition = $"Has {name}." };
 
     /// <summary>Builds a tree of descriptors with the given names, numbered from one.</summary>
     /// <param name="names">The names.</param>

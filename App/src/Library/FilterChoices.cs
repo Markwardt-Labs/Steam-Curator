@@ -15,6 +15,9 @@ internal interface IFilterChoices
     /// <summary>Gets the descriptors games must have or not have.</summary>
     ITagFilter Descriptors { get; }
 
+    /// <summary>Gets <see cref="Descriptors"/> split by whether the notes like them.</summary>
+    IDescriptorSections DescriptorSections { get; }
+
     /// <summary>Gets the trait filter.</summary>
     ITraitFilter Traits { get; }
 

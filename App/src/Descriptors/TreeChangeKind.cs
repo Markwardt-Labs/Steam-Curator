@@ -12,9 +12,6 @@ internal enum TreeChangeKind
     /// <summary>Changes a name, leaving the meaning as it was.</summary>
     Rename,
 
-    /// <summary>Puts a descriptor under another branch.</summary>
-    Move,
-
     /// <summary>Takes a descriptor out.</summary>
     Remove,
 

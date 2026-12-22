@@ -29,6 +29,8 @@
     <StreamGeometry x:Key="LikeGeometry">M1,7 H4 V15 H1 Z M5,7 L8,1 C9.5,0.8 10.6,2 10.2,3.6 L9.6,6 H13.5 C14.6,6 15.3,7 15,8 L13.4,14 C13.2,14.6 12.6,15 12,15 H5 Z</StreamGeometry>
     <StreamGeometry x:Key="DislikeGeometry">M1,1 H4 V9 H1 Z M5,9 L8,15 C9.5,15.2 10.6,14 10.2,12.4 L9.6,10 H13.5 C14.6,10 15.3,9 15,8 L13.4,2 C13.2,1.4 12.6,1 12,1 H5 Z</StreamGeometry>
     <StreamGeometry x:Key="HateGeometry">M3.5,1 L8,5.5 L12.5,1 L15,3.5 L10.5,8 L15,12.5 L12.5,15 L8,10.5 L3.5,15 L1,12.5 L5.5,8 L1,3.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="LockedGeometry">M2,6.5 H3.5 V4.5 C3.5,2 5.5,0 8,0 C10.5,0 12.5,2 12.5,4.5 V6.5 H14 V14 H2 Z M5.5,6.5 H10.5 V4.5 C10.5,3.1 9.4,2 8,2 C6.6,2 5.5,3.1 5.5,4.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="UnlockedGeometry">M1,6.5 H8.5 V4.5 C8.5,2 10.3,0 12,0 C13.7,0 15.5,2 15.5,4.5 V6.5 H13.5 V4.5 C13.5,3.1 12.8,2 12,2 C11.2,2 10.5,3.1 10.5,4.5 V6.5 H11 V14 H1 Z</StreamGeometry>
     <StreamGeometry x:Key="PriorityGeometry">M3,1 H5 V15 H3 Z M5,1 H13 L11,4.5 L13,8 H5 Z</StreamGeometry>
     <StreamGeometry x:Key="TrackedGeometry">M3,1 H13 V15 L8,11 L3,15 Z</StreamGeometry>
     <StreamGeometry x:Key="BackburnerGeometry">M3,2 H7 V14 H3 Z M9,2 H13 V14 H9 Z</StreamGeometry>
