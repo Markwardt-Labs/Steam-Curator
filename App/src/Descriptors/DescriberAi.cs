@@ -159,7 +159,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
             provider,
             new
             {
-                Task = "A player wrote what they liked and disliked about a game. Turn it into marks, one for each thing they name. Give the Id of the descriptor in the tree that says it, or zero and a new descriptor if none does. "
+                Task = "A player listed what they liked and disliked about a game, one aspect to a line. Turn it into marks, one for each thing they name. Give the Id of the descriptor in the tree that says it, or zero and a new descriptor if none does. "
                     + "A new descriptor is of content (what a game contains) or, where the player speaks of how well or badly the game does something, a judgment (IsJudgment), named for the quality itself, such as Tedious Item Hunting. "
                     + "Its definition is one sentence that another game could be checked against. Liked says whether this player likes it. Make no marks for what the player did not say.",
                 Tree = tree.Descriptors.Select(x => new { x.Id, x.Name, x.Definition, IsJudgment = x.Kind == DescriptorKind.Judgment }),

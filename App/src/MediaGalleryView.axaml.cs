@@ -81,5 +81,5 @@ internal sealed partial class MediaGalleryView : UserControl
     }
 
     private bool UsesArrows(object? source)
-        => source is Visual visual && visual.GetSelfAndVisualAncestors().Any(x => x is Slider or TextBox or MenuItem);
+        => source is Visual visual && visual.GetSelfAndVisualAncestors().Any(x => x is Slider or TextBox or MenuItem or AppraisalView);
 }

@@ -204,6 +204,9 @@ internal interface IGameEntry : INotifyPropertyChanged
     /// <summary>Gets the command that shows the game's information screen.</summary>
     IRelayCommand OpenCommand { get; }
 
+    /// <summary>Gets the command that opens the box where the user appraises the game and writes about it.</summary>
+    IRelayCommand OpenAppraisalCommand { get; }
+
     /// <summary>Gets the command that plays the game if it is installed, and installs it if not.</summary>
     IAsyncRelayCommand LaunchCommand { get; }
 
@@ -234,6 +237,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
         ToggleDismissCommand = new AsyncRelayCommand(() => actions.ToggleDismissed(this), () => CanEdit && CanTrack);
         ToggleExpelCommand = new AsyncRelayCommand(() => actions.ToggleExpelled(this), () => CanEdit && CanTrack);
         OpenCommand = new RelayCommand(() => actions.Open(this));
+        OpenAppraisalCommand = new RelayCommand(() => actions.OpenAppraisal(this), () => CanAppraise);
         LaunchCommand = new AsyncRelayCommand(() => actions.Steam(this, IsInstalled ? SteamAction.Play : SteamAction.Install), () => CanLaunch);
         SteamCommand = new AsyncRelayCommand<SteamAction>(action => actions.Steam(this, action), _ => CanUseSteam);
         AppraiseCommand = new AsyncRelayCommand<Appraisal?>(appraisal => actions.Appraise(this, appraisal), _ => CanAppraise);
@@ -467,6 +471,9 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
     public IRelayCommand OpenCommand { get; }
 
     /// <inheritdoc />
+    public IRelayCommand OpenAppraisalCommand { get; }
+
+    /// <inheritdoc />
     public IAsyncRelayCommand LaunchCommand { get; }
 
     /// <inheritdoc />
@@ -564,6 +571,7 @@ internal sealed partial class GameEntry : ObservableObject, IGameEntry
 
     private void NotifyCommands()
     {
+        OpenAppraisalCommand.NotifyCanExecuteChanged();
         TrackCommand.NotifyCanExecuteChanged();
         ToggleTrackCommand.NotifyCanExecuteChanged();
         ToggleDismissCommand.NotifyCanExecuteChanged();

@@ -194,26 +194,184 @@ public sealed class DescriptorViewTests
     }
 
     [AvaloniaFact]
-    public void TheDetailsScreenKeepsWhatTheUserWritesOfAGame()
+    public void EnterGoesOnToANewAspectAndEveryOneIsSavedAsItIsTyped()
+    {
+        Open();
+
+        AppraisalView box = Appraise("Alpha");
+
+        Assert.True(box.IsEffectivelyVisible);
+        Assert.Equal("Alpha", box.FindControl<TextBlock>("GameTitle")!.Text);
+        Assert.True(Assert.Single(Aspects(box, "LikedSection")).IsFocused);
+
+        Type("The ghosts");
+        Assert.Equal("The ghosts", test.Descriptors.Note(1)!.Liked);
+        Press(PhysicalKey.Enter);
+        Assert.Equal(2, Aspects(box, "LikedSection").Count);
+        Assert.True(Aspects(box, "LikedSection")[1].IsFocused);
+        Press(PhysicalKey.Enter);
+        Assert.Equal(2, Aspects(box, "LikedSection").Count);
+        Type("The dark");
+        Aspects(box, "DislikedSection")[0].Focus();
+        Type("The traps");
+
+        Assert.Equal(("The ghosts\nThe dark", "The traps"), (test.Descriptors.Note(1)!.Liked, test.Descriptors.Note(1)!.Disliked));
+        Assert.Equal("Saved. It is read once describing is allowed under Taste.", box.FindControl<TextBlock>("NoteStatus")!.Text);
+
+        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+
+        Assert.Null(library.Appraising);
+        Assert.False(box.IsEffectivelyVisible);
+
+        box = Appraise("Alpha");
+
+        Assert.Equal(["The ghosts", "The dark"], Aspects(box, "LikedSection").Select(x => x.Text));
+        Assert.Equal(["The traps"], Aspects(box, "DislikedSection").Select(x => x.Text));
+        Assert.True(Aspects(box, "LikedSection")[1].IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void AspectsAreEditedAndDeleted()
+    {
+        Open();
+        AppraisalView box = Appraise("Alpha");
+        Type("One");
+        Press(PhysicalKey.Enter);
+        Type("Two");
+        Press(PhysicalKey.Enter);
+
+        // Backspace in an empty aspect deletes it and goes back to the one before.
+        Press(PhysicalKey.Backspace);
+
+        Assert.Equal(2, Aspects(box, "LikedSection").Count);
+        Assert.True(Aspects(box, "LikedSection")[1].IsFocused);
+        Press(PhysicalKey.Backspace);
+        Assert.Equal("One\nTw", test.Descriptors.Note(1)!.Liked);
+
+        Click(box.FindControl<NoteSectionView>("LikedSection")!.GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("delete")));
+
+        Assert.Equal(["Tw"], Aspects(box, "LikedSection").Select(x => x.Text));
+        Assert.Equal("Tw", test.Descriptors.Note(1)!.Liked);
+
+        Click(box.FindControl<NoteSectionView>("LikedSection")!.FindControl<Button>("AddButton")!);
+        Type("Three");
+
+        Assert.Equal("Tw\nThree", test.Descriptors.Note(1)!.Liked);
+
+        Click(box.FindControl<NoteSectionView>("LikedSection")!.GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("delete")));
+        Click(box.FindControl<NoteSectionView>("LikedSection")!.GetVisualDescendants().OfType<Button>().First(x => x.Classes.Contains("delete")));
+
+        Assert.Null(test.Descriptors.Note(1));
+        Assert.Empty(Assert.Single(Aspects(box, "LikedSection")).Text ?? string.Empty);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatWasTypedIsKeptHoweverTheBoxIsLeft(bool escape)
+    {
+        Open();
+        Appraise("Alpha");
+        Type("The ghosts");
+
+        if (escape)
+        {
+            Press(PhysicalKey.Escape);
+        }
+        else
+        {
+            library.ShowSettingsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Null(library.Appraising);
+        Assert.Equal("The ghosts", test.Descriptors.Note(1)!.Liked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheInformationScreenHasNoNotes()
     {
         Open();
         library.Games.Single(x => x.Name == "Alpha").OpenCommand.Execute(null);
         DetailsView details = Show().FindControl<DetailsView>("DetailsPage")!;
 
-        Button save = details.FindControl<Button>("SaveNotesButton")!;
-        Assert.False(save.IsEffectivelyEnabled);
-        details.FindControl<TextBox>("LikedBox")!.Text = "The ghosts";
-        Dispatcher.UIThread.RunJobs();
-        Click(save);
+        Assert.True(details.IsEffectivelyVisible);
+        Assert.DoesNotContain(details.GetVisualDescendants().OfType<TextBlock>(), x => x.Text is "WHAT YOU LIKED" or "WHAT YOU DISLIKED");
+        window.Close();
+    }
 
-        Assert.Equal("The ghosts", test.Descriptors.Note(1)!.Liked);
-        Assert.Equal("Saved. It is read once describing is allowed under Taste.", details.FindControl<TextBlock>("NoteStatus")!.Text);
-        Assert.False(save.IsEffectivelyEnabled);
+    [AvaloniaFact]
+    public void NoNoteCanBeWrittenWhileTheNotesAreUnreadThoughTheGameCanBeAppraised()
+    {
+        test.DescriptorStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidDataException("Damaged."));
+        Open();
 
-        details.FindControl<TextBox>("DislikedBox")!.Text = "The traps";
-        library.CloseDetailsCommand.Execute(null);
+        AppraisalView box = Appraise("Alpha");
 
-        Assert.Equal("The traps", test.Descriptors.Note(1)!.Disliked);
+        Assert.False(Aspects(box, "LikedSection").Single().IsEffectivelyEnabled);
+        Assert.True(box.FindControl<Button>("LoveChoice")!.IsEffectivelyEnabled);
+        Assert.True(box.FindControl<Button>("CloseAppraisalButton")!.IsFocused);
+        Press(PhysicalKey.Escape);
+        Assert.Null(library.Appraising);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheBoxShowsTheGameAndItsAppraisalsAboveWhatWasLikedAndDisliked()
+    {
+        Open();
+
+        AppraisalView box = Appraise("Alpha");
+
+        double Top(Control control)
+            => control.TranslatePoint(default, window)!.Value.Y;
+        Image banner = box.FindControl<Image>("BannerImage")!;
+        TextBlock title = box.FindControl<TextBlock>("GameTitle")!;
+        UniformGrid choices = box.FindControl<UniformGrid>("Choices")!;
+        NoteSectionView liked = box.FindControl<NoteSectionView>("LikedSection")!;
+        NoteSectionView disliked = box.FindControl<NoteSectionView>("DislikedSection")!;
+        Assert.True(Top(banner) < Top(title) && Top(title) < Top(choices) && Top(choices) < Top(liked));
+        Assert.Equal(Top(liked), Top(disliked));
+        Assert.True(liked.TranslatePoint(new(liked.Bounds.Width, 0), window)!.Value.X < disliked.TranslatePoint(default, window)!.Value.X);
+        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate"], choices.Children.OfType<Button>()
+            .Select(x => x.GetVisualDescendants().OfType<TextBlock>().Single().Text));
+        Assert.All(choices.Children.OfType<Button>(), x => Assert.Single(x.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>()));
+
+        Button love = box.FindControl<Button>("LoveChoice")!;
+        Click(love);
+
+        Assert.Equal(Appraisal.Love, library.Games.Single(x => x.Name == "Alpha").Appraisal);
+        Assert.Contains("active", love.Classes);
+        Assert.NotNull(library.Appraising);
+
+        Click(love);
+
+        Assert.Null(library.Games.Single(x => x.Name == "Alpha").Appraisal);
+        Assert.DoesNotContain("active", love.Classes);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheAppraisalButtonOfTheInformationScreenOpensTheSameBox()
+    {
+        Open();
+        library.Games.Single(x => x.Name == "Alpha").OpenCommand.Execute(null);
+        Button appraise = Show().FindControl<DetailsView>("DetailsPage")!.FindControl<AppraisalButton>("DetailsAppraisal")!.FindControl<Button>("Choose")!;
+
+        Click(appraise);
+        AppraisalView box = Show().FindControl<AppraisalView>("AppraisalPage")!;
+
+        Assert.True(box.IsEffectivelyVisible);
+        Click(box.FindControl<Button>("FavoriteChoice")!);
+        Assert.Equal("Favorite", appraise.Content);
+
+        Click(box.FindControl<Button>("CloseAppraisalButton")!);
+
+        Assert.False(box.IsEffectivelyVisible);
+        Assert.NotNull(library.Details);
         window.Close();
     }
 
@@ -268,6 +426,38 @@ public sealed class DescriptorViewTests
     {
         Dispatcher.UIThread.RunJobs();
         return window.FindControl<LibraryView>("Lists")!;
+    }
+
+    private AppraisalView Appraise(string game)
+    {
+        Button poster = Show().FindControl<CardPageView>("ListPage")!.GetVisualDescendants().OfType<Button>()
+            .Single(x => x.Name == "PosterButton" && x.DataContext is IGameCard card && card.Entry.Name == game);
+        Point center = poster.TranslatePoint(new(poster.Bounds.Width / 2, 40), window)!.Value;
+        window.MouseDown(center, MouseButton.Right);
+        window.MouseUp(center, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(poster.GetVisualAncestors().OfType<Border>().First(x => x.Name == "Card").ContextFlyout);
+        MenuItem item = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Appraise");
+        Assert.True(item.IsEffectivelyEnabled);
+        item.Command!.Execute(item.CommandParameter);
+        menu.Hide();
+        return Show().FindControl<AppraisalView>("AppraisalPage")!;
+    }
+
+    private List<TextBox> Aspects(AppraisalView box, string section)
+        => box.FindControl<NoteSectionView>(section)!.GetVisualDescendants().OfType<TextBox>().ToList();
+
+    private void Type(string text)
+    {
+        window.KeyTextInput(text);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Press(PhysicalKey key)
+    {
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private DescriptorScreenView Screen()

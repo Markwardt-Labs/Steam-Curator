@@ -45,14 +45,12 @@ public sealed class RecommendationViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(owned.ContextFlyout);
         Assert.True(menu.IsOpen);
         MenuItem appraise = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Appraise"));
-        appraise.IsSubMenuOpen = true;
-        Dispatcher.UIThread.RunJobs();
-        MenuItem favorite = appraise.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
-        Assert.NotNull(favorite.Command);
-        Assert.Equal(Appraisal.Favorite, favorite.CommandParameter);
-        favorite.Command.Execute(favorite.CommandParameter);
+        appraise.Command!.Execute(appraise.CommandParameter);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
+        AppraisalView box = Lists().FindControl<AppraisalView>("AppraisalPage")!;
+        Click(box.FindControl<Button>("FavoriteChoice")!);
+        Click(box.FindControl<Button>("CloseAppraisalButton")!);
 
         test.AppraisalStore.Verify(x => x.Set("user", 1, Appraisal.Favorite, It.IsAny<CancellationToken>()));
 
@@ -105,11 +103,9 @@ public sealed class RecommendationViewTests
 
         Button appraise = details.FindControl<AppraisalButton>("DetailsAppraisal")!.FindControl<Button>("Choose")!;
         Click(appraise);
-        MenuFlyout menu = Assert.IsType<MenuFlyout>(appraise.Flyout);
-        Assert.True(menu.IsOpen);
-        MenuItem favorite = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Favorite"));
-        favorite.Command!.Execute(favorite.CommandParameter);
-        menu.Hide();
+        AppraisalView box = Lists().FindControl<AppraisalView>("AppraisalPage")!;
+        Click(box.FindControl<Button>("FavoriteChoice")!);
+        Click(box.FindControl<Button>("CloseAppraisalButton")!);
         Button track = details.FindControl<TrackingButton>("DetailsTracking")!.FindControl<Button>("Choose")!;
         Click(track);
         MenuFlyout levels = Assert.IsType<MenuFlyout>(track.Flyout);

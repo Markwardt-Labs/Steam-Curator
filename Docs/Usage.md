@@ -49,7 +49,7 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track, dismiss or tag the game, right click its card, or focus the card and
-press the Menu key: the menu has `Appraise` and `Tag`, then `Prioritize`, `Track` and `Backburn`, then `Dismiss` and `Expel`, each group set apart.
+press the Menu key: the menu starts with `Play` or `Install` and `Steam`, where they apply, and `Appraise`; then `Tag`; then `Prioritize`, `Track` and `Backburn`; then `Dismiss` and `Expel`, each group set apart.
 Choosing one the game already has, marked with a tick, takes it away. The information screen has buttons to appraise and track, the tracking one holding the same last two groups.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
@@ -318,9 +318,16 @@ writing your own are left to Steam. Steam may show anonymous readers reviews up 
 
 ## Appraisals
 
-Use `Appraise` in a game's card menu, or the appraisal button on its information screen, to mark it
-`Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No Appraisal` removes the mark. Any game can be appraised,
-owned or not.
+Choose `Appraise` in a game's card menu, or press the appraisal button on its information screen. A box opens with the
+game's banner and name, the appraisals `Favorite`, `Love`, `Like`, `Dislike` and `Hate` to choose among, and under them
+two lists, `What You Liked` and `What You Disliked`. Choosing the appraisal the game has, which is lit, takes it away.
+Any game can be appraised, owned or not.
+
+Write one aspect to a line. Enter goes on to a new one, Backspace in an empty one or `×` deletes it, and `+ Add Aspect`
+adds one. Everything is saved as you go; `Close` or Escape closes the box. Once a descriptor tree is set up (see
+below), the AI turns what you wrote into descriptors, shown in the box, which raise or lower games that have them. It
+may also add judgments, such as tedious item hunting, which are rated from reviews. It reads them after the box is
+closed.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
@@ -514,10 +521,6 @@ the same way.
 
 A `+` under `Descriptors` lists only described games that have it, and `−` hides those that do.
 
-On a game's `Overview`, write `What You Liked` and `What You Disliked` and press `Save Notes`. The AI turns them into
-descriptors, shown below, which raise or lower games that have them. It may also add judgments, such as tedious item
-hunting, which are rated from reviews.
-
 ## Tracking
 
 `Prioritize`, `Track` and `Backburn` in a card's menu, or in the tracking button on the information screen, say a game is one you are interested in,
@@ -535,7 +538,7 @@ A change that moves a game in the order, such as appraising or tracking it under
 moves its card to the new place right away, even if the game no longer passes the filters. When the games come from
 the store, an appraised or tracked game moves up among your own games at the top.
 
-A tracked game's card shows a mark in its corner, and the `Appraise` and `Tag` submenus and the tracking and dismissing choices tick what the game has.
+A tracked game's card shows a mark in its corner, and the `Tag` submenu and the tracking and dismissing choices tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
 Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No Appraisal` leaves tracking as it

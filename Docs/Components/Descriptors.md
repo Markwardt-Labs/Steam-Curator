@@ -36,6 +36,9 @@ Ten games are asked about per request, two requests at a time. A game is describ
 it is part of new results, or when the user redescribes, and then only for descriptors that are new or redefined.
 "Not checked" is stored apart from "does not have it".
 
+A note is saved as it is written but not read while its box is open, so that the AI is not asked about half a sentence.
+One written back to what it was keeps what had been made of it.
+
 Judgments (how well a game does something) come only from the user's notes or requests, take several reviews to rate,
 are only asked of games the user is looking at, and stay `Unknown` when nothing read says either way. They never
 match a seed, which is about content.

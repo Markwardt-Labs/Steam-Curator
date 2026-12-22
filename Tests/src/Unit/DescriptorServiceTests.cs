@@ -257,6 +257,54 @@ public sealed class DescriptorServiceTests
     }
 
     [Fact]
+    public async Task ANoteBeingWrittenIsSavedButNotReadUntilItIsReleased()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        test.Ai.Setup(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new() { DescriptorId = 1, IsLiked = true }]);
+        await test.Open();
+        List<uint> told = [];
+        Service.Described += told.AddRange;
+
+        Service.Hold(1);
+        await Service.Write(1, "Blo", "", TestContext.Current.CancellationToken);
+        await Service.Write(1, "Blood", "", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Blood", Service.Note(1)!.Liked);
+        Assert.False(Service.Note(1)!.IsRead);
+        Assert.Empty(told);
+        test.Store.Verify(x => x.SaveNote("user", It.Is<GameNote>(note => note.Liked == "Blood"), It.IsAny<CancellationToken>()));
+        test.Ai.Verify(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        Service.Release(1);
+
+        Assert.True(Service.Note(1)!.IsRead);
+        Assert.Equal(1u, told[0]);
+        test.Ai.Verify(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.Is<GameNote>(note => note.Liked == "Blood"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ANoteWrittenBackToWhatItWasIsNotReadAgain()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore"),
+            Settings = new() { IsAllowed = true },
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }] }]
+        };
+        await test.Open();
+
+        Service.Hold(1);
+        await Service.Write(1, "Bloody", "", TestContext.Current.CancellationToken);
+        await Service.Write(1, "Blood", "", TestContext.Current.CancellationToken);
+        Service.Release(1);
+
+        Assert.True(Service.Note(1)!.IsRead);
+        Assert.Equal(1, Assert.Single(Service.Note(1)!.Marks).DescriptorId);
+        test.Ai.Verify(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task PickedSeedsAddToTheTreeOnceAndBeforeGamesAreDescribed()
     {
         test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = false } };

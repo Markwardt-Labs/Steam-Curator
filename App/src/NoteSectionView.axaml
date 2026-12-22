@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.NoteSectionView"
+             x:ClassModifier="internal"
+             x:DataType="app:INoteSection">
+  <StackPanel Spacing="6">
+    <TextBlock Name="SectionHeading" Classes="label" Text="{Binding Heading}" />
+    <ItemsControl Name="AspectList" ItemsSource="{Binding Aspects}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="app:INoteAspect">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBox AutomationProperties.Name="Aspect" PlaceholderText="Aspect" TextWrapping="Wrap" Text="{Binding Text}" />
+            <!-- Not a tab stop, so that Tab goes from one aspect to the next. -->
+            <Button Grid.Column="1" Classes="link delete" Content="×" FontSize="16" VerticalAlignment="Center" IsTabStop="False"
+                    ToolTip.Tip="Delete" AutomationProperties.Name="Delete" Click="Delete" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Name="AddButton" Classes="link" Content="+ Add Aspect" HorizontalAlignment="Left" Click="Add" />
+  </StackPanel>
+</UserControl>

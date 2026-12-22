@@ -100,6 +100,10 @@
         <app:SettingsView x:Name="SettingsPage" />
       </Panel>
 
+      <Panel IsVisible="{Binding Appraising, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <app:AppraisalView x:Name="AppraisalPage" DataContext="{Binding Appraising}" />
+      </Panel>
+
       <Panel IsVisible="{Binding Prompt, Converter={x:Static ObjectConverters.IsNotNull}}">
         <app:ViewPromptView x:Name="Prompt" DataContext="{Binding Prompt}" />
       </Panel>

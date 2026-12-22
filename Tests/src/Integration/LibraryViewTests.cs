@@ -1172,30 +1172,36 @@ public sealed class LibraryViewTests
         Assert.Equal(["Appraise", "Tag", "Prioritize", "Track", "Backburn", "Dismiss", "Expel"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
         Assert.Equal(
-            ["Appraise", "Tag", "-", "Prioritize", "Track", "Backburn", "-", "Dismiss", "Expel"],
+            ["Appraise", "-", "Tag", "-", "Prioritize", "Track", "Backburn", "-", "Dismiss", "Expel"],
             menu.Items.OfType<Control>().Where(x => x.IsVisible).Select(x => x is Separator ? "-" : (string)((MenuItem)x).Header!));
         List<MenuItem> marked = [.. items.Skip(2)];
         List<string?> Ticked()
             => [.. marked.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => (string?)x.Header)];
 
-        List<MenuItem> appraisals = OpenSubmenu(items[0]);
-        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No Appraisal"], appraisals.Select(x => x.Header));
-        Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
+        IGameEntry game = library.Games.Single();
+        void Appraise(Appraisal appraisal)
+        {
+            Choose(items[0]);
+            library.Appraising!.ChooseCommand.Execute(appraisal);
+            library.Appraising.CloseCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         Assert.Equal(["Backburn"], Ticked());
         Choose(items[2]);
         test.TrackedStore.Verify(x => x.Set("user", 2, Tracking.Priority, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(["Prioritize"], Ticked());
-        Choose(appraisals[1]);
+        Appraise(Appraisal.Love);
 
         // Appraising a tracked game untracks it.
         test.AppraisalStore.Verify(x => x.Set("user", 2, Appraisal.Love, It.IsAny<CancellationToken>()));
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()));
         Assert.Empty(Ticked());
 
-        // Only the appraisal the game has is ticked, and an appraised game can be dismissed.
-        Assert.Equal(["Love"], appraisals.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => x.Header));
-        Choose(appraisals[5]);
-        Assert.DoesNotContain(appraisals, x => x.Icon is TextBlock { IsVisible: true });
+        // Choosing the appraisal the game has takes it away.
+        Assert.Equal(Appraisal.Love, game.Appraisal);
+        Appraise(Appraisal.Love);
+        Assert.Null(game.Appraisal);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         Choose(items[5]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
@@ -1226,7 +1232,7 @@ public sealed class LibraryViewTests
         Choose(items[6]);
         Assert.Empty(Ticked());
         Assert.Empty(test.Expelled);
-        Choose(appraisals[4]);
+        Appraise(Appraisal.Hate);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();
         window.Close();

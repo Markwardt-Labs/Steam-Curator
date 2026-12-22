@@ -104,6 +104,16 @@ internal interface IDescriptorService
     /// <returns>A task that completes when it is kept.</returns>
     Task Write(uint appId, string liked, string disliked, CancellationToken cancellation = default);
 
+    /// <summary>
+    /// Keeps the note of a game from the AI while it is being written. Writes are still saved, and are told of once it is released.
+    /// </summary>
+    /// <param name="appId">The game.</param>
+    void Hold(uint appId);
+
+    /// <summary>Lets the note of a held game be read, and tells of what was written of it.</summary>
+    /// <param name="appId">The game.</param>
+    void Release(uint appId);
+
     /// <summary>Reads how the store listed described games when they were read to be described.</summary>
     /// <param name="appIds">The games.</param>
     /// <param name="cancellation">Abandons the read.</param>
@@ -180,6 +190,9 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private readonly Dictionary<string, IReadOnlyList<uint>> expansions = [];
     private readonly HashSet<string> expanding = [];
     private readonly HashSet<uint> reading = [];
+
+    // Games whose notes are being written, each with the note as it was before.
+    private readonly Dictionary<uint, GameNote?> held = [];
     private int jobs;
     private long order;
     private string? account;
@@ -275,6 +288,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         order = 0;
         descriptions.Clear();
         notes.Clear();
+        held.Clear();
         queue.Clear();
         Abandon();
         Changed?.Invoke();
@@ -384,7 +398,10 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             return;
         }
 
-        GameNote note = new() { AppId = appId, Liked = liked, Disliked = disliked };
+        // Written back to what it was before it was held, it keeps what was made of it and need not be read again.
+        GameNote note = held.GetValueOrDefault(appId) is GameNote before && before.Liked == liked && before.Disliked == disliked
+            ? before
+            : new() { AppId = appId, Liked = liked, Disliked = disliked };
         if (note.IsEmpty)
         {
             notes.Remove(appId);
@@ -394,10 +411,29 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             notes[appId] = note;
         }
 
-        Changed?.Invoke();
-        Described?.Invoke([appId]);
+        if (!held.ContainsKey(appId))
+        {
+            Changed?.Invoke();
+            Described?.Invoke([appId]);
+        }
+
         await store.SaveNote(current, note, cancellation);
         Pump();
+    }
+
+    /// <inheritdoc />
+    public void Hold(uint appId)
+        => held.TryAdd(appId, notes.GetValueOrDefault(appId));
+
+    /// <inheritdoc />
+    public void Release(uint appId)
+    {
+        if (held.Remove(appId))
+        {
+            Changed?.Invoke();
+            Described?.Invoke([appId]);
+            Pump();
+        }
     }
 
     /// <inheritdoc />
@@ -603,7 +639,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
             return null;
         }
 
-        if (notes.Values.FirstOrDefault(x => !x.IsRead && !reading.Contains(x.AppId)) is GameNote note)
+        if (notes.Values.FirstOrDefault(x => !x.IsRead && !reading.Contains(x.AppId) && !held.ContainsKey(x.AppId)) is GameNote note)
         {
             reading.Add(note.AppId);
             return (current, cancellation) => ReadNote(current, note, cancellation);

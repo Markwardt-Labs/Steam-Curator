@@ -679,6 +679,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="White" />
   </Style>
+  <!-- The appraisals to choose among, each with its own drawing. -->
+  <Style Selector="Button.choice">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="4,8" />
+  </Style>
+  <Style Selector="Button.choice.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#3D6C8D" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
   <Style Selector="Button.chip">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="6,4" />

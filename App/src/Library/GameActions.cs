@@ -43,6 +43,10 @@ internal interface IGameActions
     /// <returns>A task that completes when the change has been made or has failed.</returns>
     Task ToggleExpelled(IGameEntry entry);
 
+    /// <summary>Opens the box where the user appraises the game and writes what they liked and disliked about it.</summary>
+    /// <param name="entry">The game.</param>
+    void OpenAppraisal(IGameEntry entry);
+
     /// <summary>Gets what the game's menu of custom tags offers: each tag, to give or take away, and making a new one.</summary>
     /// <param name="entry">The game.</param>
     /// <returns>The items.</returns>

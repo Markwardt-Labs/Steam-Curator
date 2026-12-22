@@ -66,6 +66,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the open information screen, or null when a list is shown.</summary>
     IGameDetails? Details { get; }
 
+    /// <summary>Gets the box where the user appraises a game and writes about it, or null while it is not open.</summary>
+    IAppraisalEditor? Appraising { get; }
+
     /// <summary>Gets the screen where descriptors are set up, or null while it is not open.</summary>
     IDescriptorScreen? Taste { get; }
 
@@ -143,6 +146,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
     private readonly IDescriptorService descriptors;
+    private readonly ICardCache cardCache;
+    private readonly IImageLoader cardImages;
     private readonly int evidenceLimit = 500;
     private readonly int evidenceOtherLimit = 200;
     private readonly int evidenceTagCount = 8;
@@ -243,6 +248,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.databases = databases;
         this.descriptors = descriptors;
         this.videos = videos;
+        this.cardCache = cardCache;
+        this.cardImages = cardImages;
         this.searchDelay = searchDelay;
         this.installInterval = installInterval;
         this.purchaseRetries = purchaseRetries ?? [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(45)];
@@ -448,6 +455,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IFilterViews Views { get; }
 
     /// <inheritdoc />
+    [ObservableProperty]
+    public partial IAppraisalEditor? Appraising { get; private set; }
+
+    /// <inheritdoc />
     public bool IsBrowsing => Details is null && Taste is null && !IsSettingsShown;
 
     /// <inheritdoc />
@@ -566,6 +577,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         lifetime = new();
         RefreshCommand.Cancel();
         search.Cancel();
+        DismissAppraisal();
         CloseDetails();
         CloseTaste();
         IsSettingsShown = false;
@@ -1055,7 +1067,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details.Cancel();
         details = new();
         IGameDetails? previous = Details;
-        Details = new GameDetails(entry, store, images, Tags, videos, country, ExpectPurchase, new NoteEditor(descriptors, entry.AppId));
+        Details = new GameDetails(entry, store, images, Tags, videos, country, ExpectPurchase);
         _ = Want([entry.AppId], QueuePriority.Opened);
         if (OpensOnDetails)
         {
@@ -1064,6 +1076,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
         previous?.Close();
         _ = Details.Load(details.Token);
+    }
+
+    /// <inheritdoc />
+    void IGameActions.OpenAppraisal(IGameEntry entry)
+    {
+        DismissAppraisal();
+        Appraising = new AppraisalEditor(descriptors, entry, cancellation => LoadBanner(entry.AppId, cancellation), CloseAppraisal);
+        _ = Want([entry.AppId], QueuePriority.Opened);
     }
 
     /// <inheritdoc />
@@ -1978,6 +1998,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         Views.Dismiss();
         TagEditor.Dismiss();
+        DismissAppraisal();
         CloseDetails();
         CloseTaste();
         IsSettingsShown = false;
@@ -2474,6 +2495,37 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         RetryText = text;
         CanRetry = true;
+    }
+
+    // A save can end after another game's box has taken the place of the one that asked.
+    private void CloseAppraisal(IAppraisalEditor closing)
+    {
+        if (Appraising == closing)
+        {
+            DismissAppraisal();
+        }
+    }
+
+    private void DismissAppraisal()
+    {
+        IAppraisalEditor? closing = Appraising;
+        Appraising = null;
+        closing?.Close();
+    }
+
+    // The banner the game's card shows, asking the store only where no card of it has been kept.
+    private async Task<Bitmap?> LoadBanner(uint appId, CancellationToken cancellation = default)
+    {
+        try
+        {
+            IReadOnlyDictionary<uint, StoreGameDetails> kept = await cardCache.Load([appId], cancellation);
+            StoreGameDetails? found = kept.GetValueOrDefault(appId) ?? await store.GetDetails(appId, country, cancellation);
+            return (found?.HeaderUrl ?? found?.BannerUrl) is string url ? await cardImages.Load(url, cancellation) : null;
+        }
+        catch (SteamStoreException)
+        {
+            return null;
+        }
     }
 
     private void CloseDetails()
