@@ -31,8 +31,9 @@
             <MenuFlyout Placement="BottomEdgeAlignedRight">
               <MenuItem Header="Refresh" InputGesture="F5" Command="{Binding Library.RefreshCommand}" />
               <MenuItem Name="OpensOnDetailsItem" Header="Open Games On Details" ToggleType="CheckBox" IsChecked="{Binding Library.OpensOnDetails, Mode=TwoWay}" />
+              <MenuItem Name="TasteItem" Header="Taste" Command="{Binding Library.ShowTasteCommand}" />
               <Separator />
-              <MenuItem Header="Sign out" Command="{Binding SignOutCommand}" />
+              <MenuItem Header="Sign Out" Command="{Binding SignOutCommand}" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>

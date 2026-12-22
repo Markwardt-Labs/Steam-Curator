@@ -621,6 +621,49 @@ public sealed class RecommendationsTests
         Assert.False(recommendations.IsStale);
     }
 
+    // On the dispatcher, as in the app, where the describing that runs at once never does so on two threads.
+    [AvaloniaFact]
+    public async Task SuggestionsAreShownAtOnceAndReorderedByDescriptorsOnlyWhenAskedTo()
+    {
+        TaskCompletionSource<bool> answers = new();
+        test.Described = new()
+        {
+            Tree = new DescriptorTree().Apply([new() { Kind = TreeChangeKind.Add, Name = "Ghosts", Definition = "Has ghosts.", Category = "Creatures" }]).Tree,
+            Settings = new() { IsAllowed = true }
+        };
+        test.Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .Returns(async (PromptProvider _, IReadOnlyList<Descriptor> asked, IReadOnlyList<GameDossier> games, CancellationToken _) =>
+            {
+                await answers.Task;
+                return games.Select(game => new GameReading
+                {
+                    AppId = game.Game.AppId,
+                    Levels = asked.ToDictionary(x => x.Id, _ => game.Game.AppId is 1 or 129 ? DescriptorLevel.Core : DescriptorLevel.Absent)
+                }).ToList();
+            });
+        await Open();
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+
+        Assert.True(recommendations.IsDescribing);
+        Assert.StartsWith("Describing 0 of ", recommendations.DescribingText, StringComparison.Ordinal);
+        Assert.False(recommendations.CanUpdateOrder);
+        uint first = recommendations.Page.Cards[0].Entry.AppId;
+        Assert.NotEqual(129u, first);
+
+        answers.SetResult(true);
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+
+        Assert.False(recommendations.IsDescribing);
+        Assert.True(recommendations.CanUpdateOrder);
+        Assert.Equal(first, recommendations.Page.Cards[0].Entry.AppId);
+
+        recommendations.UpdateOrderCommand.Execute(null);
+
+        Assert.Equal(129u, recommendations.Page.Cards[0].Entry.AppId);
+        Assert.False(recommendations.CanUpdateOrder);
+    }
+
     private Task Open()
     {
         test.Resumes(test.SignIn(new OwnedGame { AppId = 4, Name = "Owned one" }));

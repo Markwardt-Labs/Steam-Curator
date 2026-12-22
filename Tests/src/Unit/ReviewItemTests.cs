@@ -61,12 +61,12 @@ public sealed class ReviewItemTests
         using ReviewItem item = Create(Review(new string('a', length) + new string('\n', lines) + "end"));
 
         Assert.True(item.IsLong);
-        Assert.Equal("Show more", item.ExpandText);
+        Assert.Equal("Show More", item.ExpandText);
         Assert.True(double.IsFinite(item.BodyHeight));
 
         item.ExpandCommand.Execute(null);
 
-        Assert.Equal("Show less", item.ExpandText);
+        Assert.Equal("Show Less", item.ExpandText);
         Assert.Equal(double.PositiveInfinity, item.BodyHeight);
     }
 

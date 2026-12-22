@@ -17,6 +17,7 @@ global using Avalonia.Media;
 global using Avalonia.Media.Imaging;
 global using Avalonia.Threading;
 global using Avalonia.VisualTree;
+global using Markwardt.LiveAi;
 global using Markwardt.SteamCurator;
 global using Markwardt.SteamCurator.Tests;
 global using Microsoft.Data.Sqlite;

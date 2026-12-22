@@ -1,0 +1,206 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class DescriptorServiceTests
+{
+    private readonly TestDescribing test = new();
+
+    private DescriptorService Service => test.Service;
+
+    [Fact]
+    public async Task GamesWaitUntilDescribingIsAllowed()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        await test.Open();
+
+        await Want(QueuePriority.Library, 1, 2);
+
+        Assert.Equal(2, Service.WaitingCount);
+        Assert.Empty(test.Asked);
+
+        await Service.Configure(Service.Settings with { IsAllowed = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, Service.WaitingCount);
+        Assert.Equal<uint>([1, 2], Assert.Single(test.Asked).Games);
+        Assert.Equal(1, Service.Descriptions[1].Strength(1));
+        test.Store.Verify(x => x.Dequeue("user", It.Is<IReadOnlyList<uint>>(ids => ids.Count == 2), It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task ATreeIsMadeBeforeAnythingIsDescribed()
+    {
+        await test.Open();
+
+        await Want(QueuePriority.Results, 1);
+
+        Assert.Equal(["Gore", "Puzzles"], Service.Tree.Descriptors.Select(x => x.Name));
+        Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
+    }
+
+    [Fact]
+    public async Task JudgmentsAreOnlyAskedOfGamesTheUserIsLookingAt()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore").Apply([test.Add("Tedious") with { DescriptorKind = DescriptorKind.Judgment }]).Tree,
+            Settings = new() { IsAllowed = true }
+        };
+        await test.Open();
+
+        await Want(QueuePriority.Library, 1);
+        await Want(QueuePriority.Results, 2);
+        await Want(QueuePriority.Results, 1);
+
+        Assert.Equal([[1], [1, 2], [2]], test.Asked.Select(x => x.Descriptors));
+    }
+
+    [Fact]
+    public async Task AGameTheAiWillNotDescribeGetsNoDescriptorsAndIsNotAskedAboutAgain()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = false } };
+        test.Ai.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.Is<IReadOnlyList<GameDossier>>(games => games.Any(g => g.Game.AppId == 2)), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AiRefusedException("No."));
+        await test.Open();
+        await Want(QueuePriority.Library, 1, 2, 3);
+
+        await Service.Configure(new() { IsAllowed = true }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, Service.WaitingCount);
+        Assert.NotNull(Service.Descriptions[2].RefusedAt);
+        Assert.Empty(Service.Descriptions[2].Present());
+        Assert.Equal([1], Service.Descriptions[1].Present());
+        Assert.Equal([1], Service.Descriptions[3].Present());
+
+        await Want(QueuePriority.Results, 2);
+
+        Assert.Equal(0, Service.WaitingCount);
+    }
+
+    [Fact]
+    public async Task ReachingTheLimitKeepsGamesWaiting()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        test.Ai.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AiUnavailableException("Limit reached.", test.Clock.Now.AddHours(1)));
+        await test.Open();
+
+        await Want(QueuePriority.Library, 1);
+        await Want(QueuePriority.Library, 2);
+
+        Assert.Equal("Limit reached.", Service.Problem);
+        Assert.Equal(2, Service.WaitingCount);
+        Assert.False(Service.IsRunning);
+        test.Ai.Verify(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()), Times.Once);
+        Service.Close();
+    }
+
+    [Fact]
+    public async Task RedescribingOnlyAsksAboutWhatIsNew()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        await test.Open();
+        await Want(QueuePriority.Library, 1);
+        IReadOnlyList<TreeChange> changes = [test.Add("Ghosts")];
+
+        Assert.Equal(1, Service.Affected(changes));
+        await Service.Accept(changes, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Service.OutdatedCount);
+        Assert.Single(test.Asked);
+
+        await Service.Redescribe(TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, Service.OutdatedCount);
+        Assert.Equal([2], test.Asked[1].Descriptors);
+        Assert.Equal([1, 2], Service.Descriptions[1].Present().Order());
+    }
+
+    [Fact]
+    public async Task TheLastChangeToTheTreeCanBeUndoneWithoutReusingNumbers()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        await test.Open();
+
+        await Service.Accept([test.Add("Ghosts")], TestContext.Current.CancellationToken);
+        Assert.True(Service.CanUndo);
+        await Service.Undo(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Gore"], Service.Tree.Descriptors.Select(x => x.Name));
+        Assert.Equal(3, Service.Tree.NextId);
+        Assert.False(Service.CanUndo);
+    }
+
+    [Fact]
+    public async Task MergingMovesWhatGamesHadToTheDescriptorThatStays()
+    {
+        test.State = new()
+        {
+            Tree = test.Tree("Gore", "Blood"),
+            Descriptions = [new() { AppId = 1, Ratings = new Dictionary<int, DescriptorRating> { [1] = new(DescriptorLevel.Absent, 1), [2] = new(DescriptorLevel.Core, 1) } }],
+            Notes = [new() { AppId = 1, Liked = "Blood", IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = true }] }]
+        };
+        await test.Open();
+
+        await Service.Accept([new() { Kind = TreeChangeKind.Merge, Id = 2, IntoId = 1 }], TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, Service.Descriptions[1].Strength(1));
+        Assert.Equal(1, Assert.Single(Service.Note(1)!.Marks).DescriptorId);
+    }
+
+    [Fact]
+    public async Task ANoteBecomesMarksWithNewDescriptorsWhereNoneSaysIt()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = true } };
+        test.Ai.Setup(x => x.ReadNote(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<GameDossier>(), It.IsAny<GameNote>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new() { DescriptorId = 1, IsLiked = true }, new() { IsLiked = false, Added = test.Add("Tedium") }]);
+        await test.Open();
+
+        await Service.Write(1, " The blood ", "Grinding", TestContext.Current.CancellationToken);
+
+        GameNote note = Service.Note(1)!;
+        Assert.True(note.IsRead);
+        Assert.Equal("The blood", note.Liked);
+        Assert.Equal([(1, true), (2, false)], note.Marks.Select(x => (x.DescriptorId, x.IsLiked)));
+        Assert.Equal("Tedium", Service.Tree.Find(2)!.Name);
+
+        await Service.Write(1, "", " ", TestContext.Current.CancellationToken);
+
+        Assert.Null(Service.Note(1));
+    }
+
+    [Fact]
+    public async Task PickedSeedsAddToTheTreeOnceAndBeforeGamesAreDescribed()
+    {
+        test.State = new() { Tree = test.Tree("Gore"), Settings = new() { IsAllowed = false } };
+        test.Ai.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([test.Add("Ghosts")]);
+        await test.Open();
+
+        Service.Expand([2, 1]);
+        await Want(QueuePriority.Results, 3);
+        Assert.True(Service.IsExpanding([1, 2]));
+        await Service.Configure(new() { IsAllowed = true }, TestContext.Current.CancellationToken);
+        Service.Expand([1, 2]);
+
+        Assert.False(Service.IsExpanding([1, 2]));
+        Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
+        test.Ai.Verify(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClosingForgetsTheAccount()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        await test.Open();
+        await Want(QueuePriority.Library, 1);
+
+        Service.Close();
+        await Want(QueuePriority.Library, 2);
+
+        Assert.False(Service.IsOpen);
+        Assert.Empty(Service.Tree.Descriptors);
+        Assert.Equal(0, Service.WaitingCount);
+    }
+
+    private Task Want(QueuePriority priority, params uint[] appIds)
+        => Service.Want(appIds, priority, TestContext.Current.CancellationToken);
+}

@@ -206,6 +206,12 @@ again finishes it.
 Unlike the list of games, recommendations do not follow every filter change: one search asks the store about up to 22
 games, which are kept for a few days, so it runs when the user asks and earlier results are marked as out of date.
 
+## AI through the user's subscription
+
+Descriptors are found by the Claude or Codex command line tools under the user's own sign in, rather than an API key:
+there is nothing to set up or secure, and the cost is bounded by the subscription, so the app tracks no usage. It is
+off until the user allows it, and everything works without it.
+
 ## Card actions in a menu
 
 Cards carry no buttons, only what describes the game and the icon of its appraisal, and their actions are in a

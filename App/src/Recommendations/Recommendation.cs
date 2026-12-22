@@ -11,4 +11,10 @@ internal sealed record Recommendation
 
     /// <summary>Gets whether the game was also found for having tags the user likes.</summary>
     public bool IsFromTags { get; init; }
+
+    /// <summary>Gets how likely the user is to enjoy it, going by everything but its descriptors, by which the suggestions are ordered.</summary>
+    public double Score { get; init; }
+
+    /// <summary>Gets whether it was found only by its descriptors.</summary>
+    public bool IsFromDescriptors { get; init; }
 }

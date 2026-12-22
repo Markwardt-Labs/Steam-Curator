@@ -17,4 +17,16 @@ internal sealed record RecommendationResult
 
     /// <summary>Gets what went wrong for some of those games, or null if nothing did.</summary>
     public string? Problem { get; init; }
+
+    /// <summary>Gets the games drawn from.</summary>
+    public IReadOnlyList<uint> Seeds { get; init; } = [];
+
+    /// <summary>Gets the store tags of each seed.</summary>
+    public IReadOnlyList<IReadOnlyList<int>> SeedTags { get; init; } = [];
+
+    /// <summary>Gets what the user appraised games.</summary>
+    public IReadOnlyDictionary<uint, Appraisal> Appraisals { get; init; } = new Dictionary<uint, Appraisal>();
+
+    /// <summary>Gets those of the games drawn from that the user added by hand.</summary>
+    public IReadOnlyList<uint> PickedSeeds { get; init; } = [];
 }

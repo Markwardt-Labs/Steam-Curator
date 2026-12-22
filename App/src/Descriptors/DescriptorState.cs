@@ -1,0 +1,26 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>Everything saved of the descriptors, but for what was read of games, which is only read when wanted.</summary>
+internal sealed record DescriptorState
+{
+    /// <summary>Gets the tree of descriptors.</summary>
+    public DescriptorTree Tree { get; init; } = new();
+
+    /// <summary>Gets the tree as it was before the last change the user accepted, or null if there is none to return to.</summary>
+    public DescriptorTree? Previous { get; init; }
+
+    /// <summary>Gets how the user has set describing.</summary>
+    public DescribingSettings Settings { get; init; } = new();
+
+    /// <summary>Gets what games were found to be like.</summary>
+    public IReadOnlyList<GameDescription> Descriptions { get; init; } = [];
+
+    /// <summary>Gets what the user wrote of games.</summary>
+    public IReadOnlyList<GameNote> Notes { get; init; } = [];
+
+    /// <summary>Gets the games waiting to be described.</summary>
+    public IReadOnlyList<QueuedGame> Queue { get; init; } = [];
+
+    /// <summary>Gets the sets of picked seeds the tree has already been added to for.</summary>
+    public IReadOnlyList<string> ExpandedSeeds { get; init; } = [];
+}

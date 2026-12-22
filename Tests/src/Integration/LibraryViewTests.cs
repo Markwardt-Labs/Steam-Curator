@@ -168,9 +168,9 @@ public sealed class LibraryViewTests
         Assert.All(gamesOnly, x => Assert.False(x.IsEffectivelyVisible));
         Assert.True(filters.IsEffectivelyVisible);
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
-        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection"], sections.Select(x => x.Name));
+        Assert.Equal(["TypeSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "TagSection", "DescriptorSection"], sections.Select(x => x.Name));
         Assert.All(sections, x => Assert.False(x.IsExpanded));
-        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "DISCOUNT", "TAGS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
+        Assert.Equal(["TYPE", "RATING", "REVIEW COUNT", "RELEASE DATE", "PRICE", "DISCOUNT", "TAGS", "DESCRIPTORS"], filters.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label")).Select(x => x.Text));
         Expand(filters, "TypeSection");
         Expand(filters, "TagSection");
         ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
@@ -219,7 +219,7 @@ public sealed class LibraryViewTests
         MenuFlyout menu = Assert.IsType<MenuFlyout>(account.Flyout);
         Assert.True(menu.IsOpen);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Refresh", "Open Games On Details", "Sign out"], items.Select(x => x.Header));
+        Assert.Equal(["Refresh", "Open Games On Details", "Taste", "Sign Out"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsEffectivelyEnabled));
         Assert.Equal(MenuItemToggleType.CheckBox, items[1].ToggleType);
         Assert.False(items[1].IsChecked);
@@ -228,7 +228,7 @@ public sealed class LibraryViewTests
         Choose(items[0]);
         Assert.Equal(["Beta"], library.Games.Select(x => x.Name));
 
-        Choose(items[2]);
+        Choose(items[3]);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
         Assert.False(((IMainViewModel)window.DataContext!).IsSignedIn);
@@ -342,8 +342,8 @@ public sealed class LibraryViewTests
         FilterPanelView filters = Find<FilterPanelView>("Filters");
         List<Expander> sections = filters.GetVisualDescendants().OfType<Expander>().ToList();
 
-        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "CustomTagSection", "TagSection"], sections.Select(x => x.Name));
-        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
+        Assert.Equal(["SortSection", "StatusSection", "TrackingSection", "TypeSection", "AppraisalSection", "RatingSection", "ReviewCountSection", "ReleaseSection", "PriceSection", "DiscountSection", "CustomTagSection", "TagSection", "DescriptorSection"], sections.Select(x => x.Name));
+        Assert.Equal([false, true, false, false, false, false, false, false, false, false, false, false, false], sections.Select(x => x.IsExpanded));
         Assert.Equal(0, filters.FindControl<ListBox>("TagList")!.Bounds.Height);
 
         library.Release.Choose(new() { Period = ReleasePeriod.Upcoming });
@@ -1122,7 +1122,7 @@ public sealed class LibraryViewTests
             => [.. marked.Where(x => x.Icon is TextBlock { IsVisible: true }).Select(x => (string?)x.Header)];
 
         List<MenuItem> appraisals = OpenSubmenu(items[0]);
-        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No appraisal"], appraisals.Select(x => x.Header));
+        Assert.Equal(["Favorite", "Love", "Like", "Dislike", "Hate", "No Appraisal"], appraisals.Select(x => x.Header));
         Assert.All(appraisals, x => Assert.True(x.IsEffectivelyVisible && x.IsEffectivelyEnabled));
         Assert.Equal(["Backburn"], Ticked());
         Choose(items[2]);

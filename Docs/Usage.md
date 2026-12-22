@@ -10,12 +10,12 @@ searched for in the background, while anything is.
 ## Signing in
 
 Start the app, enter your Steam account name (not your profile name or email address) and password, and
-press `Sign in`.
+press `Sign In`.
 
 ## Steam Guard
 
-- Mobile authenticator: choose `Approve in app` and confirm in the Steam Mobile App, or choose
-  `Enter a code` and type the code it shows.
+- Mobile authenticator: choose `Approve in App` and confirm in the Steam Mobile App, or choose
+  `Enter a Code` and type the code it shows.
 - Email: type the code Steam sends you.
 
 `Cancel` abandons the sign in at any point.
@@ -23,13 +23,13 @@ press `Sign in`.
 ## Staying signed in
 
 After a successful sign in, the app goes straight to the games each time it starts, with no password or Steam
-Guard prompt, and signs in to Steam behind them. `Sign out`, in the menu under your account name, ends this and
+Guard prompt, and signs in to Steam behind them. `Sign Out`, in the menu under your account name, ends this and
 deletes the saved sign in. The rest of what the app has saved about your games stays on this machine.
 
 If signing in fails, for example because you are offline, your games as last read stay available with the reason;
 choose `Refresh` from that menu or press F5 to try again. If Steam no longer accepts the saved sign in, for example because it expired or
 you revoked it, the app deletes it and asks you to sign in again. Should signing out fail to delete it,
-`Continue as <account>` and `Forget saved sign in` are offered.
+`Continue as <account>` and `Forget Saved Sign In` are offered.
 
 What is saved is a sign in token, not your password. Anyone who obtains it can use your account, so do not
 copy or share it. It is kept in:
@@ -117,7 +117,7 @@ Where the games come from the store, it does the ordering:
 - `Release Date` lists released games only, unless `Upcoming` is chosen.
 - `Rating` leaves `Upcoming` games soonest first, since they have no reviews.
 - `Alphabetical` leaves out the games the store gives no name.
-- Combined with a release date range, `Rating` and `Alphabetical` may need many presses of `Search further`, as may
+- Combined with a release date range, `Rating` and `Alphabetical` may need many presses of `Search Further`, as may
   `Release Date` with a range that ended long ago.
 
 ## Type badges
@@ -175,6 +175,7 @@ what is chosen in it even while closed. Those below `Sort` filter:
 | `Discount` | Smallest and largest percentage off | `20%+`, `40%+`, `60%+`, `80%+` |
 | `Custom Tags` | Your own tags to require or hide | |
 | `Tags` | Store tags to require or hide | |
+| `Descriptors` | Descriptors to require or hide | |
 
 - Press `+` beside a type, tag or custom tag to show only games that have it, or `−` to hide games that have it: a
   game must have all the `+` ones and none of the `−` ones. `Find A Tag` narrows the tags offered.
@@ -196,14 +197,14 @@ what is chosen in it even while closed. Those below `Sort` filter:
 `Search By Name`, above the sections, narrows the games further. The recommendation screen has a sidebar of its
 own instead.
 
-Unless `Status` or `Custom Tags` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
+Unless `Status`, `Custom Tags` or `Descriptors` has a `+`, or `Appraisal` is set, the games are searched on the store, which is
 read further as you scroll down. Also:
 
 - Without a sort, a release date range starting within the last three months, `This Week` and `This Month` among
   them, lists the newest first, and `Upcoming` the soonest first.
 - The store cannot exclude types and does not know what is yours, so a `−` type, status or custom tag is applied
   by the app, as are `Rating`, `Review Count`, `Release Date`, `Price` and `Discount`.
-- If filters leave very few games, the app stops after a number of store requests and offers `Search further`.
+- If filters leave very few games, the app stops after a number of store requests and offers `Search Further`.
   A highest rating, a high lowest price or an old date range can need many presses, and pressing it again and
   again can make Steam ask you to wait.
 
@@ -245,7 +246,7 @@ read, the app says why and disables the dropdown and buttons.
 
 Click a game's card to open its information screen, which fills the window's width. A bar along the top, which stays
 in place as the page scrolls, holds `Back` to your place in the grid, the title and rating, and the buttons
-`Appraise`, `Track` and `Open store page`. Under the bar are two tabs, and every game's screen opens on `Overview`,
+`Appraise`, `Track` and `Open Store Page`. Under the bar are two tabs, and every game's screen opens on `Overview`,
 at the top, unless `Open Games On Details` is checked in the menu under your account name, when it opens on `Details`.
 The choice is kept for the account, and changing it leaves a screen already open as it is. Switching tabs returns to the top.
 
@@ -305,7 +306,7 @@ all time.
 
 `‹` and `›` below a column turn its page and `«` returns to the first. The columns turn separately. Pages can
 only be gone through in turn, and their number is an estimate. Long reviews are cut short until you press
-`Show more`. Hover a spoiler to read it.
+`Show More`. Hover a spoiler to read it.
 
 Steam does not give reviewers' names here: `View on Steam` opens the review in your browser, which shows who wrote
 it. Only links to Steam's own sites can be followed from a review's text. Reviews are read only; voting on them and
@@ -314,7 +315,7 @@ writing your own are left to Steam. Steam may show anonymous readers reviews up 
 ## Appraisals
 
 Use `Appraise` in a game's card menu, or the appraisal button on its information screen, to mark it
-`Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No appraisal` removes the mark. Any game can be appraised,
+`Favorite`, `Love`, `Like`, `Dislike` or `Hate`. `No Appraisal` removes the mark. Any game can be appraised,
 owned or not.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
@@ -343,8 +344,8 @@ outline while Steam has an update waiting, running or paused; point at it to rea
 Your appraisal decides whether a game is ignored on your Steam account:
 
 - Appraising it `Dislike` or `Hate` ignores it.
-- Appraising it `Like` or higher, or removing a `Dislike` or `Hate` with `No appraisal`, stops ignoring it.
-- A game you dismissed stays dismissed and ignored whatever you appraise it, `No appraisal` included. `No appraisal` on
+- Appraising it `Like` or higher, or removing a `Dislike` or `Hate` with `No Appraisal`, stops ignoring it.
+- A game you dismissed stays dismissed and ignored whatever you appraise it, `No Appraisal` included. `No Appraisal` on
   a game without an appraisal changes nothing.
 - If Steam cannot be changed at that moment, the appraisal is kept and a message says so. Choose it again later.
 - Only what you do in the app counts. Appraisals already saved, and games ignored elsewhere, are left as they are
@@ -402,8 +403,12 @@ you are likeliest to enjoy first, each naming the games it is similar to or that
 loading as you scroll, as with the games. Press `Recommend` again
 to return to the games.
 
-- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount` and
-  `Tags`, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
+Once descriptors are set up (see below), the suggestions show at once and their games are described meanwhile, up to
+the first 300. A bar above them says how far that has got, and `Update Order` then puts them in the order the
+descriptors give. Cards placed by descriptors alone say `Matches by descriptors`.
+
+- The sidebar holds `Seeds` and `Taste` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`,
+  `Tags` and `Descriptors`, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
   the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
   here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
 - `Type` and `Tags` apply to both sides: only your appraised games that pass them are compared against, and only games
@@ -429,7 +434,8 @@ to return to the games.
 - Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
 - Reviews count against a game when they are below 70% positive, the more the lower, and for it above 70%, the more the
   higher, up to about a half more at 100%. The more reviews there are, the more they count. Few reviews count for
-  little, and none for nothing.
+  little, and none for nothing. Below 40% positive a game drops away sharply.
+- A game whose tags, especially its rarer ones, are like those of the games in the set ranks higher.
 - The first suggestions are spread out: when many in a row are most like the same game, the next ones from others come sooner.
 - The games similar to one of yours are kept for three days, so a new run only asks the store about games not read since.
 - Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
@@ -470,6 +476,31 @@ heading says `Learned`, or how many tags are pinned, such as `2 Liked, 1 Dislike
   `Pinned` lists them, each with `✕`, and `Unpin All` appears once any is pinned.
 - Pinning, like the filters, says the results are old. Pins and what was learned are cleared on sign out, and are not saved.
 
+## Descriptors
+
+Descriptors are fine-grained things games contain, much more specific than store tags, which an AI finds by reading
+about each game. Recommendations are ordered by them, and games can be filtered by them. This needs the
+[Claude Code](https://claude.com/claude-code) or Codex command line tool, installed and signed in on this computer.
+
+Choose `Taste` from the menu under your account name:
+
+- `AI` chooses `Claude` or `Codex`. Describing spends that subscription.
+- `Allow Describing` is off to begin with. While it is on, games are described in the background: the current
+  suggestions first, then a game you open, then your library, then others shown. Turned off, what is running finishes
+  and the rest waits. Waiting games are kept when the app closes, and it pauses at your subscription's limit.
+- `Create Tree` or `Update Tree` asks for changes to the tree of descriptors, going by your appraisals, dismissals,
+  tracked games and notes, and by anything you write in the box. The changes are listed with `Accept` and `Cancel`,
+  and `Undo Last Change` takes the last accepted ones back. A tree is also made by itself when there is none and games
+  are waiting.
+- `Redescribe` appears when described games have not been checked against the current tree, and checks them for only
+  what is new or redefined.
+
+A `+` under `Descriptors` lists only described games that have it, and `−` hides those that do.
+
+On a game's `Overview`, write `What You Liked` and `What You Disliked` and press `Save Notes`. The AI turns them into
+descriptors, shown below, which raise or lower games that have them. It may also add judgments, such as tedious item
+hunting, which are rated from reviews.
+
 ## Tracking
 
 `Prioritize`, `Track` and `Backburn` in a card's menu, or in the tracking button on the information screen, say a game is one you are interested in,
@@ -490,7 +521,7 @@ the store, an appraised or tracked game moves up among your own games at the top
 A tracked game's card shows a mark in its corner, and the `Appraise` and `Tag` submenus and the tracking and dismissing choices tick what the game has.
 
 Appraising a tracked game, with any appraisal, untracks it, taking it off the wishlist if you do not own it. If
-Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No appraisal` leaves tracking as it
+Steam refuses, the appraisal is kept, the game stays tracked and a message says so. `No Appraisal` leaves tracking as it
 is.
 
 If Steam refuses the wishlist change, the game keeps the tracking it had and a message says so. The choice and
@@ -519,8 +550,8 @@ which country your account is in.
 
 ## Saved data
 
-The app keeps one database for each account, holding your appraisals, tracked games, custom tags and views, your games, wishlist and
-ignored games as last read, and what cards you have seen showed, pictures included. It holds no password or token.
+The app keeps one database for each account, holding your appraisals, tracked games, custom tags and views, your notes
+and descriptors, your games, wishlist and ignored games as last read, and what cards you have seen showed, pictures included. It holds no password or token.
 
 - Linux: `~/.local/share/SteamCurator/accounts/account-<name>.db`, readable only by your user
 - Windows: `%LOCALAPPDATA%\SteamCurator\accounts\account-<name>.db`

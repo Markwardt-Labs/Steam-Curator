@@ -23,6 +23,7 @@ internal sealed partial class App : Application
             SteamStore store = new(web);
             PictureDecoder decoder = new();
             AccountDatabases databases = new(folder);
+            DescriptorService descriptors = CreateDescriptors(folder, databases, store);
             EarlierFiles earlier = new(folder);
             LibraryViewModel lists = new(
                 library,
@@ -43,6 +44,7 @@ internal sealed partial class App : Application
                 databases,
                 new CardCache(databases),
                 new ImageLoader(web, decoder, new PictureCache(databases)),
+                descriptors,
                 TimeSpan.FromMilliseconds(600),
                 TimeSpan.FromSeconds(5));
             MainViewModel viewModel = new(library, new SteamGuardPrompt(new UiDispatcher()), new SessionStore(folder), lists);
@@ -63,6 +65,28 @@ internal sealed partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private DescriptorService CreateDescriptors(string folder, IAccountDatabases databases, ISteamStore store)
+    {
+        // Describing only ever runs on the user's own subscription: the AI tools would bill an API key instead if they saw one.
+        foreach (string name in new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY" })
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+
+        string ai = Path.Combine(folder, "ai");
+
+        // One folder for every request, as the AI tools keep something of each folder they are run in.
+        string workspace = Path.Combine(ai, "workspace");
+        Directory.CreateDirectory(workspace);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(ai, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        DescriptorStore kept = new(databases);
+        return new(kept, new DossierReader(store, kept, TimeProvider.System), new DescriberAi(new Prompter(ai), workspace), TimeProvider.System);
     }
 
     private HttpClient CreateClient(SocketsHttpHandler handler)

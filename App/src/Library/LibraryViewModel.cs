@@ -66,6 +66,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the open information screen, or null when a list is shown.</summary>
     IGameDetails? Details { get; }
 
+    /// <summary>Gets the screen where descriptors are set up, or null while it is not open.</summary>
+    IDescriptorScreen? Taste { get; }
+
     /// <summary>Gets the views that keep sets of filters.</summary>
     IFilterViews Views { get; }
 
@@ -96,6 +99,9 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     /// <summary>Gets the command that returns from an information screen to the list.</summary>
     IRelayCommand CloseDetailsCommand { get; }
 
+    /// <summary>Gets the command that opens the screen where descriptors are set up.</summary>
+    IRelayCommand ShowTasteCommand { get; }
+
     /// <summary>Starts showing an account: what was last read of it at once, then what Steam answers as it arrives.</summary>
     /// <param name="session">The session, used to read from Steam.</param>
     /// <returns>A task that completes when the lists are loaded.</returns>
@@ -124,6 +130,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly IPreferenceStore preferenceStore;
     private readonly ILibraryCache cache;
     private readonly IAccountDatabases databases;
+    private readonly IDescriptorService descriptors;
+    private readonly int evidenceLimit = 150;
+    private readonly int evidenceOtherLimit = 40;
+    private readonly int evidenceTagCount = 6;
 
     // One save at a time, so that an older picture of the lists never lands on a newer one.
     private readonly SemaphoreSlim saving = new(1, 1);
@@ -199,10 +209,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="databases">The accounts' databases, told which one is in use.</param>
     /// <param name="cardCache">Keeps what cards show between runs.</param>
     /// <param name="cardImages">Downloads the pictures of cards.</param>
+    /// <param name="descriptors">Describes games by the descriptors of the AI.</param>
     /// <param name="searchDelay">How long a changed filter must rest before all games are searched again.</param>
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
     /// <param name="purchaseRetries">How long to wait before each further look for a purchase that has not shown yet, five, fifteen and forty five seconds by default.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ICustomTagStore customTagStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null)
     {
         this.library = library;
         this.store = store;
@@ -216,6 +227,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         this.links = links;
         this.cache = cache;
         this.databases = databases;
+        this.descriptors = descriptors;
         this.videos = videos;
         this.searchDelay = searchDelay;
         this.installInterval = installInterval;
@@ -230,6 +242,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CustomTags = new CustomTagFilter(TagEditor);
         CustomTags.Changed += Apply;
         TagEditor.Changed += ShowCustomTags;
+        Descriptors = new TagFilter();
+        Descriptors.Changed += Apply;
+        descriptors.Changed += OnDescriptorsChanged;
+        descriptors.Described += OnDescribed;
+        descriptors.Evidence = GatherEvidence;
         Traits = new TraitFilter();
         Traits.Changed += Apply;
         Appraisals = new AppraisalFilter();
@@ -259,7 +276,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         };
         Page.Rows.EndReached += More;
         CloseDetailsCommand = new RelayCommand(CloseDetails);
-        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache);
+        ShowTasteCommand = new RelayCommand(ShowTaste);
+        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors);
         Recommendations.PropertyChanged += OnRecommending;
         Recommendations.Filters.Changed += CountFilters;
         Views = new FilterViews(this, viewStore);
@@ -298,6 +316,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public ITagFilter Tags { get; }
+
+    /// <inheritdoc />
+    public ITagFilter Descriptors { get; }
 
     /// <inheritdoc />
     public ICustomTags TagEditor { get; }
@@ -388,7 +409,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public ICardPage Page { get; }
 
     /// <inheritdoc />
-    public string? Status => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus;
+    public string? Status => SearchStatus ?? (Recommendations.IsSearching ? Recommendations.Status : null) ?? RefreshStatus ?? DescribingStatus;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -411,7 +432,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IFilterViews Views { get; }
 
     /// <inheritdoc />
-    public bool IsBrowsing => Details is null;
+    public bool IsBrowsing => Details is null && Taste is null;
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBrowsing))]
+    public partial IDescriptorScreen? Taste { get; private set; }
 
     /// <inheritdoc />
     public Task Searching { get; private set; } = Task.CompletedTask;
@@ -434,6 +460,9 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <inheritdoc />
     public IRelayCommand CloseDetailsCommand { get; }
 
+    /// <inheritdoc />
+    public IRelayCommand ShowTasteCommand { get; }
+
     // Kept apart so that a search ending does not hide that a refresh is still under way, and the other way round.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status))]
@@ -445,16 +474,20 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private bool IsEditable => web is not null && areListsLoaded;
 
+    private string? DescribingStatus => !descriptors.IsRunning ? null
+        : descriptors.WaitingCount == 0 ? "Describing games..."
+        : string.Create(CultureInfo.InvariantCulture, $"Describing games, {descriptors.WaitingCount:N0} waiting...");
+
     // What belongs to the account and appraisals are only known here, so games asked for by them are listed from what this
     // machine has. Everything else is searched for in the store.
-    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0;
+    private bool IsSearched => List == GameList.All && Ownership.Included == GameOwnership.None && !Appraisals.IsActive && CustomTags.Included.Count == 0 && Descriptors.Included.Count == 0;
 
     // The store knows nothing of appraisals, tracking, playtime or what is installed, so a search ordered by any of them is led by the games this
     // machine knows them of, ahead of the store's matches.
     private bool IsLed => IsSearched && Sort.Value is GameSort.Appraisal or GameSort.Tracking or GameSort.LastPlayed or GameSort.Playtime or GameSort.Size or GameSort.Discount;
 
     // The filters a view keeps, which are all but the name.
-    private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
+    private int ViewFilterCount => Ownership.ChosenCount + Tags.ChosenCount + Descriptors.ChosenCount + CustomTags.ChosenCount + Traits.ChosenCount
         + new[] { Appraisals.IsActive, Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive, Discount.IsActive }.Count(x => x);
 
     // Only a game in the library has been played, so tracked games would all end up last.
@@ -500,6 +533,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         RefreshCommand.Cancel();
         search.Cancel();
         CloseDetails();
+        CloseTaste();
+        descriptors.Close();
         Page.Reset();
         entries.Clear();
         appraisals.Clear();
@@ -523,6 +558,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Sort.Choose(GameSort.Default);
         Ownership.Reset();
         Tags.Reset();
+        Descriptors.Reset();
         Traits.Reset();
         Appraisals.Reset();
         Rating.Reset();
@@ -984,7 +1020,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         details.Cancel();
         details = new();
         IGameDetails? previous = Details;
-        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails, ExpectPurchase);
+        Details = new GameDetails(entry, store, images, Tags, videos, country, CloseDetails, ExpectPurchase, new NoteEditor(descriptors, entry.AppId));
+        _ = Want([entry.AppId], QueuePriority.Opened);
         if (OpensOnDetails)
         {
             Details.ShowDetailsCommand.Execute(null);
@@ -1185,6 +1222,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             await ReadAppraisals(current, problems, cancellation);
             await ReadTracked(current, problems, cancellation);
             await ReadCache(current, cancellation);
+            await ReadDescriptors(current, problems, cancellation);
             await ReadSteam(current, problems, cancellation);
             await Save(current, cancellation);
         }
@@ -1216,6 +1254,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         isRefreshing = false;
         RefreshStatus = null;
         Sync();
+        _ = Want(entries.Values.Where(x => x.IsOwned || x.IsWishlisted || x.IsTracked || x.Appraisal is not null).Select(x => x.AppId).ToList(), QueuePriority.Library);
 
         // Neither of these may come after the problems are shown, since starting a search clears what is shown.
         AllowSearching();
@@ -1224,6 +1263,141 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             ErrorMessage = string.Join(" ", problems.Distinct());
         }
+    }
+
+    // Read once per account: only this app changes them.
+    private async Task ReadDescriptors(SteamSession current, List<string> problems, CancellationToken cancellation = default)
+    {
+        if (descriptors.IsOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            await descriptors.Open(current.AccountName, country, cancellation);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            problems.Add($"Your game descriptions could not be read. {exception.Message}");
+        }
+    }
+
+    private async Task Want(IReadOnlyList<uint> appIds, QueuePriority priority)
+    {
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            await descriptors.Want(appIds, priority, cancellation);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"Games could not be queued for describing. {exception.Message}";
+        }
+    }
+
+    // What the AI makes its descriptors from.
+    private async Task<TreeEvidence> GatherEvidence(CancellationToken cancellation = default)
+    {
+        IRecommendationHost host = this;
+        IReadOnlyList<IGameEntry> appraised = await host.GetAppraised(cancellation);
+        IEnumerable<(IGameEntry Entry, string Verdict)> judged = appraised.Take(evidenceLimit)
+            .Select(x => (x, x.Appraisal?.ToString() ?? "Unappraised"))
+            .Concat(host.GetDismissed().Take(evidenceOtherLimit).Select(x => (x, x.IsExpelled ? "Expelled" : "Dismissed")))
+            .Concat(host.GetTracked().Where(x => x.Tracking != Tracking.Backburner).Take(evidenceOtherLimit).Select(x => (x, x.Tracking.ToString()!)));
+        return new()
+        {
+            Games = judged
+                .Select(x => (x.Entry.Name, x.Verdict, string.Join(", ", (x.Entry.Info?.TagIds ?? []).Select(Tags.Name).OfType<string>().Take(evidenceTagCount))))
+                .ToList(),
+            Notes = descriptors.Notes.Select(x => (entries.TryGetValue(x.AppId, out IGameEntry? entry) ? entry.Name : $"App {x.AppId}", x.Liked, x.Disliked)).ToList()
+        };
+    }
+
+    private void OnDescriptorsChanged()
+    {
+        List<StoreTag> offered = descriptors.Tree.Descriptors.Select(x => new StoreTag { Id = x.Id, Name = x.Name }).ToList();
+        Descriptors.SetTags(offered);
+        Recommendations.Filters.Descriptors.SetTags(offered);
+        OnPropertyChanged(nameof(Status));
+    }
+
+    private void OnDescribed(IReadOnlyList<uint> appIds)
+    {
+        if (Descriptors.ChosenCount == 0)
+        {
+            return;
+        }
+
+        Sync();
+        if (Descriptors.Included.Count > 0)
+        {
+            _ = ListDescribed();
+        }
+    }
+
+    // A game is only described once it is known of, but need not still be in any list of this machine.
+    private async Task ListDescribed()
+    {
+        uint[] missing = descriptors.Descriptions.Keys
+            .Where(x => !entries.TryGetValue(x, out IGameEntry? entry) || (entry.Info is null && entry.Owned is null))
+            .ToArray();
+        if (missing.Length == 0)
+        {
+            return;
+        }
+
+        CancellationToken cancellation = lifetime.Token;
+        try
+        {
+            IReadOnlyList<StoreGame> games;
+            try
+            {
+                games = await store.GetGames(missing, country, cancellation);
+            }
+            catch (SteamStoreException)
+            {
+                // What was read to describe them is good enough to list them by.
+                games = await descriptors.Listings(missing, cancellation);
+            }
+
+            cancellation.ThrowIfCancellationRequested();
+            foreach (StoreGame game in games)
+            {
+                Entry(game.AppId).Info = game;
+            }
+
+            Sync();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = exception.Message;
+        }
+    }
+
+    private IReadOnlyList<int> DescriptorsOf(uint appId)
+        => descriptors.Descriptions.TryGetValue(appId, out GameDescription? description) ? description.Present() : [];
+
+    private void ShowTaste()
+    {
+        Views.Dismiss();
+        TagEditor.Dismiss();
+        CloseDetails();
+        CloseTaste();
+        Taste = new DescriptorScreen(descriptors, CloseTaste);
+    }
+
+    private void CloseTaste()
+    {
+        IDescriptorScreen? closing = Taste;
+        Taste = null;
+        closing?.Close();
     }
 
     // Read once per account: only this app changes them.
@@ -1745,6 +1919,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         Views.Dismiss();
         TagEditor.Dismiss();
         CloseDetails();
+        CloseTaste();
         if (List == list)
         {
             return;
@@ -1810,6 +1985,11 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         if (session is null)
         {
             return;
+        }
+
+        if (Descriptors.Included.Count > 0)
+        {
+            _ = ListDescribed();
         }
 
         // Results found with other filters or in another order are stale.
@@ -1880,6 +2060,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // Whether a game of this machine passes the filters.
     private bool Passes(IGameEntry entry, string name)
         => entry.Name.Contains(name, StringComparison.CurrentCultureIgnoreCase) && Ownership.Matches(entry.Ownership) && Tags.Matches(entry.Info?.TagIds ?? [])
+            && Descriptors.Matches(DescriptorsOf(entry.AppId))
             && CustomTags.Matches(entry.CustomTags) && Traits.Matches(entry.Info?.Traits ?? GameTraits.None) && PassesAppraisal(entry) && PassesRanges(entry);
 
     private List<IGameEntry> Sorted(IEnumerable<IGameEntry> games)
@@ -1917,6 +2098,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private bool IsMember(IGameEntry entry)
         => Ownership.Included != GameOwnership.None ? Ownership.Matches(entry.Ownership)
             : CustomTags.Included.Count > 0 ? entry.CustomTags.Count > 0
+            : Descriptors.Included.Count > 0 ? descriptors.Descriptions.ContainsKey(entry.AppId)
             : entry.Appraisal is not null;
 
     private bool PassesAppraisal(IGameEntry entry)
@@ -1963,7 +2145,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         return
         [
             .. head,
-            .. (results ?? []).Where(x => !listed.Contains(x) && ((Ownership.Matches(x.Ownership) && CustomTags.Matches(x.CustomTags)) || staying.Contains(x)))
+            .. (results ?? []).Where(x => !listed.Contains(x) && ((Ownership.Matches(x.Ownership) && CustomTags.Matches(x.CustomTags) && Descriptors.Matches(DescriptorsOf(x.AppId))) || staying.Contains(x)))
         ];
     }
 
@@ -1990,6 +2172,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             _ => null
         };
         Page.Show(Games.Take(Page.Rows.Count).Select(x => (x, string.Empty)).ToList(), country, isReplaced);
+        _ = Want(Games.Take(Page.Rows.Count).Select(x => x.AppId).ToList(), QueuePriority.Seen);
     }
 
     // The end of the loaded rows is in sight. Further rows are loaded only once these are full and there is more to fill
@@ -2138,7 +2321,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                     bool isNameless = query.Order == StoreSearchOrder.Name && !info.ContainsKey(appId);
 
                     // The store can repeat a game on a later request when ratings move in between.
-                    if (!isNameless && !results.Contains(entry) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry))
+                    if (!isNameless && !results.Contains(entry) && Descriptors.Matches(DescriptorsOf(appId)) && !Traits.Excludes(entry.Info?.Traits ?? GameTraits.None) && PassesRanges(entry))
                     {
                         results.Add(entry);
                     }
@@ -2151,7 +2334,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
             if (IsShort())
             {
-                OfferRetry(string.Create(CultureInfo.InvariantCulture, $"Search further ({nextStart:N0} of {allTotal:N0} searched)"));
+                OfferRetry(string.Create(CultureInfo.InvariantCulture, $"Search Further ({nextStart:N0} of {allTotal:N0} searched)"));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -2162,7 +2345,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         catch (SteamStoreException exception)
         {
             ErrorMessage = exception.Message;
-            OfferRetry("Try again");
+            OfferRetry("Try Again");
         }
 
         SearchStatus = null;

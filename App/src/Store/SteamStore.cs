@@ -203,7 +203,8 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             include_assets = true,
             include_release = true,
             include_full_description = true,
-            include_screenshots = true
+            include_screenshots = true,
+            include_ratings = true
         };
         List<StoreGameDetails> games = [];
         foreach (uint[] batch in appIds.Chunk(batchSize))
@@ -538,6 +539,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
         {
             Game = ReadGame(item),
             ShortDescription = WebUtility.HtmlDecode(Text(info, "short_description") ?? string.Empty),
+            ContentNote = (Text(Child(item, "game_rating"), "content_survey_notes") ?? string.Empty).Trim(),
             Description = ToPlainText(Text(item, "full_description_bbcode") ?? string.Empty),
             BannerUrl = format is null || banner is null ? null : assetRoot + format.Replace("${FILENAME}", banner),
             HeaderUrl = format is null || Text(assets, "header") is not string header ? null : assetRoot + format.Replace("${FILENAME}", header),

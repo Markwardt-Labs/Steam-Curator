@@ -9,6 +9,9 @@ internal sealed record StoreGameDetails
     /// <summary>Gets the one paragraph summary.</summary>
     public string ShortDescription { get; init; } = string.Empty;
 
+    /// <summary>Gets the developer's own note on the game's mature content, which is only read with the cards.</summary>
+    public string ContentNote { get; init; } = string.Empty;
+
     /// <summary>Gets the full description as plain text.</summary>
     public string Description { get; init; } = string.Empty;
 

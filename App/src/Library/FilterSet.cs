@@ -21,6 +21,12 @@ internal sealed record FilterSet
     /// <summary>Gets the tags games must not have any of.</summary>
     public IReadOnlyList<StoreTag> ExcludedTags { get; init; } = [];
 
+    /// <summary>Gets the descriptors games must all have.</summary>
+    public IReadOnlyList<StoreTag> IncludedDescriptors { get; init; } = [];
+
+    /// <summary>Gets the descriptors games must not have any of.</summary>
+    public IReadOnlyList<StoreTag> ExcludedDescriptors { get; init; } = [];
+
     /// <summary>Gets the ids of the custom tags games must all have.</summary>
     public IReadOnlyList<int> IncludedCustomTags { get; init; } = [];
 
@@ -53,20 +59,20 @@ internal sealed record FilterSet
 
     /// <summary>Gets whether nothing is filtered or ordered by.</summary>
     public bool IsEmpty => Sort == GameSort.Default && IncludedOwnership == GameOwnership.None && ExcludedOwnership == GameOwnership.None && IncludedTags.Count == 0 && ExcludedTags.Count == 0
-        && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
+        && IncludedDescriptors.Count == 0 && ExcludedDescriptors.Count == 0 && IncludedCustomTags.Count == 0 && ExcludedCustomTags.Count == 0 && IncludedTraits == GameTraits.None && ExcludedTraits == GameTraits.None
         && Appraisals.IsEmpty && Rating.IsEmpty && ReviewCount.IsEmpty && Release.IsEmpty && Price.IsEmpty && Discount.IsEmpty;
 
     /// <summary>Gets whether nothing is missing, as JSON can put a null wherever the types say there is none.</summary>
-    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, ReviewCount: not null, Release: not null, Price: not null, Discount: not null }
-        && IncludedTags.Concat(ExcludedTags).All(x => x is { Name: not null });
+    public bool IsWhole => this is { IncludedTags: not null, ExcludedTags: not null, IncludedDescriptors: not null, ExcludedDescriptors: not null, IncludedCustomTags: not null, ExcludedCustomTags: not null, Appraisals: not null, Rating: not null, ReviewCount: not null, Release: not null, Price: not null, Discount: not null }
+        && IncludedTags.Concat(ExcludedTags).Concat(IncludedDescriptors).Concat(ExcludedDescriptors).All(x => x is { Name: not null });
 
     /// <summary>Takes down what has been chosen of everything a view keeps.</summary>
     /// <param name="choices">What the choices were made in.</param>
     /// <returns>The choices.</returns>
     public static FilterSet From(IViewHost choices)
     {
-        List<StoreTag> Named(IReadOnlyList<int> ids)
-            => ids.Select(x => new StoreTag { Id = x, Name = choices.Tags.Name(x)! }).ToList();
+        List<StoreTag> Named(ITagFilter filter, IReadOnlyList<int> ids)
+            => ids.Select(x => new StoreTag { Id = x, Name = filter.Name(x)! }).ToList();
 
         return new()
         {
@@ -74,8 +80,10 @@ internal sealed record FilterSet
             Sort = choices.Sort.Value,
             IncludedOwnership = choices.Ownership.Included,
             ExcludedOwnership = choices.Ownership.Excluded,
-            IncludedTags = Named(choices.Tags.Included),
-            ExcludedTags = Named(choices.Tags.Excluded),
+            IncludedTags = Named(choices.Tags, choices.Tags.Included),
+            ExcludedTags = Named(choices.Tags, choices.Tags.Excluded),
+            IncludedDescriptors = Named(choices.Descriptors, choices.Descriptors.Included),
+            ExcludedDescriptors = Named(choices.Descriptors, choices.Descriptors.Excluded),
             IncludedCustomTags = choices.CustomTags.Included,
             ExcludedCustomTags = choices.CustomTags.Excluded,
             IncludedTraits = choices.Traits.Included,
@@ -100,6 +108,8 @@ internal sealed record FilterSet
         choices.Ownership.Choose(IncludedOwnership, ExcludedOwnership);
         choices.Tags.Reset();
         choices.Tags.Choose(IncludedTags, ExcludedTags);
+        choices.Descriptors.Reset();
+        choices.Descriptors.Choose(IncludedDescriptors, ExcludedDescriptors);
         choices.CustomTags.Choose(IncludedCustomTags, ExcludedCustomTags);
         choices.Traits.Choose(IncludedTraits, ExcludedTraits);
         choices.Appraisals.Choose(Appraisals);
@@ -123,6 +133,7 @@ internal sealed record FilterSet
         => choices.Sort.Value == Sort && choices.Ownership.Included == IncludedOwnership && choices.Ownership.Excluded == ExcludedOwnership
             && choices.Traits.Included == IncludedTraits && choices.Traits.Excluded == ExcludedTraits
             && Same(choices.Tags.Included, IncludedTags.Select(x => x.Id)) && Same(choices.Tags.Excluded, ExcludedTags.Select(x => x.Id))
+            && Same(choices.Descriptors.Included, IncludedDescriptors.Select(x => x.Id)) && Same(choices.Descriptors.Excluded, ExcludedDescriptors.Select(x => x.Id))
             && Same(choices.CustomTags.Included, IncludedCustomTags.Where(choices.CustomTags.IsKnown))
             && Same(choices.CustomTags.Excluded, ExcludedCustomTags.Where(choices.CustomTags.IsKnown))
             && choices.Appraisals.Value == Appraisals && choices.Rating.Value == Rating && choices.ReviewCount.Value == ReviewCount && choices.Release.Value == Release && choices.Price.Value == Price && choices.Discount.Value == Discount;

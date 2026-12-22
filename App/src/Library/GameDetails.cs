@@ -90,6 +90,9 @@ internal interface IGameDetails : INotifyPropertyChanged
     /// <summary>Tells that the user has gone to the game's store page, so that a purchase there is looked for when they return.</summary>
     void StoreOpened();
 
+    /// <summary>Gets what the user writes of what they liked and disliked, or null where nothing can be written.</summary>
+    INoteEditor? Note { get; }
+
     /// <summary>Gets the command that leaves the screen for the list it was opened from.</summary>
     IRelayCommand BackCommand { get; }
 
@@ -117,13 +120,17 @@ internal interface IGameDetails : INotifyPropertyChanged
 /// <param name="country">The country the store is viewed from.</param>
 /// <param name="back">Leaves the screen.</param>
 /// <param name="storeOpened">Told when the user has gone to the game's store page, where it can be bought.</param>
-internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back, Action<IGameEntry>? storeOpened = null) : ObservableObject, IGameDetails
+/// <param name="note">What the user writes of the game, or null where nothing can be written.</param>
+internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, IImageLoader images, ITagFilter tags, IVideoPlayer videos, string country, Action back, Action<IGameEntry>? storeOpened = null, INoteEditor? note = null) : ObservableObject, IGameDetails
 {
     private IRelayCommand? showOverview;
     private IRelayCommand? showDetails;
 
     /// <inheritdoc />
     public IGameEntry Entry => entry;
+
+    /// <inheritdoc />
+    public INoteEditor? Note => note;
 
     /// <inheritdoc />
     public IRelayCommand BackCommand { get; } = new RelayCommand(back);
@@ -243,6 +250,7 @@ internal sealed partial class GameDetails(IGameEntry entry, ISteamStore store, I
     /// <inheritdoc />
     public void Close()
     {
+        note?.Close();
         Reviews.Dispose();
         IMediaGallery? gallery = Gallery;
         Gallery = null;

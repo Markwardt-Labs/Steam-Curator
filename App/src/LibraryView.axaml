@@ -92,6 +92,10 @@
         <app:DetailsView x:Name="DetailsPage" DataContext="{Binding Details}" />
       </Panel>
 
+      <Panel IsVisible="{Binding Taste, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <app:DescriptorScreenView x:Name="TastePage" DataContext="{Binding Taste}" />
+      </Panel>
+
       <Panel IsVisible="{Binding Prompt, Converter={x:Static ObjectConverters.IsNotNull}}">
         <app:ViewPromptView x:Name="Prompt" DataContext="{Binding Prompt}" />
       </Panel>

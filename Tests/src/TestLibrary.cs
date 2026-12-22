@@ -96,12 +96,36 @@ internal sealed class TestLibrary
         // Down the middle, so that games are drawn from in their order and no score is moved.
         Chance.Setup(x => x.NextDouble()).Returns(0.5);
 
+        DescriptorStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Described);
+        DescriptorStore.Setup(x => x.LoadDossiers("user", It.IsAny<IReadOnlyList<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyList<uint> ids, CancellationToken _) => ids.Where(catalog.ContainsKey).ToDictionary(x => x, x => new GameDossier { Game = catalog[x] }));
+        Dossiers.Setup(x => x.Read("user", It.IsAny<IReadOnlyList<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyList<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).ToDictionary(x => x, x => new GameDossier { Game = catalog[x] }));
+        Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
         // The games are searched for in the store unless a filter says otherwise.
         Found(0);
     }
 
     /// <summary>Gets the mocked sign in.</summary>
     public Mock<ISteamLibrary> Library { get; } = new();
+
+    /// <summary>Gets the mocked file of game descriptions.</summary>
+    public Mock<IDescriptorStore> DescriptorStore { get; } = new();
+
+    /// <summary>Gets or sets what the file of game descriptions holds, which by default is nothing, with describing not allowed.</summary>
+    public DescriptorState Described { get; set; } = new();
+
+    /// <summary>Gets the mocked reading of what games are described from.</summary>
+    public Mock<IDossierReader> Dossiers { get; } = new();
+
+    /// <summary>Gets the mocked AI.</summary>
+    public Mock<IDescriberAi> Describer { get; } = new();
+
+    /// <summary>Gets the descriptors of the view model last created.</summary>
+    public IDescriptorService Descriptors { get; private set; } = null!;
 
     /// <summary>Gets the mocked randomness of recommendations.</summary>
     public Mock<Random> Chance { get; } = new();
@@ -204,7 +228,7 @@ internal sealed class TestLibrary
     /// <param name="installInterval">How often Steam's files are read again, which is hardly ever by default.</param>
     /// <returns>The view model, which searches without delay and looks for a purchase again at once, twice.</returns>
     public LibraryViewModel Create(TimeSpan? installInterval = null)
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero]);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, CustomTagStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero]);
 
     /// <summary>Saves a custom tag as given to some games.</summary>
     /// <param name="id">The tag's number.</param>

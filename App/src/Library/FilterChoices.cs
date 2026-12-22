@@ -12,6 +12,9 @@ internal interface IFilterChoices
     /// <summary>Gets the tag filter.</summary>
     ITagFilter Tags { get; }
 
+    /// <summary>Gets the descriptors games must have or not have.</summary>
+    ITagFilter Descriptors { get; }
+
     /// <summary>Gets the custom tag filter.</summary>
     ICustomTagFilter CustomTags { get; }
 

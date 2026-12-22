@@ -272,6 +272,22 @@
                    ItemTemplate="{StaticResource FilterChoice}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
         </StackPanel>
       </Expander>
+
+      <Expander Name="DescriptorSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="DESCRIPTORS" />
+            <TextBlock Classes="summary" Text="{Binding Descriptors.Summary}" ToolTip.Tip="{Binding Descriptors.Summary}"
+                       IsVisible="{Binding Descriptors.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Expander.Header>
+        <StackPanel Spacing="6">
+          <TextBox Name="DescriptorSearchBox" Classes="filter" AutomationProperties.Name="Find a descriptor" PlaceholderText="Find A Descriptor"
+                   Text="{Binding Descriptors.Search}" />
+          <ListBox Name="DescriptorList" Classes="tags" MaxHeight="340" ItemsSource="{Binding Descriptors.Choices}"
+                   ItemTemplate="{StaticResource FilterChoice}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+        </StackPanel>
+      </Expander>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

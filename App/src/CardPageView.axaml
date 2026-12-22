@@ -17,7 +17,7 @@
   </UserControl.Styles>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Button Name="CardRetryButton" DockPanel.Dock="Right" Content="Try again" Command="{Binding RetryCommand}" Margin="8,0,14,0" />
+      <Button Name="CardRetryButton" DockPanel.Dock="Right" Content="Try Again" Command="{Binding RetryCommand}" Margin="8,0,14,0" />
       <TextBlock Name="CardErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                  VerticalAlignment="Center" />
     </DockPanel>
@@ -86,7 +86,7 @@
                         <TextBlock Text="✓" IsVisible="{Binding Entry.Appraisal, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static app:Appraisal.Hate}}" />
                       </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem Header="No appraisal" Command="{Binding Entry.AppraiseCommand}" />
+                    <MenuItem Header="No Appraisal" Command="{Binding Entry.AppraiseCommand}" />
                   </MenuItem>
                   <MenuItem Header="Tag" ItemsSource="{Binding Entry.CustomTagToggles}" IsEnabled="{Binding Entry.CanTag}">
                     <MenuItem.ItemContainerTheme>

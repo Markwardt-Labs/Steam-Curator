@@ -1,0 +1,83 @@
+# Descriptors
+
+Store tags are too general to tell what a game is after: extreme gore and unease are both `Psychological Horror`.
+Descriptors are a tree of much finer, factual things a game contains, which an AI makes from the user's games and
+checks other games against. They are used on top of the tags, never instead of them.
+
+## Parts
+
+- `DescriptorTree` - the descriptors, under categories. A number is never given to a second descriptor, and a redefined
+  one gets a new revision, so what was found under the old meaning is told apart.
+- `DescriptorService` - the queue, the jobs and what is known of each game. It is used from the UI thread only.
+- `DescriberAi` - the four things asked of the AI: describe games, add what picked seeds share, revise the tree, and
+  read a note.
+- `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
+  most helpful reviews of each kind that say enough, kept for 90 days.
+- `DescriptorRanker` and `DescriptorSuggestions` - the order of recommendations.
+
+## The AI
+
+It runs through the Claude or Codex command line tool and the user's own subscription, at balanced capability and
+medium effort, with no tools allowed. API key variables are cleared from the app's environment, so a tool never bills
+a key instead. Every request is a new conversation in one workspace folder and is deleted afterwards.
+
+Every game is described, adult ones included. No sexual descriptor is assigned to, or made from, sexual content
+involving characters who are or appear to be under 18. A game the AI will not answer about gets no descriptors and
+stays in every list. A refused batch is asked again a game at a time to find which one it was.
+
+## Queue
+
+Games wait in a queue saved with the account: those of the current results first, then an opened one, then the
+library, then anything shown. Nothing runs until `Allow Describing` is on, and turning it off lets running requests
+finish. Reaching the subscription's limit pauses until it resets, and any other failure for a few minutes.
+
+Ten games are asked about per request, two requests at a time. A game is described once; it is only checked again when
+it is part of new results, or when the user redescribes, and then only for descriptors that are new or redefined.
+"Not checked" is stored apart from "does not have it".
+
+Judgments (how well a game does something) come only from the user's notes or requests, take several reviews to rate,
+are only asked of games the user is looking at, and stay `Unknown` when nothing read says either way. They never
+match a seed, which is about content.
+
+## The tree
+
+It is made from appraisals, dismissals, tracked games and notes before the first game is described, and grows with
+what picked seeds share. Other changes are proposed on request and shown for accepting, and the last can be undone.
+A merge carries what games had to the descriptor that stays.
+
+## Order of recommendations
+
+The usual results show at once. Once their games are described, `Update Order` offers the new order. A described game
+only changes places with other described games, so one that is not yet keeps its position. Games described earlier
+that pass the filters can join, when they would place among the first ten.
+
+A score multiplies:
+
+- Match: mostly the share of what the seeds have that the game has, each descriptor weighed by how rare it is and by
+  the square of how many seeds have it, plus the likeness to the two seeds it is closest to.
+- Store tag likeness to the closest seeds, cubed.
+- Taste: how the 25 appraised games most like it were enjoyed, compared with the average. It needs 20 described
+  appraised games.
+- What the notes like and dislike, the reviews, and a little of the usual score.
+
+## How it was chosen
+
+Tested on the author's library with five sets of seeds, four of two picked games and the default draw, with about
+1,100 games described and every candidate scored for how well it gives what the seeds do by an AI that saw no
+descriptors. Of the top 20 of each set, strong matches:
+
+| Order | Strong matches of 100 |
+| --- | --- |
+| Usual recommendations | 10 |
+| With tag likeness to the seeds | 24 |
+| Descriptors | 32 |
+| Descriptors and tag likeness, as used | 38 |
+
+These scores come from a judge that was not shown store tags either. Settings held up when each seed set was left out
+of tuning in turn. Describing the first 300 candidates found clearly more strong matches than the first 120. Searching
+the store by the tags the seeds share was tried as a further source of candidates and dropped, as it added few good
+games and pushed out better ones.
+
+On 292 appraisals held out one at a time, adding the likeness by descriptors to the taste learned from tags ranked a
+`Love` or `Favorite` above a `Like` 72% of the time against 68%. A preference per descriptor, as tags have, did worse
+than tags and is not used.

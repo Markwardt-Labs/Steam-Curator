@@ -54,7 +54,7 @@
                 <TextBox Name="PasswordBox" AutomationProperties.Name="Password" PasswordChar="*" Text="{Binding Password}" IsEnabled="{Binding !IsBusy}" />
               </StackPanel>
 
-              <Button Name="SignInButton" Classes="primary" Content="Sign in" IsDefault="True" Command="{Binding SignInCommand}"
+              <Button Name="SignInButton" Classes="primary" Content="Sign In" IsDefault="True" Command="{Binding SignInCommand}"
                       IsVisible="{Binding !IsBusy}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
               <Button Name="CancelButton" Content="Cancel" Command="{Binding CancelCommand}"
                       IsVisible="{Binding IsBusy}" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
@@ -70,7 +70,7 @@
                   <!-- A TextBlock, so that underscores in account names are not taken as access keys. -->
                   <TextBlock Text="{Binding SavedAccountName, StringFormat='Continue as {0}'}" TextTrimming="CharacterEllipsis" />
                 </Button>
-                <Button Name="ForgetButton" Classes="link" Content="Forget saved sign in" Command="{Binding SignOutCommand}"
+                <Button Name="ForgetButton" Classes="link" Content="Forget Saved Sign In" Command="{Binding SignOutCommand}"
                         HorizontalAlignment="Center" />
               </StackPanel>
 
@@ -88,12 +88,12 @@
                       <KeyBinding Gesture="Enter" Command="{Binding Guard.SubmitCodeCommand}" />
                     </TextBox.KeyBindings>
                   </TextBox>
-                  <Button Name="SubmitCodeButton" Classes="primary" Content="Submit code" Command="{Binding Guard.SubmitCodeCommand}"
+                  <Button Name="SubmitCodeButton" Classes="primary" Content="Submit Code" Command="{Binding Guard.SubmitCodeCommand}"
                           IsVisible="{Binding Guard.IsCodeRequested}" HorizontalAlignment="Stretch" />
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding Guard.IsConfirmationRequested}">
-                    <Button Name="ApproveButton" Classes="primary" Content="Approve in app" Command="{Binding Guard.ApproveInAppCommand}"
+                    <Button Name="ApproveButton" Classes="primary" Content="Approve in App" Command="{Binding Guard.ApproveInAppCommand}"
                             HorizontalAlignment="Stretch" />
-                    <Button Name="EnterCodeButton" Grid.Column="1" Content="Enter a code" Command="{Binding Guard.EnterCodeCommand}"
+                    <Button Name="EnterCodeButton" Grid.Column="1" Content="Enter a Code" Command="{Binding Guard.EnterCodeCommand}"
                             HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                   </Grid>
                 </StackPanel>

@@ -60,6 +60,10 @@ onto the UI thread.
    batches. It saves the lists once the wishlist and ignored games are read, after each batch and when all is read, as
    well as after a change to the wishlist, ignored games, an appraisal or a game's custom tags.
 
+`IDescriptorService` holds the descriptors of the account in use and describes games, over `IDescriptorStore`,
+`IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. `IDescriptorScreen`
+is the state of the `Taste` screen and an `INoteEditor` that of the notes on an information screen.
+
 `IRecommendations` is the state of the recommendation screen, which has its own tag and type filters as
 `IRecommendationFilters`, reaches the library through `IRecommendationHost` and leaves the choosing and ranking to
 `IRecommender`.

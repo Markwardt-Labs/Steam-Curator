@@ -15,11 +15,12 @@
 5. Search the store for games with the user's two or four most telling liked tags, two at a time, together with the
    tags chosen as filters, and read the games found.
 6. Drop appraised, dismissed and unreleased games and anything that does not pass the tag, type, rating, review count, release date, price and discount filters.
-7. Merge the lists into one ranking, scoring each game by its matches, its tags, its reviews, how common it is and a
-   little chance.
+7. Merge the lists into one ranking, scoring each game by its matches, its tags, its likeness to the seeds, its
+   reviews, how common it is and a little chance.
 8. Spread the first of the ranking, so that games most like one seed do not take all of it.
 9. Read pictures and descriptions only for the cards shown: four rows at first, and two more as the end of the grid
    is scrolled to.
+10. Have the games described by their descriptors, and offer the order that gives once they are.
 
 ## Choices
 
@@ -36,6 +37,9 @@
   and drawn at random so that a library with more than fit is covered over several runs. A bigger set than before
   makes a ranking steadier, and the cache of similar games is what pays for it. Preferring games unlike the others
   drawn spreads a run over the user's tastes rather than one of them.
+- A game's score is multiplied by the square of 0.3 plus its tag likeness to the two seeds it is most like, rarer
+  tags counting for more and the most alike candidate counting as 1. Steam's similar lists hold much that shares only
+  a genre, and on the test sets this alone took strong matches in the top 20 from 10 to 24 of 100.
 - A suggestion's similarity adds, for each seed that lists it, the seed's weight (Favorite 4, Love 2, Like 1). A
   quarter of that fades with its position in the list: enough to order games with the same matches, too little to
   outweigh having more of them. A game found by tags is worth one weight of 1, as a Like is.
@@ -67,6 +71,8 @@
   ranks about a half above a 70% one with the same matches. Better reviewed games are likelier to be enjoyed, but the bonus is
   kept below what a seed's own weight or a few matches more are worth, as the point is games like the user's, not the
   best known. Few reviews hardly move the percentage, and none leave it at 75%, which is neutral.
+- A game Steam rates below 40% (from 10 reviews, its percentage as it is) also falls exponentially, by a further factor
+  of e for each ten points, so that a game players reject is all but gone however well it matches.
 - Each score then moves by up to 10% either way by chance: close games change places between runs, while clearly
   better matches stay ahead.
 - The ranking is then spread: each game is placed where its score is highest after 5% is taken off for each time its

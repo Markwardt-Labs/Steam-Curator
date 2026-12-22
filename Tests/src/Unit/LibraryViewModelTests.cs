@@ -28,6 +28,23 @@ public sealed class LibraryViewModelTests
     }
 
     [Fact]
+    public async Task GamesOnlyBrowsedPastWaitLongestToBeDescribed()
+    {
+        List<QueuedGame> queued = [];
+        test.DescriptorStore.Setup(x => x.Enqueue("user", It.IsAny<IReadOnlyList<QueuedGame>>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, IReadOnlyList<QueuedGame> games, CancellationToken _) => queued.AddRange(games))
+            .Returns(Task.CompletedTask);
+        await OpenLibrary(Owned(1, "Alpha", 3));
+        test.Found(1, 2);
+
+        library.ClearFilters();
+        await library.Searching;
+
+        Assert.Equal(QueuePriority.Library, queued.Last(x => x.AppId == 1).Priority);
+        Assert.Equal(QueuePriority.Seen, queued.Last(x => x.AppId == 2).Priority);
+    }
+
+    [Fact]
     public async Task TheWishlistIsListedHighestRatedFirst()
     {
         test.Wishlist.AddRange([1, 2]);
@@ -150,7 +167,7 @@ public sealed class LibraryViewModelTests
         Assert.Null(library.Status);
         Assert.Null(library.ErrorMessage);
         Assert.True(library.CanRetry);
-        Assert.Equal("Search further (500 of 5,000 searched)", library.RetryText);
+        Assert.Equal("Search Further (500 of 5,000 searched)", library.RetryText);
         Assert.Equal(10, Searches());
 
         test.Found(5000, 4);
@@ -158,7 +175,7 @@ public sealed class LibraryViewModelTests
         await library.Searching;
 
         Assert.Equal(["Delta"], Names());
-        Assert.Equal("Search further (1,000 of 5,000 searched)", library.RetryText);
+        Assert.Equal("Search Further (1,000 of 5,000 searched)", library.RetryText);
         Assert.Equal(20, Searches());
     }
 

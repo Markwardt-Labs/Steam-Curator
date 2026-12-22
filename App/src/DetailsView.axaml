@@ -33,7 +33,7 @@
         </Button>
         <app:AppraisalButton Name="DetailsAppraisal" DataContext="{Binding Entry}" />
         <app:TrackingButton Name="DetailsTracking" DataContext="{Binding Entry}" />
-        <Button Name="StorePageButton" Classes="action" Content="Open store page" Click="OpenStorePage" />
+        <Button Name="StorePageButton" Classes="action" Content="Open Store Page" Click="OpenStorePage" />
       </StackPanel>
     </Grid>
     <Border DockPanel.Dock="Top" Classes="rule" />
@@ -218,6 +218,35 @@
                     <DataTemplate x:DataType="x:String">
                       <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,3">
                         <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+
+            <Border Name="NotePanel" Background="{DynamicResource PanelBrush}" CornerRadius="3" Padding="14"
+                    IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="8" x:DataType="app:INoteEditor" DataContext="{Binding Note}">
+                <TextBlock Classes="label" Text="WHAT YOU LIKED" />
+                <TextBox Name="LikedBox" AutomationProperties.Name="What you liked" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120"
+                         Text="{Binding Liked}" />
+                <TextBlock Classes="label" Text="WHAT YOU DISLIKED" />
+                <TextBox Name="DislikedBox" AutomationProperties.Name="What you disliked" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120"
+                         Text="{Binding Disliked}" />
+                <Button Name="SaveNotesButton" Content="Save Notes" HorizontalAlignment="Left" Command="{Binding SaveCommand}" />
+                <TextBlock Name="NoteStatus" Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+                           IsVisible="{Binding Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ItemsControl Name="NoteChips" ItemsSource="{Binding Understood}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:NoteChip">
+                      <Border Background="{DynamicResource ChromeBrush}" CornerRadius="2" Padding="8,3">
+                        <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
                       </Border>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

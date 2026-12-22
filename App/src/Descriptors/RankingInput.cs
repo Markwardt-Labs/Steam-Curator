@@ -1,0 +1,26 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>What games are placed by.</summary>
+internal sealed record RankingInput
+{
+    /// <summary>Gets the tree of descriptors.</summary>
+    public required DescriptorTree Tree { get; init; }
+
+    /// <summary>Gets what every described game was found to be like, which also tells how rare each descriptor is.</summary>
+    public required IReadOnlyDictionary<uint, GameDescription> Descriptions { get; init; }
+
+    /// <summary>Gets the games to place.</summary>
+    public required IReadOnlyList<RankingCandidate> Candidates { get; init; }
+
+    /// <summary>Gets the games the suggestions are to be like.</summary>
+    public IReadOnlyList<uint> Seeds { get; init; } = [];
+
+    /// <summary>Gets what the user appraised games, by which games like them are placed.</summary>
+    public IReadOnlyDictionary<uint, Appraisal> Appraisals { get; init; } = new Dictionary<uint, Appraisal>();
+
+    /// <summary>Gets the store tags of each seed.</summary>
+    public IReadOnlyList<IReadOnlyList<int>> SeedTags { get; init; } = [];
+
+    /// <summary>Gets what the user wrote of games.</summary>
+    public IReadOnlyList<GameNote> Notes { get; init; } = [];
+}

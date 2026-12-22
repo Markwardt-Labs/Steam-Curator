@@ -114,7 +114,7 @@ internal sealed partial class ReviewItem : ObservableObject, IReviewItem
     public double BodyHeight => IsLong && !IsExpanded ? collapsedHeight : double.PositiveInfinity;
 
     /// <inheritdoc />
-    public string ExpandText => IsExpanded ? "Show less" : "Show more";
+    public string ExpandText => IsExpanded ? "Show Less" : "Show More";
 
     /// <inheritdoc />
     public IDescription? Response { get; }

@@ -24,6 +24,9 @@ internal interface IRecommendationFilters
     /// <summary>Gets the price filter.</summary>
     IRangeFilter Price { get; }
 
+    /// <summary>Gets the descriptors a suggestion must have or lack.</summary>
+    ITagFilter Descriptors { get; }
+
     /// <summary>Gets the filter on the percentage off that games are on sale at.</summary>
     IRangeFilter Discount { get; }
 
@@ -54,6 +57,8 @@ internal sealed class RecommendationFilters : IRecommendationFilters
         Price.Changed += () => Changed?.Invoke();
         Discount = new DiscountFilter();
         Discount.Changed += () => Changed?.Invoke();
+        Descriptors = new TagFilter();
+        Descriptors.Changed += () => Changed?.Invoke();
     }
 
     /// <inheritdoc />
@@ -81,7 +86,10 @@ internal sealed class RecommendationFilters : IRecommendationFilters
     public IRangeFilter Discount { get; }
 
     /// <inheritdoc />
-    public int ChosenCount => Tags.ChosenCount + Traits.ChosenCount + new[] { Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive, Discount.IsActive }.Count(x => x);
+    public ITagFilter Descriptors { get; }
+
+    /// <inheritdoc />
+    public int ChosenCount => Descriptors.ChosenCount + Tags.ChosenCount + Traits.ChosenCount + new[] { Rating.IsActive, ReviewCount.IsActive, Release.IsActive, Price.IsActive, Discount.IsActive }.Count(x => x);
 
     /// <inheritdoc />
     public void Reset()
@@ -93,5 +101,6 @@ internal sealed class RecommendationFilters : IRecommendationFilters
         Release.Reset();
         Price.Reset();
         Discount.Reset();
+        Descriptors.Reset();
     }
 }

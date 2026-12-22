@@ -32,3 +32,4 @@ global using Microsoft.Data.Sqlite;
 global using SteamKit2;
 global using SteamKit2.Authentication;
 global using SteamKit2.Internal;
+global using Markwardt.LiveAi;

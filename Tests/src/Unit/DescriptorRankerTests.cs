@@ -1,0 +1,101 @@
+namespace Markwardt.SteamCurator.Tests;
+
+public sealed class DescriptorRankerTests
+{
+    private readonly TestDescribing test = new();
+    private readonly DescriptorRanker ranker = new();
+    private readonly DescriptorTree tree;
+
+    public DescriptorRankerTests()
+        => tree = test.Tree("Gore", "Puzzles", "Horror", "Tedium").Apply(
+            [new() { Kind = TreeChangeKind.Remove, Id = 4 }, test.Add("Tedious") with { DescriptorKind = DescriptorKind.Judgment }]).Tree;
+
+    [Fact]
+    public void GamesWithWhatTheSeedsShareComeFirst()
+    {
+        IReadOnlyDictionary<uint, double> scores = Score(
+            [Game(1, (1, DescriptorLevel.Core), (3, DescriptorLevel.Core)), Game(2, (1, DescriptorLevel.Core))],
+            [Game(10, (3, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core), (3, DescriptorLevel.Incidental)), Game(12, (2, DescriptorLevel.Core))],
+            [1, 2]);
+
+        Assert.True(scores[11] > scores[10]);
+        Assert.True(scores[10] > scores[12]);
+    }
+
+    [Fact]
+    public void GamesThatAreNotDescribedAreLeftUnscored()
+    {
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = new[] { Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core)) }.ToDictionary(x => x.AppId),
+            Seeds = [1],
+            Candidates = [new(10, 1, 1), new(11, 1, 1)]
+        });
+
+        Assert.Equal([10u], scores.Keys);
+    }
+
+    [Fact]
+    public void NothingIsScoredWithoutADescribedSeedOrAnythingSaidInANote()
+        => Assert.Empty(Score([], [Game(10, (1, DescriptorLevel.Core))], [1]));
+
+    [Fact]
+    public void WhatNotesSayRaisesAndLowersGames()
+    {
+        IReadOnlyDictionary<uint, double> scores = Score(
+            [],
+            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core)), Game(12, (3, DescriptorLevel.Core))],
+            [],
+            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 1, IsLiked = true }, new() { DescriptorId = 2, IsLiked = false }] });
+
+        Assert.True(scores[10] > scores[12]);
+        Assert.True(scores[12] > scores[11]);
+    }
+
+    [Fact]
+    public void WhatTheUserDislikedOfASeedIsNotLookedFor()
+    {
+        IReadOnlyDictionary<uint, double> scores = Score(
+            [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))],
+            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))],
+            [1],
+            new GameNote { AppId = 1, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = false }] });
+
+        Assert.True(scores[10] > scores[11]);
+    }
+
+    [Fact]
+    public void AmongGamesThatMatchAlikeThoseLikeWhatTheUserEnjoyedComeFirst()
+    {
+        // Ten games of ghosts loved, and ten of puzzles disliked.
+        GameDescription[] appraised = Enumerable.Range(0, 20).Select(x => Game((uint)(100 + x), (x < 10 ? 3 : 2, DescriptorLevel.Core))).ToArray();
+        Dictionary<uint, Appraisal> verdicts = appraised.ToDictionary(x => x.AppId, x => x.AppId < 110 ? Appraisal.Love : Appraisal.Dislike);
+        GameDescription[] candidates = [Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core), (3, DescriptorLevel.Core))];
+        GameDescription seed = Game(1, (1, DescriptorLevel.Core));
+
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = appraised.Concat(candidates).Append(seed).ToDictionary(x => x.AppId),
+            Seeds = [1],
+            Appraisals = verdicts,
+            Candidates = candidates.Select(x => new RankingCandidate(x.AppId, 1, 1)).ToList()
+        });
+
+        Assert.True(scores[11] > scores[10]);
+    }
+
+    private IReadOnlyDictionary<uint, double> Score(GameDescription[] seeds, GameDescription[] candidates, uint[] picked, params GameNote[] notes)
+        => ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = seeds.Concat(candidates).ToDictionary(x => x.AppId),
+            Seeds = picked,
+            Notes = notes,
+            Candidates = candidates.Select(x => new RankingCandidate(x.AppId, 1, 1)).ToList()
+        });
+
+    private GameDescription Game(uint appId, params (int Id, DescriptorLevel Level)[] has)
+        => new() { AppId = appId, Ratings = has.ToDictionary(x => x.Id, x => new DescriptorRating(x.Level, 1)) };
+}

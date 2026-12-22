@@ -60,16 +60,12 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     private readonly int tagSearchCount = 40;
     private readonly int tagsPerSearch = 2;
 
-    // Games with a worse reception than this percentage of positive reviews lose score, the more the further below it.
-    private readonly double unharmedPercent = 70;
+    private readonly ReviewReception reception = new();
+    private readonly TagLikeness likeness = new();
 
-    // How much a perfect reception raises a score, as a share of it. Games between the percentage above and a perfect one are raised in proportion.
-    private readonly double receptionBonusShare = 0.6;
-
-    // A game's percentage is first drawn toward a neutral one, as if it had this many more reviews at this percentage, so that a few
-    // reviews say little and none say nothing.
-    private readonly double neutralPercent = 75;
-    private readonly double neutralReviews = 20;
+    // How much being like the seeds by tags counts, and how much of a score the least alike keeps before that.
+    private readonly double likenessPower = 2;
+    private readonly double likenessFloor = 0.3;
 
     // The most that chance raises or lowers a score, as a share of it.
     private readonly double chanceShare = 0.1;
@@ -204,8 +200,11 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         }
 
         SimilarFrequencies frequencies = await cache.Count(country, cancellation);
-        List<(StoreGame Game, List<(string? Seed, double Score)> Sources, double Score)> scored = found.Values
-            .Select(x => (x.Game, x.Sources, Score: Score(x.Game, x.Sources.Sum(source => source.Score), frequencies, profile)))
+        List<(StoreGame Game, List<(string? Seed, double Score)> Sources)> candidates = [.. found.Values];
+        IReadOnlyList<IReadOnlyList<int>> seedTags = picked.Select(x => x.Info?.TagIds ?? []).ToList();
+        IReadOnlyList<double> alike = likeness.Measure(candidates.Select(x => x.Game.TagIds).ToList(), seedTags);
+        List<(StoreGame Game, List<(string? Seed, double Score)> Sources, double Score)> scored = candidates
+            .Select((x, index) => (x.Game, x.Sources, Score: Score(x.Game, x.Sources.Sum(source => source.Score), frequencies, profile) * Math.Pow(likenessFloor + alike[index], likenessPower)))
             .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Game.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -213,6 +212,10 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         return new()
         {
             SeedCount = picked.Count,
+            Seeds = picked.Select(x => x.AppId).ToList(),
+            SeedTags = seedTags,
+            Appraisals = appraised.Where(x => x.Appraisal is not null).DistinctBy(x => x.AppId).ToDictionary(x => x.AppId, x => x.Appraisal!.Value),
+            PickedSeeds = picked.Select(x => x.AppId).Intersect(choice.Added.Select(x => x.AppId)).ToList(),
             LikedTags = profile.Strongest(true, tasteTagsListed),
             DislikedTags = profile.Strongest(false, tasteTagsListed),
             Problem = (failure ?? tagFailure) is SteamStoreException problem ? $"Some similar games could not be read, so these suggestions are incomplete. {problem.Message}" : null,
@@ -349,22 +352,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         // What liked and disliked games share says nothing, so only being more like the disliked ones counts against a game.
         double affinity = profile.Affinity(game.TagIds);
         double taste = 1 + (affinityShare * affinity) - (aversionShare * Math.Max(0, profile.Aversion(game.TagIds) - affinity));
-        return similarity * Reception(game) * common * taste * chance;
-    }
-
-    // Squared below the line, so that a poorly received game falls away faster than its percentage does, and rising in a straight line above
-    // it, so that each point of approval counts the same. No reviews say nothing.
-    private double Reception(StoreGame game)
-    {
-        if (game.ReviewPercent is not int percent)
-        {
-            return 1;
-        }
-
-        double estimate = ((percent * game.ReviewCount) + (neutralPercent * neutralReviews)) / (game.ReviewCount + neutralReviews);
-        return estimate < unharmedPercent
-            ? Math.Pow(estimate / unharmedPercent, 2)
-            : 1 + (receptionBonusShare * (estimate - unharmedPercent) / (100 - unharmedPercent));
+        return similarity * reception.Factor(game) * common * taste * chance;
     }
 
     // Puts the best first, but lets a game wait a little when the games just before it were most like the same appraised game.
@@ -389,7 +377,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
                 }
             }
 
-            (StoreGame game, List<(string? Seed, double Score)> sources, _) = waiting[chosen];
+            (StoreGame game, List<(string? Seed, double Score)> sources, double merit) = waiting[chosen];
             waiting.RemoveAt(chosen);
             recent.Enqueue(Lead(sources));
             if (recent.Count > crowdingMemory)
@@ -400,6 +388,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
             ranked.Add(new()
             {
                 Game = game,
+                Score = merit,
                 SimilarTo = sources.Where(x => x.Seed is not null).OrderByDescending(x => x.Score).Select(x => x.Seed!).ToList(),
                 IsFromTags = sources.Any(x => x.Seed is null)
             });

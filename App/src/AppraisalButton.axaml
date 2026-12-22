@@ -15,7 +15,7 @@
         <MenuItem Header="Dislike" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Dislike}" />
         <MenuItem Header="Hate" Command="{Binding AppraiseCommand}" CommandParameter="{x:Static app:Appraisal.Hate}" />
         <Separator />
-        <MenuItem Header="No appraisal" Command="{Binding AppraiseCommand}" />
+        <MenuItem Header="No Appraisal" Command="{Binding AppraiseCommand}" />
       </MenuFlyout>
     </Button.Flyout>
   </Button>

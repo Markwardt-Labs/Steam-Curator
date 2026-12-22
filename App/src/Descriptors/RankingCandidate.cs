@@ -1,0 +1,11 @@
+namespace Markwardt.SteamCurator;
+
+/// <summary>A game to be placed by its descriptors.</summary>
+/// <param name="AppId">The game.</param>
+/// <param name="Merit">What speaks for it besides its reviews and descriptors.</param>
+/// <param name="Reception">What its reviews multiply its score by.</param>
+internal sealed record RankingCandidate(uint AppId, double Merit, double Reception)
+{
+    /// <summary>Gets its store tags.</summary>
+    public IReadOnlyList<int> Tags { get; init; } = [];
+}

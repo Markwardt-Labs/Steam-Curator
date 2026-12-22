@@ -220,7 +220,7 @@ public sealed class RangeFilteringTests
         Press(library.Price, "Over $40");
         await library.Searching;
 
-        Assert.Equal("Search further (1,000 of 5,000 searched)", library.RetryText);
+        Assert.Equal("Search Further (1,000 of 5,000 searched)", library.RetryText);
         Assert.Equal(Enumerable.Range(0, 10).Select(x => x * 100), queries.Select(x => x.Start));
 
         // Reaching the end does not go on by itself where the reading gave up.
