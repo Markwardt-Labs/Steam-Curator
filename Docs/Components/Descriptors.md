@@ -81,10 +81,10 @@ A locked descriptor is not changed by the AI: it is told which are locked, and w
 same is dropped, merging another into it included. Locks are kept apart from the trees, so that undoing unlocks nothing.
 
 A score set by hand replaces what the notes say of a descriptor rather than adding to it, which would keep moving as
-notes are written and be hard to foresee. Its steps are sixths of 100, each what one liked thing on a `Like` game is
-worth. Like a lock it is kept apart from the trees, so that undoing loses nothing. A suggestion from the trends may not
-remove a descriptor that has one, the AI is told the scores there, and a merge carries a score to the descriptor that
-stays unless that has its own. A request and hand edits may still remove it.
+notes are written and be hard to foresee. It is chosen in tens. Like a lock it is kept apart from the trees, so that
+undoing loses nothing. A suggestion from the trends may not remove a descriptor that has one, the AI is told the scores
+there, and a merge carries a score to the descriptor that stays unless that has its own. A request and hand edits may
+still remove it.
 
 Proposed changes are shown on the tree itself before they are made, and hand edits go through the same kinds of change.
 A merge carries what games had to the descriptor that stays. Up to 20 earlier trees are kept to undo to, and a reset is

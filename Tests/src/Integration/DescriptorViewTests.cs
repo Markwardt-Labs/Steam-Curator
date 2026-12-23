@@ -587,11 +587,21 @@ public sealed class DescriptorViewTests
 
         Edit("Traps");
 
-        Assert.Equal((false, false, 2d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").IsEnabled, In<Slider>("ScoreSlider").Value));
+        Assert.Equal((false, false, 33d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").IsEnabled, In<Slider>("ScoreSlider").Value));
         Assert.Equal("+33", In<TextBlock>("FormScore").Text);
 
         In<CheckBox>("ScoreBox").IsChecked = true;
-        In<Slider>("ScoreSlider").Value = -6;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((30d, "+30"), (In<Slider>("ScoreSlider").Value, In<TextBlock>("FormScore").Text));
+
+        In<Slider>("ScoreSlider").Focus();
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((40d, "+40"), (In<Slider>("ScoreSlider").Value, In<TextBlock>("FormScore").Text));
+
+        In<Slider>("ScoreSlider").Value = -100;
         Dispatcher.UIThread.RunJobs();
 
         Assert.True(In<Slider>("ScoreSlider").IsEnabled);
@@ -608,17 +618,37 @@ public sealed class DescriptorViewTests
         test.DescriptorStore.Verify(x => x.SaveSetScores("user", It.IsAny<IReadOnlyDictionary<int, int>>(), It.IsAny<CancellationToken>()), Times.Once);
 
         Edit("Traps");
-        Assert.Equal((true, -6d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").Value));
+        Assert.Equal((true, -100d), (In<CheckBox>("ScoreBox").IsChecked, In<Slider>("ScoreSlider").Value));
         In<CheckBox>("ScoreBox").IsChecked = false;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal((2d, "+33"), (In<Slider>("ScoreSlider").Value, In<TextBlock>("FormScore").Text));
+        Assert.Equal((33d, "+33"), (In<Slider>("ScoreSlider").Value, In<TextBlock>("FormScore").Text));
 
         Click(In<Button>("SaveDescriptorButton"));
 
         Assert.Empty(test.Descriptors.SetScores);
         Assert.Equal(["Traps", "Ghosts"], library.Taste.Positive.Select(x => x.Name));
         Assert.False(Mark("Traps").IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task ScoresSetByHandAreListedAboveTheRestOfTheirColumn()
+    {
+        NoteTheGames();
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        Screen();
+
+        await test.Descriptors.SetScore(1, 17, TestContext.Current.CancellationToken);
+        await test.Descriptors.SetScore(3, -17, TestContext.Current.CancellationToken);
+        await test.Descriptors.SetScore(6, 0, TestContext.Current.CancellationToken);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Ghosts", "Traps"], library.Taste!.Positive.Select(x => x.Name));
+        Assert.Equal(["Nets", "Slugs"], library.Taste.Negative.Select(x => x.Name));
+        Assert.Equal(["Tedious", "Bogs"], library.Taste.Neutral.Select(x => x.Name));
+        Assert.True(Corner(Row("Ghosts")).Y < Corner(Row("Traps")).Y);
         window.Close();
     }
 
@@ -633,7 +663,7 @@ public sealed class DescriptorViewTests
         In<TextBox>("NameBox").Text = "Nets";
         In<TextBox>("DefinitionBox").Text = "Has nets.";
         In<CheckBox>("ScoreBox").IsChecked = true;
-        In<Slider>("ScoreSlider").Value = 3;
+        In<Slider>("ScoreSlider").Value = 50;
         Dispatcher.UIThread.RunJobs();
         Click(In<Button>("SaveDescriptorButton"));
 

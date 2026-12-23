@@ -144,8 +144,8 @@
                       <CheckBox Name="ScoreBox" Content="Set Score By Hand" IsChecked="{Binding IsScoreSet}" />
                       <TextBlock Name="FormScore" Grid.Column="1" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </Grid>
-                    <Slider Name="ScoreSlider" AutomationProperties.Name="Score" Minimum="-6" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
-                            SmallChange="1" LargeChange="1" TickPlacement="BottomRight" IsEnabled="{Binding IsScoreSet}" Value="{Binding ScoreStep, Mode=TwoWay}" />
+                    <Slider Name="ScoreSlider" AutomationProperties.Name="Score" Minimum="-100" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True"
+                            SmallChange="10" LargeChange="10" TickPlacement="BottomRight" IsEnabled="{Binding IsScoreSet}" Value="{Binding SliderScore, Mode=TwoWay}" />
                   </StackPanel>
                   <TextBlock Name="FormProblem" Grid.Row="5" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
                              IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />

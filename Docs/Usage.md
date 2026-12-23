@@ -473,17 +473,16 @@ about each game. Recommendations are ordered by them, and games can be filtered 
 
 Choose `Taste` from the menu under your account name. The controls are at the left and the descriptors, which are
 together called the tree, fill the rest. Those you like are in a column under `Positive` and those you dislike in one
-under `Negative`, the strongest at the top of each, and the rest are below under `Neutral`. Each shows its name, its
-meaning and a score from -100 to 100 for how much you like or dislike it, and is coloured green or red the more
-strongly the further that is from zero. The score comes from your notes: a liked thing counts for more the higher you
-appraised its game, a disliked one the lower, and both the more games you say it of. 100 or -100 is as much as ranking
-counts.
+under `Negative`, and the rest are below under `Neutral`. Each lists those whose score you set by hand first, then the
+strongest. Each shows its name, its meaning and a score from -100 to 100 for how much you like or dislike it, and is
+coloured green or red the more strongly the further that is from zero. The score comes from your notes: a liked thing
+counts for more the higher you appraised its game, a disliked one the lower, and both the more games you say it of. 100
+or -100 is as much as ranking counts.
 
 `Set Score By Hand`, under `Edit` or `Add Descriptor`, gives a descriptor a score of your own in place of the one from
-your notes, in seven steps to each side of zero: one step is what one liked thing on a `Like` game is worth, and zero
-makes it neutral. It is marked with a pencil and stays, through `Undo Last Change` too, until you clear the box. A
-descriptor you have just added has no games yet: they are checked for it as they turn up in new results or when you
-redescribe them.
+your notes, from -100 to 100 in steps of 10, and zero makes it neutral. It is marked with a pencil and stays, through
+`Undo Last Change` too, until you clear the box. A descriptor you have just added has no games yet: they are checked for
+it as they turn up in new results or when you redescribe them.
 
 The padlock on a descriptor locks it: the AI then suggests no change to it, neither a new meaning or name nor deleting
 or merging it. You can still change it by hand, and a lock stays through `Undo Last Change`.

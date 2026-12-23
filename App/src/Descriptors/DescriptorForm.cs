@@ -18,8 +18,8 @@ internal interface IDescriptorForm : INotifyPropertyChanged
     /// <summary>Gets or sets whether how much it is liked is set by hand, in place of what the notes say.</summary>
     bool IsScoreSet { get; set; }
 
-    /// <summary>Gets or sets the score in steps of a sixth of 100, from -6 to 6, each what one liked note is worth.</summary>
-    double ScoreStep { get; set; }
+    /// <summary>Gets or sets the score on the slider, from -100 to 100, which the user moves in tens.</summary>
+    double SliderScore { get; set; }
 
     /// <summary>Gets the score that saving would leave it with, with its sign.</summary>
     string ScoreText { get; }
@@ -65,7 +65,7 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         noteScore = edited is null ? 0 : descriptors.NoteScores.GetValueOrDefault(edited.Id);
         wasSet = edited is not null && descriptors.SetScores.TryGetValue(edited.Id, out int set) ? set : null;
         IsScoreSet = wasSet is not null;
-        ScoreStep = Step(wasSet ?? noteScore);
+        SliderScore = wasSet ?? noteScore;
         SaveCommand = new AsyncRelayCommand(Save);
         DeleteCommand = new AsyncRelayCommand(Delete);
         CancelCommand = new RelayCommand(() => close(null));
@@ -94,7 +94,7 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     /// <inheritdoc />
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ScoreText))]
-    public partial double ScoreStep { get; set; }
+    public partial double SliderScore { get; set; }
 
     /// <inheritdoc />
     public string ScoreText => preference.Text(IsScoreSet ? Chosen() : noteScore);
@@ -117,19 +117,12 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
 
     partial void OnIsScoreSetChanged(bool value)
     {
-        // Back to the notes, the slider shows what they say.
-        if (!value)
-        {
-            ScoreStep = Step(noteScore);
-        }
+        // A score of the user's own starts on the ten nearest what the notes say, which the slider shows when it is not set.
+        SliderScore = value ? Math.Round(noteScore / 10d, MidpointRounding.AwayFromZero) * 10 : noteScore;
     }
 
-    private double Step(int score)
-        => Math.Round(score * 6 / 100d, MidpointRounding.AwayFromZero);
-
-    // A score left where it was is kept exactly, even one the steps cannot say.
     private int Chosen()
-        => wasSet is int set && ScoreStep == Step(set) ? set : (int)Math.Round(ScoreStep * 100 / 6, MidpointRounding.AwayFromZero);
+        => (int)Math.Round(SliderScore, MidpointRounding.AwayFromZero);
 
     private async Task Save(CancellationToken cancellation = default)
     {

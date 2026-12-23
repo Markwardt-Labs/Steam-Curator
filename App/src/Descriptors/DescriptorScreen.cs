@@ -463,12 +463,19 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         AddedCount = lines.Count(x => x.IsAdded);
         ChangedCount = lines.Count(x => x.IsChanged);
         RemovedCount = lines.Count(x => x.IsRemoved);
-        Positive = lines.Where(x => x.IsPositive).OrderByDescending(x => x.Score).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        Negative = lines.Where(x => x.IsNegative).OrderBy(x => x.Score).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        Neutral = lines.Where(x => x.Score == 0).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        Positive = Ordered(lines.Where(x => x.IsPositive));
+        Negative = Ordered(lines.Where(x => x.IsNegative));
+        Neutral = Ordered(lines.Where(x => x.Score == 0));
         Lines = [.. Positive, .. Negative, .. Neutral];
         Rows = Arranged();
     }
+
+    // What the user set by hand first, then the strongest.
+    private List<IDescriptorLine> Ordered(IEnumerable<IDescriptorLine> lines)
+        => lines.OrderByDescending(x => x.IsSetByHand)
+            .ThenByDescending(x => Math.Abs(x.Score))
+            .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
 
     private List<DescriptorRow> Arranged()
     {
