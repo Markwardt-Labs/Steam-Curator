@@ -28,6 +28,7 @@ group can be precise and several give variety.
 7. Read pictures and descriptions only for the cards shown: four rows at first, and two more as the end of the grid is
    scrolled to.
 8. Have the games described by their descriptors, and offer the order that gives once they are.
+9. Look further from each group's best matches, have what that finds described, and offer the new order.
 
 ## Drawing
 
@@ -50,6 +51,16 @@ Steam's similar lists lean toward well known games and miss niche ones. So the t
 games the user knows the better) are searched for two at a time, best rated first, 50 games each. A game found this way
 counts as much as one listed by a `Like` game, and one already listed as similar gains nothing. An earlier attempt added
 few good games, as the ranking then could not tell them apart. With descriptors and the rules below it can.
+
+## Looking further
+
+A group's own games reach only what Steam lists with them. Once the first games are described, the five that match each
+group best by their descriptors are asked for their similar games too, and those not yet found join the group, under its
+filters. Each counts for how many of the five list it, then by its reviews and tags, and the first 100 are described. A
+run does this once. It is left out while nothing can be described, as games found without descriptors could not be told
+apart. The order the first games give is offered without waiting for it.
+
+On the seed benchmark it found one or two more of the 32 hidden games of its groups than the groups' own games did.
 
 ## Less like
 

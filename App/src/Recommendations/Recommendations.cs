@@ -81,6 +81,10 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     private IReadOnlyList<uint> shownOrder = [];
     private bool isArranging;
     private bool isArrangeAsked;
+
+    // The suggestions are looked further from once, after the first games suggested are described.
+    private bool isWidened;
+    private bool isWidening;
     private CancellationTokenSource search = new();
     private int seen;
 
@@ -226,6 +230,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         shownOrder = [];
         wanted = [];
         last = null;
+        isWidened = false;
+        isWidening = false;
         seen = 0;
         Page.Reset();
         IsDescribing = false;
@@ -313,6 +319,10 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
         IsSearching = false;
         Status = string.Empty;
+        if (!cancellation.IsCancellationRequested)
+        {
+            Follow();
+        }
     }
 
     // Only while the seed the suggestions were found by is the one in hand, and still has the group.
@@ -431,20 +441,78 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             return;
         }
 
+        bool hasTree = descriptors.Tree.Descriptors.Count > 0;
+        bool isWidenDue = !isWidened && !IsSearching && !IsWaiting(last) && hasTree && descriptors.Settings.IsAllowed && descriptors.Problem is null;
+        if (isWidenDue)
+        {
+            // What the first games give is offered at once, without waiting for what more is found.
+            IsDescribing = false;
+            Offer();
+            isWidened = true;
+            isWidening = true;
+            DescribingCount = 0;
+        }
+
         int pending = descriptors.Pending(wanted);
         bool isExpanding = last.Groups.Any(x => x.Added.Count > 0 && descriptors.IsExpanding(x.Added));
-        bool isWaiting = pending > 0 || isExpanding;
+        bool isWaiting = pending > 0 || isExpanding || isWidening;
         DescribingCount = Math.Max(DescribingCount, pending);
         DescribedCount = DescribingCount - pending;
-        bool hasTree = descriptors.Tree.Descriptors.Count > 0;
         IsDescribing = isWaiting && hasTree && descriptors.Settings.IsAllowed && descriptors.Problem is null;
         DescribingText = !isWaiting ? string.Empty
+            : isWidening ? "Finding more games like the best matches..."
             : !hasTree ? "Create a descriptor tree under Taste to order these by descriptors."
             : !descriptors.Settings.IsAllowed ? $"{pending} games are waiting to be described. Describing can be allowed under Taste."
             : descriptors.Problem is string problem ? $"Describing is paused. {problem}"
             : isExpanding ? "Adding descriptors for your added games..."
             : $"Describing {DescribedCount} of {DescribingCount} games...";
         Offer();
+        if (isWidenDue)
+        {
+            _ = Widen(search.Token);
+        }
+    }
+
+    // Looks further from the games that match each group best, and has what that finds described as well.
+    private async Task Widen(CancellationToken cancellation = default)
+    {
+        RecommendationResult first = last!;
+        try
+        {
+            IReadOnlyList<IReadOnlyList<uint>> matches = await suggestions.Best(first, host.IsExcluded, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            IReadOnlyList<IReadOnlyList<Recommendation>> more = matches.All(x => x.Count == 0)
+                ? []
+                : await recommender.Widen(first, matches, host.IsExcluded, host.Country, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            if (more.Any(x => x.Count > 0))
+            {
+                // Added to the suggestions as they are by now, as games may have been rejected meanwhile.
+                last = last! with { Groups = last.Groups.Select((x, i) => x with { Games = [.. x.Games, .. more[i]] }).ToList() };
+                List<uint> added = suggestions.Wanted(last).Except(wanted).ToList();
+                wanted = [.. wanted, .. added];
+                isArrangeAsked = true;
+                await descriptors.Want(added, QueuePriority.Results, cancellation);
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            // Nothing waits on this, so a failure would otherwise go unseen.
+            if (!cancellation.IsCancellationRequested)
+            {
+                ErrorMessage = $"No more games could be looked for. {exception.Message}";
+            }
+        }
+
+        if (!cancellation.IsCancellationRequested)
+        {
+            isWidening = false;
+            Follow();
+        }
     }
 
     private void OnDescribed(IReadOnlyList<uint> appIds)
@@ -460,10 +528,11 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
     private void Offer()
     {
-        // While games are still being described the order would change under the user's hands again and again.
+        // While games are still being described the order would change under the user's hands again and again. Once the first
+        // games are, the order they give stands while what more was found is described.
         if (IsDescribing || !isArrangeAsked || isArranging)
         {
-            if (IsDescribing)
+            if (IsDescribing && !isWidened)
             {
                 CanUpdateOrder = false;
             }

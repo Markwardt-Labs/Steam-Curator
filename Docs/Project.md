@@ -24,9 +24,28 @@ STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator dotnet test Tests/Tests.cspro
 It works on a copy of the database. Each run hides some verdicts, makes a tree from the rest both the earlier way (from
 names, verdicts and tags) and the current one, has the hidden games and others described by each, and measures how
 often a hidden wanted game is placed above a hidden unwanted one: by the appraised games most like it, and by the
-ranker from groups of liked games. Store tags alone and the current tree without its links are measured beside them.
-Runs differ by chance, so compare means over several. `STEAMCURATOR_BENCHMARK_RUNS`, `_HIDDEN`, `_TRAINING` and
-`_REPORT` change what is done, and the report and the trees are written beside each other.
+ranker from groups of liked games that share tags. Store tags alone and the current tree without its links are measured
+beside them. Runs differ by chance, so compare means over several. `STEAMCURATOR_BENCHMARK_RUNS`, `_HIDDEN`, `_TRAINING`
+and `_REPORT` change what is done, and the report and the trees are written beside each other.
+
+## Seed benchmark
+
+`Tests/src/Integration/SeedBenchmark.cs` tells how well seed groups find and rank games. It makes groups of four loved
+games that belong together, some by store tags and some by descriptors, as either alone would favor itself. Each game of
+a group is hidden in turn, along with a quarter of the other verdicts, and the app's own search and ordering are run
+from the other three. It reports whether the hidden game is found and how high it is: by store tags alone, with the
+description cut that three groups once shared, with a group's own cut, and after looking further from the best matches.
+
+```sh
+STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator dotnet test Tests/Tests.csproj --filter FullyQualifiedName~SeedBenchmark.Measures -- xUnit.Explicit=only
+STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator dotnet test Tests/Tests.csproj --filter FullyQualifiedName~SeedBenchmark.Tunes -- xUnit.Explicit=only
+```
+
+The first spends the subscription, a request for every ten games not yet described. What it reads and has described is
+kept in `~/.cache/steamcurator-benchmark`, so the second tries other weights at no cost, one weight at a time, keeping a
+change only where it helps both halves of the groups. Descriptions are kept by tree: a changed tree starts over.
+`STEAMCURATOR_BENCHMARK_GROUPS` (6 of each kind), `_REQUESTS` (400), `_SEEDS` (app ids of a group to list suggestions
+for), `_CACHE` and `_REPORT` change what is done.
 
 ## Publishing
 

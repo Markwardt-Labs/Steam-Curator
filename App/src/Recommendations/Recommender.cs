@@ -31,13 +31,31 @@ internal interface IRecommender
         string country,
         IProgress<string>? progress = null,
         CancellationToken cancellation = default);
+
+    /// <summary>
+    /// Looks further for each group, among the games similar to those found to match it best, which reaches games that its own
+    /// games are not listed with.
+    /// </summary>
+    /// <param name="result">The suggestions so far.</param>
+    /// <param name="matches">The games that match each group best, group by group.</param>
+    /// <param name="isExcluded">Tells which games must not be suggested.</param>
+    /// <param name="country">The two letter country code the store is viewed from.</param>
+    /// <param name="cancellation">Abandons the search.</param>
+    /// <returns>The games each group had not found before, the likeliest first. What cannot be read is left out.</returns>
+    Task<IReadOnlyList<IReadOnlyList<Recommendation>>> Widen(
+        RecommendationResult result,
+        IReadOnlyList<IReadOnlyList<uint>> matches,
+        Func<uint, bool> isExcluded,
+        string country,
+        CancellationToken cancellation = default);
 }
 
 /// <inheritdoc />
 /// <param name="store">Finds similar games.</param>
 /// <param name="cache">Keeps the similar games between searches.</param>
 /// <param name="random">Chooses the games drawn from and unsettles the ranking.</param>
-internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random random) : IRecommender
+/// <param name="weights">How much store tags count.</param>
+internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random random, TagWeights weights) : IRecommender
 {
     private readonly int similarCount = 200;
 
@@ -49,6 +67,15 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
 
     // How far down a list of similar games closeness has halved.
     private readonly double halfClosenessPosition = 25;
+
+    /// <summary>Initializes a new instance of the <see cref="Recommender"/> class with the weights found best.</summary>
+    /// <param name="store">Finds similar games.</param>
+    /// <param name="cache">Keeps the similar games between searches.</param>
+    /// <param name="random">Chooses the games drawn from and unsettles the ranking.</param>
+    public Recommender(ISteamStore store, ISimilarCache cache, Random random)
+        : this(store, cache, random, new TagWeights())
+    {
+    }
 
     private readonly SeedDrawer drawer = new(random);
     private readonly ReviewReception reception = new();
@@ -68,17 +95,8 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     // What a game for adults only keeps of its score where no seed is one.
     private readonly double adultShare = 0.3;
 
-    // How much being like the seeds by tags counts, and how much of a score the least alike keeps before that.
-    private readonly double likenessPower = 2;
-    private readonly double likenessFloor = 0.3;
-
     // The most that chance raises or lowers a score, as a share of it.
     private readonly double chanceShare = 0.1;
-
-    // The most that being like the games the user likes raises a score, and that being more like those they dislike than like
-    // those they like lowers it.
-    private readonly double affinityShare = 0.5;
-    private readonly double aversionShare = 0.4;
 
     // How little that counts once a game is ordered by its descriptors.
     private readonly double meritTasteShare = 0.1;
@@ -144,10 +162,6 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         {
             found.Add([]);
             GameFilter filter = plan.Groups[group].Filter;
-            int count = filter.IsNarrowed ? similarCountNarrowed : similarCount;
-            string narrowing = filter.IncludedTags.Count + filter.ExcludedTags.Count == 0
-                ? string.Empty
-                : $"{string.Join(',', filter.IncludedTags.Order())}|{string.Join(',', filter.ExcludedTags.Order())}";
             if (seeds[group].Count > 0)
             {
                 progress?.Report($"Finding games for group {group + 1} of {plan.Groups.Count}...");
@@ -159,7 +173,7 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
                 IReadOnlyList<StoreGame> similar;
                 try
                 {
-                    similar = await Similar(seed.AppId, filter.IncludedTags, filter.ExcludedTags, narrowing, count, country, cancellation);
+                    similar = await Similar(seed.AppId, filter, country, cancellation);
                 }
                 catch (SteamStoreException exception)
                 {
@@ -261,6 +275,85 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
         };
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<IReadOnlyList<Recommendation>>> Widen(
+        RecommendationResult result,
+        IReadOnlyList<IReadOnlyList<uint>> matches,
+        Func<uint, bool> isExcluded,
+        string country,
+        CancellationToken cancellation = default)
+    {
+        HashSet<uint> skipped = [.. result.Appraisals.Keys, .. result.Seeds, .. result.Groups.SelectMany(x => x.Rejected).Select(x => x.AppId)];
+        DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+        List<IReadOnlyList<Recommendation>> widened = [];
+        int failedInARow = 0;
+        for (int group = 0; group < result.Groups.Count; group++)
+        {
+            GroupResult found = result.Groups[group];
+            HashSet<uint> listed = [.. found.Games.Select(x => x.Game.AppId)];
+            Dictionary<uint, (StoreGame Game, double Score)> more = [];
+            foreach (uint match in group < matches.Count ? matches[group] : [])
+            {
+                if (failedInARow >= failureLimit)
+                {
+                    break;
+                }
+
+                IReadOnlyList<StoreGame> similar;
+                try
+                {
+                    similar = await Similar(match, found.Filter, country, cancellation);
+                }
+                catch (SteamStoreException)
+                {
+                    failedInARow++;
+                    continue;
+                }
+
+                cancellation.ThrowIfCancellationRequested();
+                failedInARow = 0;
+                for (int position = 0; position < similar.Count; position++)
+                {
+                    StoreGame game = similar[position];
+                    if (skipped.Contains(game.AppId) || listed.Contains(game.AppId) || isExcluded(game.AppId) || game.IsComingSoon || !found.Filter.Passes(game, today))
+                    {
+                        continue;
+                    }
+
+                    (StoreGame Game, double Score) candidate = more.GetValueOrDefault(game.AppId, (game, 0));
+                    more[game.AppId] = (candidate.Game, candidate.Score + (searchWeight * Closeness(position)));
+                }
+            }
+
+            widened.Add(Order([.. more.Values], found));
+        }
+
+        return widened;
+    }
+
+    // Ordered as far as can be told before they are described, which settles which of them are.
+    private List<Recommendation> Order(List<(StoreGame Game, double Score)> candidates, GroupResult group)
+    {
+        bool isAdultWelcome = group.Filter.IncludedTraits.HasFlag(GameTraits.Adult) || group.SeedTraits.Any(x => x.HasFlag(GameTraits.Adult));
+        IReadOnlyList<double> alike = likeness.Measure(candidates.Select(x => x.Game.TagIds).ToList(), group.SeedTags);
+        return candidates
+            .Select((x, index) => new Recommendation
+            {
+                Game = x.Game,
+                Score = x.Score * reception.Factor(x.Game) * Likened(alike[index]) * (x.Game.Traits.HasFlag(GameTraits.Adult) && !isAdultWelcome ? adultShare : 1),
+                Merit = x.Score,
+                SimilarTo = [],
+                IsFromMatches = true
+            })
+            .OrderByDescending(x => x.Score)
+            .ThenBy(x => x.Game.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    // What being this much like the seeds by tags does to a score.
+    private double Likened(double alike)
+        => Math.Pow(weights.LikenessFloor + alike, weights.LikenessPower);
+
     // The games the user added say what a group is after, and with none added those drawn do.
     private IReadOnlyList<IGameEntry> Measured(GroupPlan group, IReadOnlyList<IGameEntry> seeds)
     {
@@ -319,11 +412,11 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
                 // What liked and disliked games share says nothing, so only being more like the disliked ones counts against a game.
                 double affinity = profile.Affinity(x.Game.TagIds);
                 double aversion = Math.Max(0, profile.Aversion(x.Game.TagIds) - affinity);
-                double taste = 1 + (affinityShare * affinity) - (aversionShare * aversion);
+                double taste = 1 + (weights.AffinityShare * affinity) - (weights.AversionShare * aversion);
                 Recommendation recommendation = new()
                 {
                     Game = x.Game,
-                    Score = similarity * reception.Factor(x.Game) * taste * unwanted(x.Game) * Math.Pow(likenessFloor + alike[index], likenessPower),
+                    Score = similarity * reception.Factor(x.Game) * taste * unwanted(x.Game) * Likened(alike[index]),
                     Merit = similarity * (1 + (meritTasteShare * Math.Clamp(affinity - aversion, -1, 1))),
                     SimilarTo = x.Sources.Where(source => source.Seed is not null && added.Contains(source.Seed.AppId))
                         .OrderByDescending(source => source.Score)
@@ -342,9 +435,12 @@ internal sealed class Recommender(ISteamStore store, ISimilarCache cache, Random
     }
 
     // From the cache if it has them, which saves asking, and otherwise from the store.
-    private async Task<IReadOnlyList<StoreGame>> Similar(
-        uint appId, IReadOnlyList<int> included, IReadOnlyList<int> excluded, string narrowing, int count, string country, CancellationToken cancellation)
+    private async Task<IReadOnlyList<StoreGame>> Similar(uint appId, GameFilter filter, string country, CancellationToken cancellation = default)
     {
+        IReadOnlyList<int> included = filter.IncludedTags;
+        IReadOnlyList<int> excluded = filter.ExcludedTags;
+        int count = filter.IsNarrowed ? similarCountNarrowed : similarCount;
+        string narrowing = included.Count + excluded.Count == 0 ? string.Empty : $"{string.Join(',', included.Order())}|{string.Join(',', excluded.Order())}";
         IReadOnlyList<StoreGame>? kept = await cache.Load(appId, country, count, narrowing, cancellation);
         if (kept is not null)
         {

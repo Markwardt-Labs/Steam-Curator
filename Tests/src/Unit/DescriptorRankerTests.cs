@@ -237,6 +237,18 @@ public sealed class DescriptorRankerTests
     }
 
     [Fact]
+    public void AmongGamesAlikeInDescriptorsThoseThatStoodHigherBeforeStayHigher()
+    {
+        GameDescription[] games = [Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core)), Game(12, (2, DescriptorLevel.Core))];
+
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(Input(games, [1], new(10, 1, 1) { Prior = 1 }, new(11, 1, 1) { Prior = 8 }, new(12, 1, 1) { Prior = 8 }));
+
+        Assert.True(scores[11] > scores[10]);
+        // What it is like still counts for far more than where it stood.
+        Assert.True(scores[10] > scores[12]);
+    }
+
+    [Fact]
     public void AScoreSetByHandCountsInPlaceOfWhatNotesSay()
     {
         IReadOnlyDictionary<uint, double> scores = ranker.Score(new()

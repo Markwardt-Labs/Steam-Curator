@@ -11,4 +11,7 @@ internal sealed record RankingCandidate(uint AppId, double Merit, double Recepti
 
     /// <summary>Gets whether the store marks it as for adults only.</summary>
     public bool IsAdult { get; init; }
+
+    /// <summary>Gets how it stood before it was described. Only its size beside the other candidates' counts.</summary>
+    public double Prior { get; init; }
 }

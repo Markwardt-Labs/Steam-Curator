@@ -339,6 +339,27 @@ public sealed class RecommenderTests
     }
 
     [Fact]
+    public async Task LooksFurtherFromTheBestMatchesForGamesNotYetFound()
+    {
+        Similar(1, Game(100, "Found"));
+        Similar(100, Game(100, "Found"), Game(1, "Seed"), Game(200, "Twice"), Game(201, "Once"), Game(202, "Excluded"), Game(203, "Appraised"));
+        Similar(101, Game(200, "Twice"), Game(204, "Unreleased") with { IsComingSoon = true }, Game(205, "Rejected"));
+        Fail(102);
+        RecommendationResult result = await Recommend(Seed(1, "Best", Appraisal.Favorite));
+        result = result with
+        {
+            Appraisals = new Dictionary<uint, Appraisal> { [203] = Appraisal.Like },
+            Groups = [result.Groups[0] with { Rejected = [new(205, [])] }]
+        };
+
+        IReadOnlyList<IReadOnlyList<Recommendation>> more = await recommender.Widen(
+            result, [[100, 101, 102]], x => x == 202, "US", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Twice", "Once"], more.Single().Select(x => x.Game.Name));
+        Assert.All(more.Single(), x => Assert.True(x.IsFromMatches && x.SimilarTo.Count == 0 && x.Merit > 0));
+    }
+
+    [Fact]
     public async Task SomeFailuresStillGiveSuggestions()
     {
         Similar(1, Game(100, "New"));

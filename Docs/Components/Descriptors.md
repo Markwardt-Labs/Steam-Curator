@@ -150,8 +150,10 @@ group's suggestions. A score multiplies:
 - Required: what nearly every one of two or more games strongly has. A game with little of it keeps a fraction of its
   score, less with three games than with two, which may share things by chance. Rarity is squared here, so that
   generalities the games happen to share count for little beside what sets them apart.
-- What the order was without descriptors, and store tag likeness to the group's games, which together only nudge it, as
-  descriptors say far more exactly what a game is.
+- How the game stood before it was described, which is what the store says for it: how many of the group's games it is
+  listed with, its tags, the user's taste in tags and its reviews. Only the square root counts, so that descriptors, which
+  say far more exactly what a game is, still decide. A game found only by descriptors is taken to have stood in the middle.
+- How similar it was found to be, and store tag likeness to the group's games, which only nudge it.
 - Overall taste, from what the notes say of what the game has and how the appraised games most like it were enjoyed,
   at most half again either way. Unlimited it let liked things unrelated to a group swamp what the group was after.
 - Descriptors set by hand, up to four times each and twenty in all.
@@ -172,7 +174,16 @@ brought to the top, and were not measured as strictly as what follows. A match b
 because on five sets of seeds, with every candidate scored by an AI that saw no descriptors, strong matches in the top 20
 went from 24 of 100 by tag likeness to 32 by descriptors, and 38 with both. Describing the first 300 candidates found
 clearly more strong matches than the first 120. A further 100 of the games found by searching for tags are described,
-which would otherwise be too far down to be.
+which would otherwise be too far down to be. Each group has these numbers to itself, as groups that shared them had
+their lower games ordered by tags alone.
+
+On the seed benchmark, 32 games of the author's groups hidden one at a time, store tags alone put 62% of them in the top
+20 and 75% in the top 100. Ordering by descriptors, with the groups sharing one cut and nothing of how a game stood
+before, managed 53% and 69%. With a cut per group, that standing kept and the second round of searching it manages 62%
+and 78%. Weighing the standing more found still more of them, but pushed adult games out of the top of a group of adult
+horror games, which store similarity fills with other horror. So did requiring less of what the seeds all have, which
+was kept as it is. Store tags' likeness alone made no difference worth having after description, and no change to the
+weights before it did better than by chance.
 
 On 292 appraisals held out one at a time, adding the likeness by descriptors to the taste learned from tags ranked a
 `Love` or `Favorite` above a `Like` 72% of the time against 68%. A preference per descriptor, as tags have, did worse

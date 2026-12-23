@@ -135,14 +135,46 @@ public sealed class DescriptorSuggestionsTests
     [Fact]
     public void TheSeedsAndTheFirstSuggestionsOfEachGroupAreToBeDescribed()
     {
-        uint[] first = [.. Enumerable.Range(1000, 200).Select(x => (uint)x)];
-        uint[] second = [.. Enumerable.Range(2000, 200).Select(x => (uint)x)];
+        uint[] first = [.. Enumerable.Range(1000, 350).Select(x => (uint)x)];
+        uint[] second = [.. Enumerable.Range(2000, 350).Select(x => (uint)x)];
 
         IReadOnlyList<uint> wanted = suggestions.Wanted(Result(Group([1], first), Group([2], second), Group([])));
 
-        Assert.Equal(302, wanted.Count);
+        // Each group has its full number, however many groups there are.
+        Assert.Equal(602, wanted.Count);
         Assert.Equal<uint>([1, 2, 1000, 2000, 1001, 2001], wanted.Take(6));
-        Assert.DoesNotContain(1150u, wanted);
+        Assert.Contains(1299u, wanted);
+        Assert.DoesNotContain(1300u, wanted);
+    }
+
+    [Fact]
+    public void SomeOfThoseFoundFromTheBestMatchesAreToBeDescribedBesideTheFirst()
+    {
+        GroupResult group = Group([1], [.. Enumerable.Range(1000, 300).Select(x => (uint)x)]);
+        group = group with
+        {
+            Games = [.. group.Games, .. Enumerable.Range(2000, 150).Select(x => new Recommendation { Game = new() { AppId = (uint)x, Name = $"Game {x}" }, SimilarTo = [], IsFromMatches = true })]
+        };
+
+        IReadOnlyList<uint> wanted = suggestions.Wanted(Result(group));
+
+        Assert.Equal(401, wanted.Count);
+        Assert.Contains(2099u, wanted);
+        Assert.DoesNotContain(2100u, wanted);
+    }
+
+    [Fact]
+    public async Task TheBestMatchesOfAGroupAreItsFirstDescribedGames()
+    {
+        await Describe(Game(1, 1), Game(10, 2), Game(11, 1), Game(12, 1), Game(13, 1), Game(14, 1), Game(15, 1), Game(16, 1), Game(2, 3));
+
+        IReadOnlyList<IReadOnlyList<uint>> best = await suggestions.Best(
+            Result(Group([1], 9, 10, 11, 13, 14, 15, 16), Group([3], 10)), x => x == 12, TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, best[0].Count);
+        Assert.All(best[0], x => Assert.Contains(x, new uint[] { 11, 13, 14, 15, 16 }));
+        // Nothing described says what the second group is after.
+        Assert.Empty(best[1]);
     }
 
     private async Task Describe(params GameDescription[] games)

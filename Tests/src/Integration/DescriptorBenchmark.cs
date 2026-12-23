@@ -17,20 +17,13 @@ public sealed class DescriptorBenchmark : IDisposable
     private readonly int batchSize = 10;
     private readonly int batchesAtOnce = 4;
     private readonly int neighbors = 25;
-    private readonly int seedCount = 5;
+    private readonly int seedCount = 4;
     private readonly int seedDraws = 20;
+    private readonly double taggedBar = 0.2;
     private readonly TestStorage storage = new();
     private readonly DescriptorMeasure measure = new();
     private readonly PairwiseAccuracy accuracy = new();
-    private readonly Dictionary<uint, Appraisal> appraisals = [];
-    private readonly Dictionary<uint, StoreGame> info = [];
-    private readonly Dictionary<uint, IGameEntry> entries = [];
-    private readonly HashSet<uint> ignored = [];
-    private IReadOnlyDictionary<uint, Dismissal> dismissals = new Dictionary<uint, Dismissal>();
-    private IReadOnlyDictionary<uint, Tracking> tracking = new Dictionary<uint, Tracking>();
-    private Dictionary<int, string> tagNames = [];
-    private DescriptorState state = new();
-    private string account = string.Empty;
+    private BenchmarkLibrary library = null!;
 
     /// <inheritdoc />
     public void Dispose()
@@ -55,23 +48,23 @@ public sealed class DescriptorBenchmark : IDisposable
             Environment.SetEnvironmentVariable(name, null);
         }
 
-        AccountDatabases databases = Copy(data);
         using HttpClient http = new(new RetryHandler(new SocketsHttpHandler(), 3, TimeSpan.FromSeconds(1))) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("SteamCurator");
         SteamStore store = new(http);
-        DescriptorStore kept = new(databases);
+        library = new(storage);
+        await library.Load(data, store, cancellation);
+        DescriptorStore kept = new(library.Databases);
         DossierReader reader = new(store, kept, TimeProvider.System);
         string workspace = storage.PathOf("ai/workspace");
         Directory.CreateDirectory(workspace);
         Prompter prompter = new(storage.PathOf("ai"));
         DescriberAi ai = new(prompter, workspace);
-        await Load(databases, store, kept, cancellation);
 
-        List<uint> wanted = appraisals.Where(x => x.Value >= Appraisal.Like).Select(x => x.Key).Where(info.ContainsKey).Order().ToList();
-        List<uint> unwanted = appraisals.Where(x => x.Value < Appraisal.Like).Select(x => x.Key)
-            .Concat(dismissals.Keys.Concat(ignored).Where(x => !appraisals.ContainsKey(x)))
+        List<uint> wanted = library.Appraisals.Where(x => x.Value >= Appraisal.Like).Select(x => x.Key).Where(library.Info.ContainsKey).Order().ToList();
+        List<uint> unwanted = library.Appraisals.Where(x => x.Value < Appraisal.Like).Select(x => x.Key)
+            .Concat(library.Dismissals.Keys.Concat(library.Ignored).Where(x => !library.Appraisals.ContainsKey(x)))
             .Distinct()
-            .Where(info.ContainsKey)
+            .Where(library.Info.ContainsKey)
             .Order()
             .ToList();
         StringBuilder text = new();
@@ -88,7 +81,7 @@ public sealed class DescriptorBenchmark : IDisposable
 
             DescriptorTree earlier = new DescriptorTree().Apply(await EarlierWay(prompter, workspace, evidence, cancellation)).Tree;
             TreeStudy study = new(reader, ai);
-            StudiedEvidence studied = await study.Study(account, "US", PromptProvider.Claude, new(), evidence, true, state.Notes.Select(x => x.AppId).Where(x => !away.Contains(x)).ToList(), [], _ => { }, cancellation);
+            StudiedEvidence studied = await study.Study(library.Account, "US", PromptProvider.Claude, new(), evidence, true, library.State.Notes.Select(x => x.AppId).Where(x => !away.Contains(x)).ToList(), [], _ => { }, cancellation);
             DescriptorTree current = new DescriptorTree().Apply(await ai.Revise(PromptProvider.Claude, new(), studied.Evidence, string.Empty, cancellation)).Tree;
             DescriptorTree unlinked = current with { Descriptors = current.Descriptors.Select(x => x with { Broader = 0 }).ToList() };
 
@@ -137,79 +130,21 @@ public sealed class DescriptorBenchmark : IDisposable
     private int Setting(string name, int fallback)
         => int.TryParse(Environment.GetEnvironmentVariable($"STEAMCURATOR_BENCHMARK_{name}"), CultureInfo.InvariantCulture, out int value) ? value : fallback;
 
-    private AccountDatabases Copy(string data)
-    {
-        string source = Directory.GetFiles(Path.Combine(data, "accounts"), "account-*.db").OrderByDescending(x => new FileInfo(x).Length).First();
-        account = Path.GetFileNameWithoutExtension(source)["account-".Length..];
-        Directory.CreateDirectory(storage.PathOf("accounts"));
-        foreach (string file in new[] { source, $"{source}-wal" }.Where(File.Exists))
-        {
-            File.Copy(file, storage.PathOf($"accounts/{Path.GetFileName(file)}"));
-        }
-
-        AccountDatabases databases = storage.Databases();
-        databases.Use(account);
-        return databases;
-    }
-
-    private async Task Load(AccountDatabases databases, SteamStore store, DescriptorStore kept, CancellationToken cancellation = default)
-    {
-        EarlierFiles files = storage.Earlier();
-        foreach ((uint appId, Appraisal appraisal) in await new AppraisalStore(databases, files).Load(account, cancellation))
-        {
-            appraisals[appId] = appraisal;
-        }
-
-        dismissals = await new DismissalStore(databases).Load(account, cancellation);
-        tracking = await new TrackedStore(databases).Load(account, cancellation);
-        state = await kept.Load(account, cancellation);
-        LibrarySnapshot snapshot = await new LibraryCache(databases, files).Load(account, cancellation)
-            ?? throw new InvalidOperationException("Nothing is saved of the account's lists.");
-        tagNames = snapshot.Tags.ToDictionary(x => x.Id, x => x.Name);
-        ignored.UnionWith(snapshot.Lists?.Ignored ?? []);
-        foreach (StoreGame game in snapshot.Info)
-        {
-            info[game.AppId] = game;
-        }
-
-        uint[] missing = appraisals.Keys.Concat(dismissals.Keys).Where(x => !info.ContainsKey(x)).Distinct().ToArray();
-        foreach (StoreGame game in await store.GetGames(missing, "US", cancellation))
-        {
-            info[game.AppId] = game;
-        }
-    }
-
-    private IGameEntry Entry(uint appId)
-    {
-        if (!entries.TryGetValue(appId, out IGameEntry? entry))
-        {
-            entry = new GameEntry(appId, Mock.Of<IGameActions>()) { Info = info.GetValueOrDefault(appId) };
-            entry.Appraisal = appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null;
-            entry.SavedTracking = tracking.TryGetValue(appId, out Tracking level) ? level : null;
-            entry.IsDismissalSaved = dismissals.ContainsKey(appId);
-            entry.IsExpelledSaved = dismissals.TryGetValue(appId, out Dismissal dismissal) && dismissal == Dismissal.Expelled;
-            entry.IsIgnored = ignored.Contains(appId);
-            entries.Add(appId, entry);
-        }
-
-        return entry;
-    }
-
     // What the app gathers, with nothing at all told of the hidden games.
     private TreeEvidence Evidence(HashSet<uint> away)
     {
-        List<IGameEntry> all = appraisals.Keys.Concat(dismissals.Keys).Concat(ignored).Concat(tracking.Keys)
+        List<IGameEntry> all = library.Appraisals.Keys.Concat(library.Dismissals.Keys).Concat(library.Ignored).Concat(library.Tracking.Keys)
             .Distinct()
-            .Where(x => !away.Contains(x) && info.ContainsKey(x))
-            .Select(Entry)
+            .Where(x => !away.Contains(x) && library.Info.ContainsKey(x))
+            .Select(library.Entry)
             .ToList();
-        List<GameNote> notes = state.Notes.Where(x => !away.Contains(x.AppId)).ToList();
+        List<GameNote> notes = library.State.Notes.Where(x => !away.Contains(x.AppId)).ToList();
         return new TreeEvidenceBuilder().Build(
             all.Where(x => x.Appraisal is not null).ToList(),
             all.Where(x => x.IsDismissed && x.Appraisal is null).ToList(),
             all.Where(x => x.IsTracked && !x.IsDismissed && x.Appraisal is null).ToList(),
-            x => tagNames.GetValueOrDefault(x),
-            notes.Select(x => (info.GetValueOrDefault(x.AppId)?.Name ?? $"App {x.AppId}", appraisals.TryGetValue(x.AppId, out Appraisal a) ? a : (Appraisal?)null, x.Liked, x.Disliked)).ToList());
+            x => library.TagNames.GetValueOrDefault(x),
+            notes.Select(x => (library.Info.GetValueOrDefault(x.AppId)?.Name ?? $"App {x.AppId}", library.Appraisals.TryGetValue(x.AppId, out Appraisal a) ? a : (Appraisal?)null, x.Liked, x.Disliked)).ToList());
     }
 
     private async Task<Dictionary<uint, GameDescription>> Describe(DescriberAi ai, DossierReader reader, DescriptorTree tree, List<uint> games, CancellationToken cancellation = default)
@@ -222,7 +157,7 @@ public sealed class DescriptorBenchmark : IDisposable
             await turns.WaitAsync(cancellation);
             try
             {
-                IReadOnlyDictionary<uint, GameDossier> dossiers = await reader.Read(account, batch, "US", cancellation);
+                IReadOnlyDictionary<uint, GameDossier> dossiers = await reader.Read(library.Account, batch, "US", cancellation);
                 foreach (GameReading reading in await ai.Describe(PromptProvider.Claude, asked, dossiers.Values.ToList(), cancellation))
                 {
                     if (!reading.IsDeclined)
@@ -258,7 +193,7 @@ public sealed class DescriptorBenchmark : IDisposable
     private double ByTags(List<uint> known, List<uint> wanted, List<uint> unwanted)
     {
         HashSet<int> Tags(uint appId)
-            => [.. info[appId].TagIds];
+            => [.. library.Info[appId].TagIds];
 
         return ByLikeness(
             known.Select(x => (Tags(x), Enjoyment(x))).ToList(),
@@ -285,21 +220,23 @@ public sealed class DescriptorBenchmark : IDisposable
         return accuracy.Measure(wanted.Select(Score).ToList(), unwanted.Select(Score).ToList());
     }
 
-    // How the ranker places the hidden games among games added to a group, over several groups of liked games.
+    // How the ranker places the hidden games among games added to a group, over several groups of liked games that belong
+    // together. They are put together by store tags, which favors neither tree.
     private double FromSeeds(DescriptorTree tree, Dictionary<uint, GameDescription> descriptions, List<uint> known, List<uint> wanted, List<uint> unwanted, Random chance)
     {
         List<uint> liked = known.Where(x => descriptions.ContainsKey(x) && Enjoyment(x) > 0).Order().ToList();
         DescriptorRanker ranker = new();
+        BenchmarkGroups groups = new();
         List<double> found = [];
-        for (int draw = 0; draw < seedDraws && liked.Count >= seedCount; draw++)
+        foreach (IReadOnlyList<uint> group in groups.Make(liked, groups.ByTags(liked, library.Info), taggedBar, seedDraws, seedCount, chance))
         {
             IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
             {
                 Tree = tree,
                 Descriptions = descriptions,
                 Candidates = wanted.Concat(unwanted).Where(descriptions.ContainsKey).Select(x => new RankingCandidate(x, 0, 1)).ToList(),
-                Seeds = liked.OrderBy(_ => chance.Next()).Take(seedCount).ToList(),
-                Appraisals = appraisals.Where(x => known.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value),
+                Seeds = group,
+                Appraisals = library.Appraisals.Where(x => known.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value),
                 IsAdultWelcome = true
             });
             found.Add(accuracy.Measure(
@@ -311,7 +248,7 @@ public sealed class DescriptorBenchmark : IDisposable
     }
 
     private double Enjoyment(uint appId)
-        => appraisals.TryGetValue(appId, out Appraisal appraisal)
+        => library.Appraisals.TryGetValue(appId, out Appraisal appraisal)
             ? appraisal switch
             {
                 Appraisal.Favorite => 3,

@@ -405,8 +405,11 @@ group 2, of group 3, then the second of group 1, and so on, more of them loading
 drawn games are not shown. A card says which game you added it is like, where it is like one.
 
 Once descriptors are set up (see below), the suggestions show at once and their games are described meanwhile, up to
-300 shared among the groups. The top bar says how far that has got, and `Update Order`, over the top of the cards, then
-puts them in the order the descriptors give. Cards found by descriptors alone say `Matches by descriptors`.
+300 for each group and 100 more of those found by their tags. The top bar says how far that has got, and `Update Order`,
+over the top of the cards, then puts them in the order the descriptors give. While `Allow Describing` is on, the games
+similar to each group's best matches are then looked through as well, up to 100 more of them for each group are
+described, and `Update Order` offers them when that is done. Cards found by descriptors alone say
+`Matches by descriptors`.
 
 - The sidebar holds the seed selector, `Run`, the groups, `NEVER DRAWN` and the `GLOBAL FILTERS`, which apply to every
   group. A group has filters of its own, and a suggestion or drawn game must pass both. With no views, sort or search by

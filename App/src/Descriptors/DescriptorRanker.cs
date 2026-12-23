@@ -85,6 +85,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
         Dictionary<uint, double> taste = Taste(described.Select(x => (x.Candidate.AppId, x.Has)).ToList(), input, known, rarity, noted);
         double mostShared = Math.Max(described.Max(x => x.Shared), double.Epsilon);
         double mostNearest = Math.Max(described.Max(x => x.Nearest), double.Epsilon);
+        double mostPrior = input.Candidates.Max(x => x.Prior);
         double mostMerit = Math.Max(input.Candidates.Max(x => x.Merit), double.Epsilon);
 
         // All that any seed has, to whatever degree, and what the group asks for. Nothing is new while no seed has been described.
@@ -108,10 +109,15 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
                 return candidate.Reception * unwanted * Favor(favored, has) * (floor + Math.Pow(match, weights.MatchPower)) * Gate(required, has, rarity, seeds.Count)
                     * (1 + (weights.MeritShare * candidate.Merit / mostMerit))
                     * (1 + (weights.TagShare * (x.Second - 0.5)))
+                    * Standing(candidate.Prior, mostPrior)
                     * Math.Pow(weights.TasteLimit, taste.GetValueOrDefault(candidate.AppId) / furthestTaste)
                     * SetByHand(set, has);
             });
     }
+
+    // What how a game stood before description does to its score, which is nothing where none of them stood anywhere.
+    private double Standing(double prior, double most)
+        => most <= 0 ? 1 : Math.Pow(weights.PriorFloor + (prior / most), weights.PriorPower);
 
     // What a game keeps of its score for being built on what no seed has at all, above all where that is sexual content.
     private double Unfamiliar(HashSet<int> familiar, bool isSexualWelcome, Dictionary<int, double> has, Dictionary<int, Descriptor> known, Dictionary<int, double> rarity)

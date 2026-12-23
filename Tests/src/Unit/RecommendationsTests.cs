@@ -583,6 +583,41 @@ public sealed class RecommendationsTests
         Assert.False(recommendations.CanUpdateOrder);
     }
 
+    [AvaloniaFact]
+    public async Task LooksFurtherFromTheBestMatchesOnceTheFirstGamesAreDescribed()
+    {
+        test.Described = new()
+        {
+            Tree = new DescriptorTree().Apply([new() { Kind = TreeChangeKind.Add, Name = "Ghosts", Definition = "Has ghosts." }]).Tree,
+            Settings = new() { IsAllowed = true }
+        };
+        test.Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PromptProvider _, IReadOnlyList<Descriptor> asked, IReadOnlyList<GameDossier> games, CancellationToken _) =>
+                games.Select(game => new GameReading
+                {
+                    AppId = game.Game.AppId,
+                    Levels = asked.ToDictionary(x => x.Id, _ => game.Game.AppId is 4 or 100 or 200 ? DescriptorLevel.Core : DescriptorLevel.Absent)
+                }).ToList());
+        test.Describer.Setup(x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<IReadOnlyList<(GameNote, Appraisal?)>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        test.Similar[1] = [];
+        test.Similar[4] = [100, 101];
+        // Only listed with the game that matches, not with the one added.
+        test.Similar[100] = [200];
+        await Open();
+        Add(recommendations.Seeds.Groups[0].Added, "owned");
+        library.ShowCommand.Execute(GameList.Recommended);
+
+        await recommendations.FindCommand.ExecuteAsync(null);
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+
+        Assert.False(recommendations.IsDescribing);
+        Assert.True(recommendations.CanUpdateOrder);
+        Assert.DoesNotContain(200u, recommendations.Page.Cards.Select(x => x.Entry.AppId));
+        recommendations.UpdateOrderCommand.Execute(null);
+        Assert.Equal<uint>([100, 200], recommendations.Page.Cards.Select(x => x.Entry.AppId).Take(2).Order().ToList());
+    }
+
     [Fact]
     public async Task LessLikeThisTakesAGameOffAtOnceAndIsKeptByItsGroup()
     {

@@ -15,6 +15,15 @@ internal sealed record RankingWeights
     /// <summary>Gets the power the match is raised to, which sets how much it counts against a game's reviews.</summary>
     public double MatchPower { get; init; } = 2;
 
+    /// <summary>
+    /// Gets the power how a game stood before description is raised to, which keeps what the store says for it: how many of a
+    /// group's games it is listed with, its tags and its reviews.
+    /// </summary>
+    public double PriorPower { get; init; } = 0.5;
+
+    /// <summary>Gets what is added to that standing first, so that the lowest keeps some of its score.</summary>
+    public double PriorFloor { get; init; } = 0.05;
+
     /// <summary>Gets how much what the order was without descriptors still counts.</summary>
     public double MeritShare { get; init; } = 0.3;
 

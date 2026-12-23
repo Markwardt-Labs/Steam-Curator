@@ -21,6 +21,9 @@ internal sealed record Recommendation
     /// <summary>Gets whether it was found only by searching the store for the tags of a group's games.</summary>
     public bool IsFromSearch { get; init; }
 
+    /// <summary>Gets whether it was found only as similar to games that had already matched a group by their descriptors.</summary>
+    public bool IsFromMatches { get; init; }
+
     /// <summary>Gets which group's turn listed it, the first being zero.</summary>
     public int Group { get; init; }
 }

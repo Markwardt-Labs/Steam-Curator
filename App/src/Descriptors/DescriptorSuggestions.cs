@@ -22,6 +22,13 @@ internal interface IDescriptorSuggestions
     /// <returns>The suggestions in order, each game once.</returns>
     Task<IReadOnlyList<Recommendation>> Arrange(RecommendationResult result, Func<uint, bool> isExcluded, bool isSettled, CancellationToken cancellation = default);
 
+    /// <summary>Gets the described games that match each group best, from which more can be looked for.</summary>
+    /// <param name="result">The suggestions.</param>
+    /// <param name="isExcluded">Tells which games must not be suggested.</param>
+    /// <param name="cancellation">Abandons the work.</param>
+    /// <returns>The games group by group, none for a group that nothing described says what it is after.</returns>
+    Task<IReadOnlyList<IReadOnlyList<uint>>> Best(RecommendationResult result, Func<uint, bool> isExcluded, CancellationToken cancellation = default);
+
     /// <summary>Lets the groups take turns with what they suggested, in the order they suggested it.</summary>
     /// <param name="result">The suggestions.</param>
     /// <returns>The suggestions that pass the descriptor filters, each game once.</returns>
@@ -34,10 +41,14 @@ internal interface IDescriptorSuggestions
 /// <param name="reception">What a game's reviews do to its score.</param>
 internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDescriptorRanker ranker, IReviewReception reception) : IDescriptorSuggestions
 {
-    // How many suggestions are described, shared among the groups, and how many more of those found by searching for tags, which
-    // would otherwise be too far down to be.
+    // How many suggestions of each group are described, how many more of those found by searching for tags, which would
+    // otherwise be too far down to be, and how many of those found by looking further from its best matches.
     private readonly int described = 300;
     private readonly int searched = 100;
+    private readonly int widened = 100;
+
+    // How many of a group's best matches are looked further from.
+    private readonly int matches = 5;
 
     // The most games a group adds by their descriptors when it has none suggested to measure them against.
     private readonly int unmeasuredLimit = 20;
@@ -45,10 +56,10 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
     /// <inheritdoc />
     public IReadOnlyList<uint> Wanted(RecommendationResult result)
     {
-        int groups = Math.Max(1, result.Groups.Count(x => x.Seeds.Count > 0));
         List<List<Recommendation>> wanted = result.Groups
-            .Select(x => x.Games.Where(y => !y.IsFromSearch).Take(described / groups)
-                .Concat(x.Games.Where(y => y.IsFromSearch).Take(searched / groups))
+            .Select(x => x.Games.Where(y => !y.IsFromSearch && !y.IsFromMatches).Take(described)
+                .Concat(x.Games.Where(y => y.IsFromSearch).Take(searched))
+                .Concat(x.Games.Where(y => y.IsFromMatches).Take(widened))
                 .ToList())
             .ToList();
         return result.Seeds
@@ -66,6 +77,28 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             return Interleave(result);
         }
 
+        return TakeTurns(await OrderGroups(result, isExcluded, isSettled, cancellation));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<IReadOnlyList<uint>>> Best(RecommendationResult result, Func<uint, bool> isExcluded, CancellationToken cancellation = default)
+    {
+        if (!descriptors.IsOpen)
+        {
+            return [.. result.Groups.Select(_ => Array.Empty<uint>())];
+        }
+
+        List<IReadOnlyList<Recommendation>> ordered = await OrderGroups(result, isExcluded, true, cancellation);
+        return ordered
+            .Zip(result.Groups, (games, group) => (IReadOnlyList<uint>)(IsJudged(group)
+                ? games.Where(x => descriptors.Descriptions.GetValueOrDefault(x.Game.AppId) is { Ratings.Count: > 0 }).Take(matches).Select(x => x.Game.AppId).ToList()
+                : []))
+            .ToList();
+    }
+
+    // Each group in its own order, before they take turns.
+    private async Task<List<IReadOnlyList<Recommendation>>> OrderGroups(RecommendationResult result, Func<uint, bool> isExcluded, bool isSettled, CancellationToken cancellation = default)
+    {
         HashSet<uint> seeds = [.. result.Seeds, .. Rejected(result)];
         List<uint> others = descriptors.Descriptions
             .Where(x => x.Value.Ratings.Count > 0 && !seeds.Contains(x.Key) && !result.Appraisals.ContainsKey(x.Key) && !isExcluded(x.Key))
@@ -77,7 +110,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
         Dictionary<uint, double> neighbors = [];
         HashSet<uint> rejected = Rejected(result);
-        return TakeTurns(result.Groups.Select(x => Filter(x, Order(x, result.Appraisals, listings, today, isSettled, neighbors), rejected)));
+        return result.Groups.Select(x => (IReadOnlyList<Recommendation>)Filter(x, Order(x, result.Appraisals, listings, today, isSettled, neighbors), rejected)).ToList();
     }
 
     /// <inheritdoc />
@@ -92,17 +125,20 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
     {
         // The games the user added say what the group is after. Those drawn only widen where its suggestions come from, so that
         // they cannot outvote the added ones. A group none of whose measure has been described has nothing to judge other games by.
-        IReadOnlyList<uint> measured = group.Added.Count > 0 ? group.Added : group.Seeds;
-        bool isJudged = (group.Favored.Count > 0 && group.Seeds.Count > 0) || measured.Any(x => descriptors.Descriptions.GetValueOrDefault(x) is { Ratings.Count: > 0 });
+        IReadOnlyList<uint> measured = Measured(group);
+        bool isJudged = IsJudged(group);
         HashSet<uint> suggested = [.. group.Games.Select(x => x.Game.AppId)];
         List<Recommendation> found = isJudged
             ? listings.Where(x => !suggested.Contains(x.AppId) && group.Filter.Passes(x, today))
                 .Select(x => new Recommendation { Game = x, SimilarTo = [], IsFromDescriptors = true })
                 .ToList()
             : [];
-        // A game found only so counts as the least similar of those Steam gave, and so is judged by how it matches.
+        // A game found only so counts as the least similar of those Steam gave, and so is judged by how it matches. Where it
+        // would have stood before description is not known, so it is taken to have stood in the middle.
         double least = group.Games.Select(x => x.Merit).DefaultIfEmpty().Min();
-        found = found.Select(x => x with { Merit = least }).ToList();
+        List<double> standing = group.Games.Where(x => !x.IsFromMatches).Select(x => x.Score).Order().ToList();
+        double middle = standing.Count == 0 ? 0 : standing[(standing.Count - 1) / 2];
+        found = found.Select(x => x with { Merit = least, Score = middle }).ToList();
         List<Recommendation> candidates = [.. group.Games, .. found];
         if (candidates.Count == 0)
         {
@@ -124,7 +160,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             SetScores = descriptors.SetScores,
             Neighbors = neighbors,
             Candidates = candidates
-                .Select(x => new RankingCandidate(x.Game.AppId, x.Merit, reception.Factor(x.Game)) { Tags = x.Game.TagIds, IsAdult = x.Game.Traits.HasFlag(GameTraits.Adult) })
+                .Select(x => new RankingCandidate(x.Game.AppId, x.Merit, reception.Factor(x.Game)) { Tags = x.Game.TagIds, IsAdult = x.Game.Traits.HasFlag(GameTraits.Adult), Prior = x.Score })
                 .ToList()
         });
         if (scores.Count == 0)
@@ -147,6 +183,12 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
         arranged.AddRange(turns);
         return arranged;
     }
+
+    private IReadOnlyList<uint> Measured(GroupResult group)
+        => group.Added.Count > 0 ? group.Added : group.Seeds;
+
+    private bool IsJudged(GroupResult group)
+        => (group.Favored.Count > 0 && group.Seeds.Count > 0) || Measured(group).Any(x => descriptors.Descriptions.GetValueOrDefault(x) is { Ratings.Count: > 0 });
 
     private List<Recommendation> Filter(GroupResult group, IReadOnlyList<Recommendation> games, HashSet<uint> rejected)
         => games.Where(x => !rejected.Contains(x.Game.AppId) && group.Filter.MatchesDescriptors(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId) is GameDescription description ? descriptors.Tree.Present(description) : []))
