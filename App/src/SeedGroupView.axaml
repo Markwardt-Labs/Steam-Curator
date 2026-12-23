@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="clr-namespace:Markwardt.SteamCurator"
+             x:Class="Markwardt.SteamCurator.SeedGroupView"
+             x:ClassModifier="internal"
+             x:DataType="app:ISeedGroup">
+  <Expander Name="GroupSection" Classes="filter">
+    <Expander.Header>
+      <StackPanel Margin="0,4">
+        <TextBlock Name="GroupTitle" Classes="label" Text="{Binding Title}" />
+        <TextBlock Name="GroupSummary" Classes="summary" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}" />
+      </StackPanel>
+    </Expander.Header>
+    <StackPanel Spacing="8">
+      <app:GamePickerView x:Name="Added" DataContext="{Binding Added}" />
+
+      <Grid ColumnDefinitions="*,Auto,34,Auto">
+        <TextBlock Text="Drawn" FontSize="12" VerticalAlignment="Center" />
+        <Button Name="FewerButton" Grid.Column="1" Classes="chip" Content="−" Command="{Binding FewerCommand}" AutomationProperties.Name="Draw fewer" />
+        <TextBlock Name="DrawText" Grid.Column="2" Text="{Binding Draws}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Button Name="MoreButton" Grid.Column="3" Classes="chip" Content="+" Command="{Binding MoreCommand}" AutomationProperties.Name="Draw more" />
+      </Grid>
+
+      <Expander Name="GroupFilterSection" Classes="filter">
+        <Expander.Header>
+          <TextBlock Classes="label" Text="FILTERS" />
+        </Expander.Header>
+        <app:RecommendationFiltersView x:Name="GroupFilters" DataContext="{Binding Filters}" />
+      </Expander>
+
+      <Button Name="RemoveGroupButton" Classes="chip" Content="Remove Group" HorizontalAlignment="Right" Command="{Binding RemoveCommand}" />
+    </StackPanel>
+  </Expander>
+</UserControl>

@@ -24,6 +24,12 @@ internal sealed record RankingInput
     /// <summary>Gets what the user wrote of games.</summary>
     public IReadOnlyList<GameNote> Notes { get; init; } = [];
 
+    /// <summary>
+    /// Gets what the appraised games most like each game were found to say of it, which is filled in as games are placed. It can
+    /// be shared between placings of games by the same descriptions and appraisals, which spares finding it again.
+    /// </summary>
+    public IDictionary<uint, double> Neighbors { get; init; } = new Dictionary<uint, double>();
+
     /// <summary>Gets how much the user set by hand that they like descriptors, which replaces what the notes say of them.</summary>
     public IReadOnlyDictionary<int, int> SetScores { get; init; } = new Dictionary<int, int>();
 }

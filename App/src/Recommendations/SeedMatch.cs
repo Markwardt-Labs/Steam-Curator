@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A game found by searching for one to add to the seeds or to remove from them.</summary>
+/// <summary>A game found by searching for one to pick.</summary>
 internal interface ISeedMatch
 {
     /// <summary>Gets the Steam application id.</summary>
@@ -9,17 +9,11 @@ internal interface ISeedMatch
     /// <summary>Gets the game's name.</summary>
     string Name { get; }
 
-    /// <summary>Gets whether the game is among the added games.</summary>
-    bool IsAdded { get; }
+    /// <summary>Gets whether the game is in the list already.</summary>
+    bool IsChosen { get; }
 
-    /// <summary>Gets whether the game is among the removed games.</summary>
-    bool IsRemoved { get; }
-
-    /// <summary>Gets the command that adds the game, which takes it off the removed games.</summary>
-    IRelayCommand AddCommand { get; }
-
-    /// <summary>Gets the command that removes the game, which takes it off the added games.</summary>
-    IRelayCommand RemoveCommand { get; }
+    /// <summary>Gets the command that puts the game in the list.</summary>
+    IRelayCommand ChooseCommand { get; }
 }
 
 /// <inheritdoc cref="ISeedMatch" />
@@ -28,18 +22,14 @@ internal sealed class SeedMatch : ISeedMatch
     /// <summary>Initializes a new instance of the <see cref="SeedMatch"/> class.</summary>
     /// <param name="appId">The Steam application id.</param>
     /// <param name="name">The game's name.</param>
-    /// <param name="isAdded">Whether the game is among the added games.</param>
-    /// <param name="isRemoved">Whether the game is among the removed games.</param>
-    /// <param name="add">Adds the game.</param>
-    /// <param name="remove">Removes the game.</param>
-    public SeedMatch(uint appId, string name, bool isAdded, bool isRemoved, Action add, Action remove)
+    /// <param name="isChosen">Whether the game is in the list already.</param>
+    /// <param name="choose">Puts it in the list.</param>
+    public SeedMatch(uint appId, string name, bool isChosen, Action choose)
     {
         AppId = appId;
         Name = name;
-        IsAdded = isAdded;
-        IsRemoved = isRemoved;
-        AddCommand = new RelayCommand(add, () => !IsAdded);
-        RemoveCommand = new RelayCommand(remove, () => !IsRemoved);
+        IsChosen = isChosen;
+        ChooseCommand = new RelayCommand(choose, () => !IsChosen);
     }
 
     /// <inheritdoc />
@@ -49,14 +39,8 @@ internal sealed class SeedMatch : ISeedMatch
     public string Name { get; }
 
     /// <inheritdoc />
-    public bool IsAdded { get; }
+    public bool IsChosen { get; }
 
     /// <inheritdoc />
-    public bool IsRemoved { get; }
-
-    /// <inheritdoc />
-    public IRelayCommand AddCommand { get; }
-
-    /// <inheritdoc />
-    public IRelayCommand RemoveCommand { get; }
+    public IRelayCommand ChooseCommand { get; }
 }

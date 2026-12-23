@@ -35,6 +35,7 @@ internal sealed partial class App : Application
                 new LibraryCache(databases, earlier),
                 new VideoPlayer(),
                 new ViewStore(databases, earlier),
+                new SeedStore(databases),
                 new TrackedStore(databases),
                 new DismissalStore(databases),
                 new PreferenceStore(databases),

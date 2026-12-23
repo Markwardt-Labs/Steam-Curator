@@ -71,7 +71,8 @@ public sealed class RecommendationViewTests
         Assert.Contains("Suggested 10", texts);
         Assert.Contains("About Suggested 10", texts);
         Assert.Contains("Action", texts);
-        Assert.Contains("Similar to Alpha", texts);
+        // Alpha is drawn, and drawn games are not named.
+        Assert.DoesNotContain(texts, x => x?.StartsWith("Similar to", StringComparison.Ordinal) == true);
         Assert.All(cards, card =>
         {
             Image banner = card.GetVisualDescendants().OfType<Image>().First();
@@ -172,7 +173,7 @@ public sealed class RecommendationViewTests
     [AvaloniaFact]
     public void ClickingACardShowsTheGamesDetails()
     {
-        test.Appraisals[1] = Appraisal.Like;
+        test.Appraisals[1] = Appraisal.Love;
         test.Store.Setup(x => x.GetDetails(10, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StoreGameDetails { Game = new() { AppId = 10, Name = "Suggested 10" } });
         window.Show();

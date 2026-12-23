@@ -19,7 +19,7 @@ public sealed class FilterViewsTests
         library = test.Create();
     }
 
-    private IFilterViews Views => library.Views;
+    private INamedSettings Views => library.Views;
 
     [Fact]
     public async Task TheDefaultViewIsSelectedAndFiltersTheGamesFromTheStart()

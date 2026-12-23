@@ -16,22 +16,20 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     // Keeps games with nothing in common with the seeds in the order they would have had among themselves.
     private readonly double floor = 0.01;
 
-    // A common descriptor still says something.
-    private readonly double rarityFloor = 0.3;
-
-    // The strength from which a game counts as having a descriptor when its rarity is judged.
-    private readonly double counted = 0.7;
-    // The most the notes raise a game, or lower it, many times over.
-    private readonly double mostNoteFactor = 20;
+    // A descriptor no game was checked for counts as a common one.
+    private readonly double common = 0.3;
 
     private readonly TagLikeness likeness = new();
     private readonly NotePreference opinions = new();
+    private readonly DescriptorMeasure measure = new();
 
     // How many of the appraised games most like a game speak for it, how many it takes to speak at all, and how much one must
     // be alike before what is said counts in full.
     private readonly int neighbors = 25;
     private readonly int leastAppraised = 20;
     private readonly double doubt = 0.3;
+
+    // The most deviations from the others that the overall taste tells apart.
     private readonly double furthestTaste = 2;
 
     /// <summary>Initializes a new instance of the <see cref="DescriptorRanker"/> class with the weights found best.</summary>
@@ -44,86 +42,154 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     public IReadOnlyDictionary<uint, double> Score(RankingInput input)
     {
         Dictionary<int, Descriptor> known = input.Tree.Descriptors.ToDictionary(x => x.Id);
-        Dictionary<int, double> rarity = Rarity(input.Descriptions.Values, known);
-        IReadOnlyDictionary<int, double> preference = opinions.Weigh(input.Tree, input.Notes, x => Appraised(input.Appraisals, x), input.SetScores);
+        Dictionary<int, double> rarity = measure.Rarity(input.Descriptions.Values, known);
+        Dictionary<int, double> set = input.SetScores.Where(x => known.ContainsKey(x.Key) && x.Value != 0).ToDictionary(x => x.Key, x => x.Value / 100.0);
 
-        // What the notes speak of counts for more when games are compared: what is liked is sought the harder and what is
-        // disliked the less, while either tells appraised games apart.
-        Dictionary<int, double> sought = Weigh(rarity, preference, x => x >= 0 ? 1 + (weights.NoteEmphasis * x) : 1 / (1 - (weights.NoteEmphasis * x)));
-        Dictionary<int, double> telling = Weigh(rarity, preference, x => 1 + (weights.NoteEmphasis * Math.Abs(x)));
+        // What was set by hand counts on its own, and so is left out of what the notes say.
+        Dictionary<int, double> noted = opinions.Weigh(input.Tree, input.Notes, x => Appraised(input.Appraisals, x))
+            .Where(x => !input.SetScores.ContainsKey(x.Key))
+            .ToDictionary();
         Dictionary<uint, GameNote> notes = input.Notes.ToDictionary(x => x.AppId);
         List<Dictionary<int, double>> seeds = input.Seeds
             .Select(x => Seed(x, input, notes, known))
             .Where(x => x.Count > 0)
             .ToList();
-        Dictionary<int, double> shared = seeds.SelectMany(x => x.Keys).Distinct()
-            .ToDictionary(x => x, x => sought.GetValueOrDefault(x, rarityFloor) * Math.Pow(seeds.Average(seed => seed.GetValueOrDefault(x)), weights.SharedPower));
+        Dictionary<int, double> shared = seeds.SelectMany(x => x.Keys).Distinct().ToDictionary(
+            x => x,
+            x => rarity.GetValueOrDefault(x, common) * Math.Pow(seeds.Average(seed => Math.Min(1, seed.GetValueOrDefault(x))), weights.SharedPower));
+        Dictionary<int, double> required = Required(seeds);
 
         List<(RankingCandidate Candidate, Dictionary<int, double> Has, double Shared, double Nearest)> described = [];
-        foreach (RankingCandidate candidate in input.Candidates)
+        foreach (RankingCandidate candidate in input.Candidates.DistinctBy(x => x.AppId))
         {
             if (input.Descriptions.GetValueOrDefault(candidate.AppId) is GameDescription description && description.Ratings.Count > 0)
             {
-                Dictionary<int, double> has = Has(description, known);
-                described.Add((candidate, has, Covered(shared, has), Nearest(seeds, has, sought)));
+                Dictionary<int, double> has = measure.Has(description, known);
+                described.Add((candidate, has, Covered(shared, has), Nearest(seeds, has, rarity)));
             }
         }
 
-        if (described.Count == 0 || (seeds.Count == 0 && preference.Count == 0))
+        if (described.Count == 0 || (seeds.Count == 0 && noted.Count == 0 && set.Count == 0))
         {
             return new Dictionary<uint, double>();
         }
 
         IReadOnlyList<double> alike = likeness.Measure(described.Select(x => x.Candidate.Tags).ToList(), input.SeedTags);
-        Dictionary<uint, double> tagged = described.Zip(alike).DistinctBy(x => x.First.Candidate.AppId)
-            .ToDictionary(x => x.First.Candidate.AppId, x => Math.Pow(weights.TagFloor + x.Second, weights.TagPower));
-        Dictionary<uint, double> taste = Taste(described.Select(x => (x.Candidate.AppId, x.Has)).DistinctBy(x => x.AppId).ToList(), input, known, telling);
+        Dictionary<uint, double> taste = Taste(described.Select(x => (x.Candidate.AppId, x.Has)).ToList(), input, known, rarity, noted);
         double mostShared = Math.Max(described.Max(x => x.Shared), double.Epsilon);
         double mostNearest = Math.Max(described.Max(x => x.Nearest), double.Epsilon);
         double mostMerit = Math.Max(input.Candidates.Max(x => x.Merit), double.Epsilon);
-        return described.DistinctBy(x => x.Candidate.AppId).ToDictionary(
-            x => x.Candidate.AppId,
+        return described.Zip(alike).ToDictionary(
+            x => x.First.Candidate.AppId,
             x =>
             {
-                double match = seeds.Count == 0 ? 1 : ((1 - weights.NearestShare) * x.Shared / mostShared) + (weights.NearestShare * x.Nearest / mostNearest);
-                // Levels off toward the limit, so that among games the notes speak well of, more still counts.
-                double limit = Math.Log(mostNoteFactor);
-                double said = Math.Exp(limit * Math.Tanh(weights.NoteWeight * x.Has.Sum(had => had.Value * preference.GetValueOrDefault(had.Key)) / limit));
-                return x.Candidate.Reception * (floor + Math.Pow(match, weights.MatchPower)) * (1 + (weights.MeritShare * x.Candidate.Merit / mostMerit))
-                    * said * tagged[x.Candidate.AppId]
-                    * Math.Exp(weights.TasteWeight * taste.GetValueOrDefault(x.Candidate.AppId));
+                (RankingCandidate candidate, Dictionary<int, double> has, double covered, double nearest) = x.First;
+                double match = seeds.Count == 0 ? 1 : ((1 - weights.NearestShare) * covered / mostShared) + (weights.NearestShare * nearest / mostNearest);
+                return candidate.Reception * (floor + Math.Pow(match, weights.MatchPower)) * Gate(required, has, rarity, seeds.Count)
+                    * (1 + (weights.MeritShare * candidate.Merit / mostMerit))
+                    * (1 + (weights.TagShare * (x.Second - 0.5)))
+                    * Math.Pow(weights.TasteLimit, taste.GetValueOrDefault(candidate.AppId) / furthestTaste)
+                    * SetByHand(set, has);
             });
     }
 
-    // How much more, or less, the appraised games most like each game were enjoyed than usual, in deviations from the others
-    // being placed.
-    private Dictionary<uint, double> Taste(IReadOnlyList<(uint AppId, Dictionary<int, double> Has)> games, RankingInput input, Dictionary<int, Descriptor> known, Dictionary<int, double> rarity)
+    // What nearly every seed has strongly, each with the least strength any of them has it in. One seed shares nothing.
+    private Dictionary<int, double> Required(List<Dictionary<int, double>> seeds)
+    {
+        if (seeds.Count < 2)
+        {
+            return [];
+        }
+
+        int needed = (int)Math.Ceiling(weights.EssentialShare * seeds.Count);
+        return seeds.SelectMany(x => x.Keys).Distinct()
+            .Select(x => (Id: x, Strengths: seeds.Select(seed => seed.GetValueOrDefault(x)).Where(strength => strength >= weights.EssentialStrength).ToList()))
+            .Where(x => x.Strengths.Count >= needed)
+            .ToDictionary(x => x.Id, x => Math.Min(1, x.Strengths.Min()));
+    }
+
+    // What a game keeps of its score for how much it has of what the seeds all have.
+    private double Gate(Dictionary<int, double> required, Dictionary<int, double> has, Dictionary<int, double> rarity, int seedCount)
+    {
+        if (required.Count == 0)
+        {
+            return 1;
+        }
+
+        // Weighed by the square of rarity, so that the generalities several games happen to share count for little beside what
+        // sets them apart.
+        double Telling(int id)
+            => Math.Pow(rarity.GetValueOrDefault(id, common), 2);
+
+        double covered = required.Sum(x => Telling(x.Key) * Math.Min(1, has.GetValueOrDefault(x.Key) / x.Value)) / required.Keys.Sum(Telling);
+        double kept = seedCount == 2 ? weights.PairFloor : weights.EssentialFloor;
+        return kept + ((1 - kept) * Math.Pow(covered, seedCount == 2 ? 2 : 3));
+    }
+
+    private double SetByHand(Dictionary<int, double> set, Dictionary<int, double> has)
+    {
+        double limit = Math.Log(weights.SetLimit);
+        return Math.Exp(Math.Clamp(Math.Log(weights.SetWeight) * set.Sum(x => x.Value * has.GetValueOrDefault(x.Key)), -limit, limit));
+    }
+
+    // How much more, or less, each game suits the user's taste than the others being placed, in deviations from them: by what
+    // the notes say of what it has, and by what the appraised games most like it were thought of.
+    private Dictionary<uint, double> Taste(
+        IReadOnlyList<(uint AppId, Dictionary<int, double> Has)> games, RankingInput input, Dictionary<int, Descriptor> known, Dictionary<int, double> rarity, Dictionary<int, double> noted)
+    {
+        // Over what a game has of everything, so that being described at length is not taken for being liked.
+        Dictionary<uint, double> said = Deviations(games.ToDictionary(x => x.AppId, x =>
+            x.Has.Sum(had => had.Value * noted.GetValueOrDefault(had.Key)) / Math.Sqrt(Math.Max(1, x.Has.Values.Sum()))));
+        Dictionary<uint, double> kin = Deviations(Neighbors(games, input, known, rarity));
+        return games.ToDictionary(
+            x => x.AppId,
+            x => Math.Clamp(((1 - weights.NeighborShare) * said.GetValueOrDefault(x.AppId)) + (weights.NeighborShare * kin.GetValueOrDefault(x.AppId)), -furthestTaste, furthestTaste));
+    }
+
+    // How much more, or less, the appraised games most like each game were enjoyed than usual.
+    private Dictionary<uint, double> Neighbors(
+        IReadOnlyList<(uint AppId, Dictionary<int, double> Has)> games, RankingInput input, Dictionary<int, Descriptor> known, Dictionary<int, double> rarity)
     {
         List<(uint AppId, Dictionary<int, double> Has, double Value)> appraised = input.Appraisals
             .Where(x => input.Descriptions.ContainsKey(x.Key))
-            .Select(x => (x.Key, Has: Contents(Has(input.Descriptions[x.Key], known), known), Enjoyment(x.Value)))
+            .Select(x => (x.Key, Has: measure.Contents(measure.Has(input.Descriptions[x.Key], known), known), Enjoyment(x.Value)))
             .Where(x => x.Has.Count > 0)
             .ToList();
-        if (appraised.Count < leastAppraised || games.Count == 0)
+        if (appraised.Count < leastAppraised)
         {
             return [];
         }
 
         double usual = appraised.Average(x => x.Value);
-        Dictionary<uint, double> spoken = games.ToDictionary(x => x.AppId, x =>
+        return games.ToDictionary(x => x.AppId, x =>
         {
-            Dictionary<int, double> has = Contents(x.Has, known);
+            // The same for whichever seeds it is being placed among.
+            if (input.Neighbors.TryGetValue(x.AppId, out double found))
+            {
+                return found;
+            }
+
+            Dictionary<int, double> has = measure.Contents(x.Has, known);
             List<(double Weight, double Value)> nearest = appraised
                 .Where(other => other.AppId != x.AppId)
-                .Select(other => (Weight: Math.Pow(Likeness(has, other.Has, rarity), 2), other.Value))
+                .Select(other => (Weight: Math.Pow(measure.Likeness(has, other.Has, rarity), 2), other.Value))
                 .OrderByDescending(other => other.Weight)
                 .Take(neighbors)
                 .ToList();
-            return nearest.Sum(other => other.Weight * (other.Value - usual)) / (nearest.Sum(other => other.Weight) + doubt);
+            return input.Neighbors[x.AppId] = nearest.Sum(other => other.Weight * (other.Value - usual)) / (nearest.Sum(other => other.Weight) + doubt);
         });
-        double mean = spoken.Values.Average();
-        double deviation = Math.Sqrt(spoken.Values.Average(x => (x - mean) * (x - mean)));
-        return deviation <= 0 ? [] : spoken.ToDictionary(x => x.Key, x => Math.Clamp((x.Value - mean) / deviation, -furthestTaste, furthestTaste));
+    }
+
+    private Dictionary<uint, double> Deviations(Dictionary<uint, double> values)
+    {
+        if (values.Count == 0)
+        {
+            return [];
+        }
+
+        double mean = values.Values.Average();
+        double deviation = Math.Sqrt(values.Values.Average(x => (x - mean) * (x - mean)));
+        return deviation <= 1e-9 ? [] : values.ToDictionary(x => x.Key, x => (x.Value - mean) / deviation);
     }
 
     private double Enjoyment(Appraisal appraisal)
@@ -136,23 +202,11 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             _ => -3
         };
 
-    private Dictionary<int, double> Contents(Dictionary<int, double> has, Dictionary<int, Descriptor> known)
-        => has.Where(x => known[x.Key].Kind == DescriptorKind.Content).ToDictionary();
-
-    // How strongly a game has each descriptor there still is.
-    private Dictionary<int, double> Has(GameDescription description, Dictionary<int, Descriptor> known)
-        => description.Ratings.Keys
-            .Where(known.ContainsKey)
-            .Select(x => (Id: x, Strength: description.Strength(x)))
-            .Where(x => x.Strength > 0)
-            .ToDictionary(x => x.Id, x => x.Strength);
-
-    // What a seed is to be matched in: what it contains, but not how well it does it. What the user liked of it counts over
-    // the rest, the more the higher they appraised it, and what they disliked of it is not looked for.
+    // What a seed is to be matched in: what it contains, but not how well it does it. What the user liked of it counts as
+    // being had in full, and what they disliked of it is not looked for.
     private Dictionary<int, double> Seed(uint appId, RankingInput input, Dictionary<uint, GameNote> notes, Dictionary<int, Descriptor> known)
     {
-        Dictionary<int, double> has = input.Descriptions.GetValueOrDefault(appId) is GameDescription description ? Has(description, known) : [];
-        Appraisal? appraisal = Appraised(input.Appraisals, appId);
+        Dictionary<int, double> has = measure.Has(input.Descriptions.GetValueOrDefault(appId), known);
         foreach (NoteMark mark in notes.GetValueOrDefault(appId)?.Marks ?? [])
         {
             // What was set by hand says how the descriptor is liked, whatever was written of this game.
@@ -163,7 +217,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
             if (mark.IsLiked)
             {
-                has[mark.DescriptorId] = 1 + opinions.Liked(appraisal);
+                has[mark.DescriptorId] = 1;
             }
             else
             {
@@ -176,32 +230,8 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             has.Remove(disliked);
         }
 
-        foreach (int judgment in has.Keys.Where(x => known[x].Kind == DescriptorKind.Judgment).ToList())
-        {
-            has.Remove(judgment);
-        }
-
-        return has;
+        return measure.Contents(has, known);
     }
-
-    private Dictionary<int, double> Rarity(IEnumerable<GameDescription> descriptions, Dictionary<int, Descriptor> known)
-    {
-        // Among the games checked for a descriptor, so that one just added is not taken for rare.
-        Dictionary<int, (int Had, int Checked)> counts = [];
-        foreach (GameDescription description in descriptions)
-        {
-            foreach (int id in description.Ratings.Keys.Where(known.ContainsKey))
-            {
-                (int had, int seen) = counts.GetValueOrDefault(id);
-                counts[id] = (had + (description.Strength(id) >= counted ? 1 : 0), seen + 1);
-            }
-        }
-
-        return counts.ToDictionary(x => x.Key, x => Math.Clamp(Math.Log((x.Value.Checked + 1.0) / (x.Value.Had + 1.0)), rarityFloor, weights.RarityLimit));
-    }
-
-    private Dictionary<int, double> Weigh(Dictionary<int, double> rarity, IReadOnlyDictionary<int, double> preference, Func<double, double> factor)
-        => rarity.Keys.Union(preference.Keys).ToDictionary(x => x, x => rarity.GetValueOrDefault(x, rarityFloor) * factor(preference.GetValueOrDefault(x)));
 
     private Appraisal? Appraised(IReadOnlyDictionary<uint, Appraisal> appraisals, uint appId)
         => appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null;
@@ -213,22 +243,5 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     }
 
     private double Nearest(List<Dictionary<int, double>> seeds, Dictionary<int, double> has, Dictionary<int, double> rarity)
-        => seeds.Count == 0 ? 0 : seeds.Select(seed => Likeness(seed, has, rarity)).OrderDescending().Take(weights.NearestCount).Average();
-
-    // The share of what either has that both have, weighed by rarity.
-    private double Likeness(Dictionary<int, double> first, Dictionary<int, double> second, Dictionary<int, double> rarity)
-    {
-        double both = 0;
-        double either = 0;
-        foreach (int id in first.Keys.Union(second.Keys))
-        {
-            double weight = rarity.GetValueOrDefault(id, rarityFloor);
-            double one = Math.Min(1, first.GetValueOrDefault(id));
-            double other = Math.Min(1, second.GetValueOrDefault(id));
-            both += weight * Math.Min(one, other);
-            either += weight * Math.Max(one, other);
-        }
-
-        return either <= 0 ? 0 : both / either;
-    }
+        => seeds.Count == 0 ? 0 : seeds.Select(seed => measure.Likeness(seed, has, rarity)).OrderDescending().Take(weights.NearestCount).Average();
 }

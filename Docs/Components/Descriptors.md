@@ -10,11 +10,12 @@ the user's games and checks other games against. They are used on top of the tag
   one gets a new revision, so what was found under the old meaning is told apart.
 - `DescriptorService` - the queue, the jobs, the tree with its history and what is known of each game. It is used from
   the UI thread only.
-- `DescriberAi` - the four things asked of the AI: describe games, add what picked seeds share, revise the tree, and
+- `DescriberAi` - the four things asked of the AI: describe games, add what the games added to a group share, revise the tree, and
   read a note.
 - `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
   most helpful reviews of each kind that say enough, kept for 90 days.
-- `DescriptorRanker` and `DescriptorSuggestions` - the order of recommendations.
+- `DescriptorRanker`, `DescriptorSuggestions` and `DescriptorMeasure` - the order of recommendations, and how alike two
+  games are.
 - `NotePreference` - how much the user likes or dislikes each descriptor: what their notes say, or the score they set
   by hand. The ranker goes by it, and the `Taste` screen and the descriptor filters show it on a scale of -100 to 100,
   so what is shown is what ranks.
@@ -68,14 +69,14 @@ them.
 
 ## The tree
 
-Only the user makes it: nothing is described, and picked seeds add nothing, until a tree exists. That way the first
+Only the user makes it: nothing is described, and added games bring nothing, until a tree exists. That way the first
 tree can take what the user asks for and is seen before it spends anything on games.
 
 A first tree is made from the notes and from trends: the store tags the user's verdicts lean toward and away from, with
 how many wanted and unwanted games have each, every appraised, tracked and dismissed game. Each kind of verdict is
 capped on its own, so that none crowds out another. After that the AI is asked one of two different things. From the
 trends, it may add, merge and remove. From a request, it changes only what was asked, with the games there to explain
-what is meant. It also grows by what picked seeds share.
+what is meant. It also grows by what the games added to a group share.
 
 A locked descriptor is not changed by the AI: it is told which are locked, and whatever it suggests for one all the
 same is dropped, merging another into it included. Locks are kept apart from the trees, so that undoing unlocks nothing.
@@ -93,43 +94,39 @@ right when it comes back. A note that shares no descriptor with a tree that repl
 
 ## Order of recommendations
 
-The usual results show at once. Once their games are described, `Update Order` offers the new order. A described game
-only changes places with other described games, so one that is not yet keeps its position. Games described earlier
-that pass the filters can join, when they would place among the first ten.
+The usual results show at once. Once their games are described, `Update Order` offers the new order. Each seed group is
+ordered on its own and the groups then take turns. A described game only changes places with other described games while
+some are still to be described; once none are, undescribed games go below described ones.
 
-A score multiplies:
+A group is judged by the games added to it, or with none added by those drawn. Drawn games vary, and counted beside an
+added game they outvoted it: on one test set of three added horror games with adult content, not one of the first 30
+suggestions had any sexual content until only the added games were counted, and 18 did after.
 
-- Match: mostly the share of what the seeds have that the game has, each descriptor weighed by how rare it is and by
-  the square of how many seeds have it, plus the likeness to the two seeds it is closest to. A liked descriptor counts
-  up to seven times as much, and a disliked one is sought that much less. What a seed's own note says of a descriptor
-  adds nothing where its score is set by hand, and one scored below zero is not sought at all.
-- Store tag likeness to the closest seeds, cubed.
-- Taste: how the 25 appraised games most like it were enjoyed, compared with the average. It needs 20 described
-  appraised games. A descriptor liked or disliked counts for more in that likeness.
-- What is liked and disliked, which compounds. One liked thing a game is built around, said of a `Like`, about
-  doubles its score, and of a `Favorite` about quadruples it. Dislikes of a `Hate` take as much away. More games and
-  more such things move it further, up to twenty times either way.
-- The reviews, and a little of the usual score.
+Any described game that passes the group's filters can join it, when it scores at least as well as the middle one of the
+group's suggestions. A score multiplies:
+
+- Match: mostly the share of what the group's games have that the game has, each descriptor weighed by how rare it is and
+  by the cube of the share of games having it, plus the likeness to the two it is closest to, the whole squared. What a
+  game's own note liked of it counts as had in full and what it disliked is not sought, unless the descriptor's score is
+  set by hand, and one scored below zero is never sought.
+- Required: what nearly every one of two or more games strongly has. A game with little of it keeps a fraction of its
+  score, less with three games than with two, which may share things by chance. Rarity is squared here, so that
+  generalities the games happen to share count for little beside what sets them apart.
+- What the order was without descriptors, and store tag likeness to the group's games, which together only nudge it, as
+  descriptors say far more exactly what a game is.
+- Overall taste, from what the notes say of what the game has and how the appraised games most like it were enjoyed,
+  at most half again either way. Unlimited it let liked things unrelated to a group swamp what the group was after.
+- Descriptors set by hand, up to four times each and twenty in all.
+- The reviews.
 
 ## How it was chosen
 
-How much the notes count was set by judgment, to make them lead, and not measured as the rest was.
-
-Tested on the author's library with five sets of seeds, four of two picked games and the default draw, with about
-1,100 games described and every candidate scored for how well it gives what the seeds do by an AI that saw no
-descriptors. Of the top 20 of each set, strong matches:
-
-| Order | Strong matches of 100 |
-| --- | --- |
-| Usual recommendations | 10 |
-| With tag likeness to the seeds | 24 |
-| Descriptors | 32 |
-| Descriptors and tag likeness, as used | 38 |
-
-These scores come from a judge that was not shown store tags either. Settings held up when each seed set was left out
-of tuning in turn. Describing the first 300 candidates found clearly more strong matches than the first 120. Searching
-the store by the tags the seeds share was tried as a further source of candidates and dropped, as it added few good
-games and pushed out better ones.
+The groups' weights were set on the author's library against sets of added games, adult and not, by looking at what each
+brought to the top, and were not measured as strictly as what follows. A match by descriptors ranks above one by tags
+because on five sets of seeds, with every candidate scored by an AI that saw no descriptors, strong matches in the top 20
+went from 24 of 100 by tag likeness to 32 by descriptors, and 38 with both. Describing the first 300 candidates found
+clearly more strong matches than the first 120. Searching the store by the tags the seeds share was tried as a further
+source of candidates and dropped, as it added few good games and pushed out better ones.
 
 On 292 appraisals held out one at a time, adding the likeness by descriptors to the taste learned from tags ranked a
 `Love` or `Favorite` above a `Like` 72% of the time against 68%. A preference per descriptor, as tags have, did worse

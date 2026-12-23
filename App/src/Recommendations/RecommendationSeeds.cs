@@ -1,50 +1,55 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>What the recommendations are drawn from: how many games of each positive appraisal, and games added and removed by hand.</summary>
+/// <summary>The seed as the user edits it: how the recommendations are run.</summary>
 internal interface IRecommendationSeeds : INotifyPropertyChanged
 {
-    /// <summary>Raised when the user changes the seeds.</summary>
+    /// <summary>Raised when the user changes the seed, or another is selected.</summary>
     event Action? Changed;
 
-    /// <summary>Gets how many games are drawn at random of each positive appraisal, best first.</summary>
-    IReadOnlyList<ISeedCount> Counts { get; }
+    /// <summary>Gets the seed groups, each of which finds suggestions of its own.</summary>
+    IReadOnlyList<ISeedGroup> Groups { get; }
 
-    /// <summary>Gets the games that are always used.</summary>
-    IReadOnlyList<ISeedGame> Added { get; }
+    /// <summary>Gets the filters that apply to every group.</summary>
+    IRecommendationFilters Filters { get; }
 
-    /// <summary>Gets the games that are never drawn.</summary>
-    IReadOnlyList<ISeedGame> Removed { get; }
+    /// <summary>Gets the games that are never drawn from.</summary>
+    IGamePicker Removed { get; }
 
-    /// <summary>Gets whether any game is added.</summary>
-    bool HasAdded { get; }
+    /// <summary>Gets how many filters are chosen, of every group and of all of them together.</summary>
+    int ChosenCount { get; }
 
-    /// <summary>Gets whether any game is removed.</summary>
-    bool HasRemoved { get; }
+    /// <summary>Gets the command that adds a group.</summary>
+    IRelayCommand AddGroupCommand { get; }
 
-    /// <summary>Gets or sets the text games are searched for by.</summary>
-    string Search { get; set; }
-
-    /// <summary>Gets the games found by <see cref="Search"/>, to add or remove.</summary>
-    IReadOnlyList<ISeedMatch> Matches { get; }
-
-    /// <summary>Gets whether the seeds are as they are unless the user changes them.</summary>
-    bool IsDefault { get; }
-
-    /// <summary>Gets what is different from the default, or <c>Default</c>.</summary>
-    string Summary { get; }
-
-    /// <summary>Gets the command that draws no game of any appraisal, leaving the games added and removed as they are.</summary>
+    /// <summary>Gets the command that has no group draw any game, leaving the games added as they are.</summary>
     IRelayCommand ZeroCommand { get; }
 
-    /// <summary>Gets the command that puts the seeds back to the default.</summary>
-    IRelayCommand ResetCommand { get; }
+    /// <summary>Gives every set of filters the store tags there are.</summary>
+    /// <param name="tags">The tags.</param>
+    void SetTags(IReadOnlyList<StoreTag> tags);
 
-    /// <summary>Gets the seeds as the recommender takes them.</summary>
+    /// <summary>Gives every set of filters the descriptors there are.</summary>
+    /// <param name="descriptors">The descriptors.</param>
+    void SetDescriptors(IReadOnlyList<StoreTag> descriptors);
+
+    /// <summary>Divides the descriptors of every set of filters by how much the user likes them.</summary>
+    /// <param name="scores">The score of each descriptor.</param>
+    void Rank(IReadOnlyDictionary<int, int> scores);
+
+    /// <summary>Gets what the seed runs recommendations with now.</summary>
+    /// <returns>The setup.</returns>
+    SeedSetup Capture();
+
+    /// <summary>Sets the seed to a setup.</summary>
+    /// <param name="setup">The setup.</param>
+    void Apply(SeedSetup setup);
+
+    /// <summary>Gets the seed as the recommender takes it.</summary>
     /// <param name="entry">Gets the entry that stands for a game.</param>
-    /// <returns>The choice.</returns>
-    SeedChoice Choose(Func<uint, IGameEntry> entry);
+    /// <returns>The plan.</returns>
+    RecommendationPlan Plan(Func<uint, IGameEntry> entry);
 
-    /// <summary>Puts the seeds back to the default and clears the search, without raising <see cref="Changed"/>.</summary>
+    /// <summary>Puts the seed back to the default, without raising <see cref="Changed"/>.</summary>
     void Reset();
 }
 
@@ -52,181 +57,202 @@ internal interface IRecommendationSeeds : INotifyPropertyChanged
 internal sealed partial class RecommendationSeeds : ObservableObject, IRecommendationSeeds
 {
     private readonly IRecommendationHost host;
-    private readonly SeedChoice defaults = new();
-    private readonly int matchLimit = 8;
-    private readonly List<(uint AppId, string Name)> added = [];
-    private readonly List<(uint AppId, string Name)> removed = [];
+    private IReadOnlyList<StoreTag> tags = [];
+    private IReadOnlyList<StoreTag> descriptors = [];
+    private IReadOnlyDictionary<int, int> scores = new Dictionary<int, int>();
 
     /// <summary>Initializes a new instance of the <see cref="RecommendationSeeds"/> class.</summary>
     /// <param name="host">The library, which knows the games to search among.</param>
     public RecommendationSeeds(IRecommendationHost host)
     {
         this.host = host;
-        int maximum = 30;
-        Counts = [.. defaults.Shares.Select(x => new SeedCount(x.Appraisal, x.Count, maximum, Change))];
-        ZeroCommand = new RelayCommand(Zero, () => Counts.Any(x => x.Count > 0));
-        ResetCommand = new RelayCommand(Restore);
+        Removed = new GamePicker(host, Remove, Change);
+        Filters.Changed += Change;
+        AddGroupCommand = new RelayCommand(AddGroup);
+        ZeroCommand = new RelayCommand(Zero, () => Groups.Any(x => x.Draws > 0));
+        Set(new SeedSetup());
     }
 
     /// <inheritdoc />
     public event Action? Changed;
 
     /// <inheritdoc />
-    public IReadOnlyList<ISeedCount> Counts { get; }
-
-    /// <inheritdoc />
     [ObservableProperty]
-    public partial IReadOnlyList<ISeedGame> Added { get; private set; } = [];
+    public partial IReadOnlyList<ISeedGroup> Groups { get; private set; } = [];
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial IReadOnlyList<ISeedGame> Removed { get; private set; } = [];
+    public IRecommendationFilters Filters { get; } = new RecommendationFilters();
 
     /// <inheritdoc />
-    public bool HasAdded => added.Count > 0;
+    public IGamePicker Removed { get; }
 
     /// <inheritdoc />
-    public bool HasRemoved => removed.Count > 0;
+    public int ChosenCount => Filters.ChosenCount + Groups.Sum(x => x.Filters.ChosenCount);
 
     /// <inheritdoc />
-    [ObservableProperty]
-    public partial string Search { get; set; } = string.Empty;
-
-    /// <inheritdoc />
-    [ObservableProperty]
-    public partial IReadOnlyList<ISeedMatch> Matches { get; private set; } = [];
-
-    /// <inheritdoc />
-    public bool IsDefault => added.Count == 0 && removed.Count == 0 && AreCountsDefault;
-
-    /// <inheritdoc />
-    public string Summary
-    {
-        get
-        {
-            List<string> parts = [];
-            if (!AreCountsDefault)
-            {
-                parts.Add($"{string.Join("/", Counts.Select(x => x.Count))} Drawn");
-            }
-
-            if (added.Count > 0)
-            {
-                parts.Add($"{added.Count} Added");
-            }
-
-            if (removed.Count > 0)
-            {
-                parts.Add($"{removed.Count} Removed");
-            }
-
-            return parts.Count == 0 ? "Default" : string.Join(", ", parts);
-        }
-    }
+    public IRelayCommand AddGroupCommand { get; }
 
     /// <inheritdoc />
     public IRelayCommand ZeroCommand { get; }
 
     /// <inheritdoc />
-    public IRelayCommand ResetCommand { get; }
-
-    private bool AreCountsDefault => Counts.Select(x => (x.Appraisal, x.Count)).SequenceEqual(defaults.Shares);
+    public void SetTags(IReadOnlyList<StoreTag> tags)
+    {
+        this.tags = tags;
+        foreach (IRecommendationFilters filters in AllFilters())
+        {
+            filters.Tags.SetTags(tags);
+        }
+    }
 
     /// <inheritdoc />
-    public SeedChoice Choose(Func<uint, IGameEntry> entry)
+    public void SetDescriptors(IReadOnlyList<StoreTag> descriptors)
+    {
+        this.descriptors = descriptors;
+        foreach (IRecommendationFilters filters in AllFilters())
+        {
+            filters.Descriptors.SetTags(descriptors);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Rank(IReadOnlyDictionary<int, int> scores)
+    {
+        this.scores = scores;
+        foreach (IRecommendationFilters filters in AllFilters())
+        {
+            filters.DescriptorSections.Rank(scores);
+        }
+    }
+
+    /// <inheritdoc />
+    public SeedSetup Capture()
+        => new() { Groups = Groups.Select(x => x.Capture()).ToList(), Filters = SeedFilters.From(Filters), Removed = Removed.Picked };
+
+    /// <inheritdoc />
+    public void Apply(SeedSetup setup)
+    {
+        Set(setup);
+        Change();
+    }
+
+    /// <inheritdoc />
+    public RecommendationPlan Plan(Func<uint, IGameEntry> entry)
         => new()
         {
-            Shares = [.. Counts.Select(x => (x.Appraisal, x.Count))],
-            Added = [.. added.Select(x => entry(x.AppId))],
-            Removed = removed.Select(x => x.AppId).ToHashSet()
+            Groups = Groups.Select((x, i) => new GroupPlan
+            {
+                Number = i + 1,
+                Added = x.Added.Picked.Select(y => entry(y.AppId)).ToList(),
+                Draws = x.Draws,
+                Filter = GameFilter.From(Filters, x.Filters)
+            }).ToList(),
+            Removed = Removed.Picked.Select(x => x.AppId).ToHashSet()
         };
 
     /// <inheritdoc />
     public void Reset()
     {
-        foreach (ISeedCount count in Counts)
-        {
-            count.Set(defaults.Shares.Single(x => x.Appraisal == count.Appraisal).Count);
-        }
-
-        added.Clear();
-        removed.Clear();
-        Search = string.Empty;
-        Refresh();
+        Set(new SeedSetup());
+        Summarize();
     }
 
-    partial void OnSearchChanged(string value)
-        => FindMatches();
+    private void Set(SeedSetup setup)
+    {
+        // Groups are kept and set anew, so that those the user has open stay open.
+        List<ISeedGroup> groups = [.. Groups.Take(setup.Groups.Count)];
+        while (groups.Count < setup.Groups.Count)
+        {
+            groups.Add(Create());
+        }
+
+        for (int i = 0; i < groups.Count; i++)
+        {
+            groups[i].Apply(setup.Groups[i]);
+        }
+
+        setup.Filters.ApplyTo(Filters);
+        Removed.Set(setup.Removed);
+        Offer(groups);
+    }
+
+    private ISeedGroup Create()
+    {
+        SeedGroup group = new(host, Add, Change, RemoveGroup);
+        group.Filters.Tags.SetTags(tags);
+        group.Filters.Descriptors.SetTags(descriptors);
+        group.Filters.DescriptorSections.Rank(scores);
+        return group;
+    }
+
+    private void Offer(IReadOnlyList<ISeedGroup> groups)
+    {
+        for (int i = 0; i < groups.Count; i++)
+        {
+            groups[i].Place(i + 1, groups.Count == 1);
+        }
+
+        if (!groups.SequenceEqual(Groups))
+        {
+            Groups = groups;
+        }
+    }
+
+    private void AddGroup()
+    {
+        ISeedGroup group = Create();
+        Offer([.. Groups, group]);
+        Change();
+    }
+
+    private void RemoveGroup(ISeedGroup group)
+    {
+        if (Groups.Count > 1)
+        {
+            Offer(Groups.Where(x => x != group).ToList());
+            Change();
+        }
+    }
 
     private void Zero()
     {
-        foreach (ISeedCount count in Counts)
+        foreach (ISeedGroup group in Groups)
         {
-            count.Set(0);
+            group.Zero();
         }
 
         Change();
     }
 
-    private void Restore()
+    // A game added to a group is one to draw from, and so no longer one never to.
+    private void Add(NamedGame game)
     {
-        Reset();
-        Changed?.Invoke();
+        Removed.Drop(game.AppId);
+        Change();
+    }
+
+    private void Remove(NamedGame game)
+    {
+        foreach (ISeedGroup group in Groups)
+        {
+            group.Added.Drop(game.AppId);
+        }
+
+        Change();
+    }
+
+    private IEnumerable<IRecommendationFilters> AllFilters()
+        => Groups.Select(x => x.Filters).Prepend(Filters);
+
+    private void Summarize()
+    {
+        OnPropertyChanged(nameof(ChosenCount));
+        ZeroCommand.NotifyCanExecuteChanged();
     }
 
     private void Change()
     {
-        Refresh();
+        Summarize();
         Changed?.Invoke();
-    }
-
-    private void Add(uint appId, string name)
-    {
-        removed.RemoveAll(x => x.AppId == appId);
-        if (!added.Any(x => x.AppId == appId))
-        {
-            added.Add((appId, name));
-        }
-
-        Change();
-    }
-
-    private void Remove(uint appId, string name)
-    {
-        added.RemoveAll(x => x.AppId == appId);
-        if (!removed.Any(x => x.AppId == appId))
-        {
-            removed.Add((appId, name));
-        }
-
-        Change();
-    }
-
-    private void Forget(uint appId)
-    {
-        added.RemoveAll(x => x.AppId == appId);
-        removed.RemoveAll(x => x.AppId == appId);
-        Change();
-    }
-
-    private void Refresh()
-    {
-        Added = [.. added.Select(x => new SeedGame(x.AppId, x.Name, () => Forget(x.AppId)))];
-        Removed = [.. removed.Select(x => new SeedGame(x.AppId, x.Name, () => Forget(x.AppId)))];
-        OnPropertyChanged(nameof(HasAdded));
-        OnPropertyChanged(nameof(HasRemoved));
-        OnPropertyChanged(nameof(IsDefault));
-        OnPropertyChanged(nameof(Summary));
-        ZeroCommand.NotifyCanExecuteChanged();
-        FindMatches();
-    }
-
-    private void FindMatches()
-    {
-        string term = Search.Trim();
-        Matches = term.Length == 0
-            ? []
-            : [.. host.FindGames(term, matchLimit).Select(x => new SeedMatch(
-                x.AppId, x.Name, added.Any(y => y.AppId == x.AppId), removed.Any(y => y.AppId == x.AppId), () => Add(x.AppId, x.Name), () => Remove(x.AppId, x.Name)))];
     }
 }

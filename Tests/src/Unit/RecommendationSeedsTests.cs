@@ -18,287 +18,228 @@ public sealed class RecommendationSeedsTests
     }
 
     [Fact]
-    public void StartWithTheDefaultOfTwelveFavoritesSixLovesAndFourLikes()
+    public void StartsWithThreeGroupsThatEachDrawFive()
     {
-        SeedChoice choice = seeds.Choose(host.Object.Entry);
-
-        Assert.True(seeds.IsDefault);
-        Assert.Equal("Default", seeds.Summary);
-        Assert.Equal(["Favorite", "Love", "Like"], seeds.Counts.Select(x => x.Label));
-        Assert.Equal([12, 6, 4], seeds.Counts.Select(x => x.Count));
-        Assert.Equal(new SeedChoice().Shares, choice.Shares);
-        Assert.Empty(choice.Added);
-        Assert.Empty(choice.Removed);
-        Assert.False(seeds.HasAdded);
-        Assert.False(seeds.HasRemoved);
-        Assert.Empty(seeds.Matches);
+        Assert.Equal(["GROUP 1", "GROUP 2", "GROUP 3"], seeds.Groups.Select(x => x.Title));
+        Assert.All(seeds.Groups, x => Assert.Equal((5, "5 Drawn", false), (x.Draws, x.Summary, x.Added.HasGames)));
+        Assert.False(seeds.Removed.HasGames);
+        Assert.Equal(0, seeds.ChosenCount);
+        Assert.True(seeds.Capture().Matches(new SeedSetup()));
+        Assert.Equal([(1, 5), (2, 5), (3, 5)], seeds.Plan(host.Object.Entry).Groups.Select(x => (x.Number, x.Draws)));
     }
 
     [Fact]
-    public void ACountMovesOneAtATimeAndSaysSo()
+    public void DrawsMoveOneAtATimeBetweenNoneAndThirty()
     {
-        ISeedCount favorite = seeds.Counts[0];
+        ISeedGroup group = seeds.Groups[0];
 
-        favorite.DecreaseCommand.Execute(null);
-        favorite.DecreaseCommand.Execute(null);
+        group.FewerCommand.Execute(null);
 
-        Assert.Equal(10, favorite.Count);
-        Assert.Equal(2, changes);
-        Assert.False(seeds.IsDefault);
-        Assert.Equal("10/6/4 Drawn", seeds.Summary);
-        Assert.Equal([(Appraisal.Favorite, 10), (Appraisal.Love, 6), (Appraisal.Like, 4)], seeds.Choose(host.Object.Entry).Shares);
-
-        favorite.IncreaseCommand.Execute(null);
-        favorite.IncreaseCommand.Execute(null);
-
-        Assert.True(seeds.IsDefault);
-        Assert.Equal("Default", seeds.Summary);
-    }
-
-    [Fact]
-    public void ACountStaysBetweenNoneAndThirty()
-    {
-        ISeedCount like = seeds.Counts[2];
-        while (like.DecreaseCommand.CanExecute(null))
-        {
-            like.DecreaseCommand.Execute(null);
-        }
-
-        Assert.Equal(0, like.Count);
-        Assert.False(like.DecreaseCommand.CanExecute(null));
-        Assert.True(like.IncreaseCommand.CanExecute(null));
-        while (like.IncreaseCommand.CanExecute(null))
-        {
-            like.IncreaseCommand.Execute(null);
-        }
-
-        Assert.Equal(30, like.Count);
-        Assert.False(like.IncreaseCommand.CanExecute(null));
-        Assert.True(like.DecreaseCommand.CanExecute(null));
-        like.Set(500);
-        Assert.Equal(30, like.Count);
-        like.Set(-4);
-        Assert.Equal(0, like.Count);
-    }
-
-    [Fact]
-    public void ZeroingDrawsNoGameOfAnyAppraisalAndKeepsTheGamesChosenByHand()
-    {
-        seeds.Search = "alpha";
-        seeds.Matches[0].AddCommand.Execute(null);
-        seeds.Matches[1].RemoveCommand.Execute(null);
-        changes = 0;
-
-        seeds.ZeroCommand.Execute(null);
-
+        Assert.Equal(4, group.Draws);
+        Assert.Equal("4 Drawn", group.Summary);
         Assert.Equal(1, changes);
-        Assert.Equal([0, 0, 0], seeds.Counts.Select(x => x.Count));
-        Assert.Equal("0/0/0 Drawn, 1 Added, 1 Removed", seeds.Summary);
-        Assert.All(seeds.Choose(host.Object.Entry).Shares, x => Assert.Equal(0, x.Count));
-        Assert.Single(seeds.Added);
-        Assert.Single(seeds.Removed);
+        while (group.FewerCommand.CanExecute(null))
+        {
+            group.FewerCommand.Execute(null);
+        }
+
+        Assert.Equal(0, group.Draws);
+        while (group.MoreCommand.CanExecute(null))
+        {
+            group.MoreCommand.Execute(null);
+        }
+
+        Assert.Equal(30, group.Draws);
     }
 
     [Fact]
-    public void ZeroingIsOnlyOfferedWhileSomeGameIsDrawn()
+    public void SearchingFindsGamesByName()
     {
-        List<bool> offered = [];
-        seeds.ZeroCommand.CanExecuteChanged += (_, _) => offered.Add(seeds.ZeroCommand.CanExecute(null));
-        Assert.True(seeds.ZeroCommand.CanExecute(null));
+        IGamePicker added = seeds.Groups[0].Added;
+        added.Search = " alpha ";
 
-        seeds.ZeroCommand.Execute(null);
-        Assert.False(seeds.ZeroCommand.CanExecute(null));
-
-        seeds.Counts[2].IncreaseCommand.Execute(null);
-        Assert.True(seeds.ZeroCommand.CanExecute(null));
-
-        seeds.Counts[2].DecreaseCommand.Execute(null);
-        seeds.Reset();
-
-        Assert.Equal([false, true, false, true], offered);
-    }
-
-    [Fact]
-    public void SearchingFindsGamesToAddOrRemove()
-    {
-        seeds.Search = "alpha";
-
-        Assert.Equal(["Alpha", "Alpha Two"], seeds.Matches.Select(x => x.Name));
-        Assert.All(seeds.Matches, x => Assert.False(x.IsAdded || x.IsRemoved));
+        Assert.Equal(["Alpha", "Alpha Two"], added.Matches.Select(x => x.Name));
+        Assert.All(added.Matches, x => Assert.False(x.IsChosen));
         host.Verify(x => x.FindGames("alpha", 8), Times.Once);
 
-        seeds.Search = "  ";
-        Assert.Empty(seeds.Matches);
-
-        seeds.Search = " beta ";
-        Assert.Equal(["Beta"], seeds.Matches.Select(x => x.Name));
-        host.Verify(x => x.FindGames("beta", 8), Times.Once);
+        added.Search = "  ";
+        Assert.Empty(added.Matches);
     }
 
     [Fact]
-    public void AddingAGameUsesItAndSaysSo()
+    public void AGameIsAddedOnceToAGroup()
     {
-        seeds.Search = "alpha";
+        ISeedGroup group = seeds.Groups[1];
+        group.Added.Search = "alpha";
+        ISeedMatch match = group.Added.Matches[0];
 
-        seeds.Matches[0].AddCommand.Execute(null);
+        match.ChooseCommand.Execute(null);
+        match.ChooseCommand.Execute(null);
 
-        ISeedGame added = Assert.Single(seeds.Added);
-        Assert.Equal((1u, "Alpha"), (added.AppId, added.Name));
-        Assert.True(seeds.HasAdded);
+        Assert.Equal((1u, "Alpha"), (Assert.Single(group.Added.Games).AppId, group.Added.Games[0].Name));
+        Assert.Equal("1 Added, 5 Drawn", group.Summary);
         Assert.Equal(1, changes);
-        Assert.False(seeds.IsDefault);
-        Assert.Equal("1 Added", seeds.Summary);
-        Assert.Equal([1u], seeds.Choose(host.Object.Entry).Added.Select(x => x.AppId));
-        Assert.True(seeds.Matches[0].IsAdded);
-        Assert.False(seeds.Matches[0].AddCommand.CanExecute(null));
-        Assert.True(seeds.Matches[0].RemoveCommand.CanExecute(null));
-        Assert.False(seeds.Matches[1].IsAdded);
+        Assert.True(group.Added.Matches[0].IsChosen);
+        Assert.False(group.Added.Matches[0].ChooseCommand.CanExecute(null));
+        Assert.Equal([0, 1, 0], seeds.Plan(host.Object.Entry).Groups.Select(x => x.Added.Count));
     }
 
     [Fact]
-    public void RemovingAGameKeepsItFromBeingDrawn()
+    public void AGameIsEitherAddedOrNeverDrawn()
     {
-        seeds.Search = "beta";
+        Add(seeds.Groups[0].Added, "beta");
+        Add(seeds.Groups[2].Added, "beta");
 
-        seeds.Matches[0].RemoveCommand.Execute(null);
+        Add(seeds.Removed, "beta");
 
-        Assert.Equal([2u], seeds.Removed.Select(x => x.AppId));
-        Assert.True(seeds.HasRemoved);
-        Assert.Equal("1 Removed", seeds.Summary);
-        Assert.Equal(new HashSet<uint> { 2 }, seeds.Choose(host.Object.Entry).Removed);
-        Assert.True(seeds.Matches[0].IsRemoved);
-        Assert.False(seeds.Matches[0].RemoveCommand.CanExecute(null));
+        Assert.All(seeds.Groups, x => Assert.False(x.Added.HasGames));
+        Assert.Equal([2u], seeds.Removed.Games.Select(x => x.AppId));
+        Assert.Equal(new HashSet<uint> { 2 }, seeds.Plan(host.Object.Entry).Removed);
+
+        Add(seeds.Groups[0].Added, "beta");
+
+        Assert.False(seeds.Removed.HasGames);
     }
 
     [Fact]
-    public void AGameIsAddedOrRemovedNotBoth()
+    public void TakingAGameBackOutSaysSo()
     {
-        seeds.Search = "beta";
-        seeds.Matches[0].AddCommand.Execute(null);
-
-        seeds.Matches[0].RemoveCommand.Execute(null);
-
-        Assert.Empty(seeds.Added);
-        Assert.Equal([2u], seeds.Removed.Select(x => x.AppId));
-
-        seeds.Matches[0].AddCommand.Execute(null);
-
-        Assert.Equal([2u], seeds.Added.Select(x => x.AppId));
-        Assert.Empty(seeds.Removed);
-        Assert.Equal("1 Added", seeds.Summary);
-    }
-
-    [Fact]
-    public void AddingTheSameGameTwiceAddsItOnce()
-    {
-        seeds.Search = "beta";
-        ISeedMatch match = seeds.Matches[0];
-
-        match.AddCommand.Execute(null);
-        match.AddCommand.Execute(null);
-
-        Assert.Single(seeds.Added);
-    }
-
-    [Fact]
-    public void ForgettingAGameTakesItOutOfItsList()
-    {
-        seeds.Search = "alpha";
-        seeds.Matches[0].AddCommand.Execute(null);
-        seeds.Matches[1].RemoveCommand.Execute(null);
+        Add(seeds.Groups[0].Added, "beta");
+        Add(seeds.Removed, "two");
         changes = 0;
 
-        seeds.Added.Single().ForgetCommand.Execute(null);
-        seeds.Removed.Single().ForgetCommand.Execute(null);
+        seeds.Groups[0].Added.Games.Single().ForgetCommand.Execute(null);
+        seeds.Removed.Games.Single().ForgetCommand.Execute(null);
 
-        Assert.Empty(seeds.Added);
-        Assert.Empty(seeds.Removed);
         Assert.Equal(2, changes);
-        Assert.True(seeds.IsDefault);
-        Assert.All(seeds.Matches, x => Assert.False(x.IsAdded || x.IsRemoved));
+        Assert.True(seeds.Capture().Matches(new SeedSetup()));
     }
 
     [Fact]
-    public void TheSummaryTellsEverythingThatDiffers()
+    public void GroupsAreAddedAndRemovedSaveTheLast()
     {
-        seeds.Counts[1].DecreaseCommand.Execute(null);
-        seeds.Search = "a";
-        seeds.Matches[0].AddCommand.Execute(null);
-        seeds.Matches[1].AddCommand.Execute(null);
-        seeds.Matches[2].RemoveCommand.Execute(null);
+        seeds.AddGroupCommand.Execute(null);
+        Assert.Equal(["GROUP 1", "GROUP 2", "GROUP 3", "GROUP 4"], seeds.Groups.Select(x => x.Title));
+        Assert.Equal(5, seeds.Groups[3].Draws);
 
-        Assert.Equal("12/5/4 Drawn, 2 Added, 1 Removed", seeds.Summary);
+        ISeedGroup second = seeds.Groups[1];
+        ISeedGroup third = seeds.Groups[2];
+        second.RemoveCommand.Execute(null);
+
+        Assert.Same(third, seeds.Groups[1]);
+        Assert.Equal("GROUP 2", third.Title);
+        Assert.Equal(2, changes);
+
+        seeds.Groups[2].RemoveCommand.Execute(null);
+        seeds.Groups[1].RemoveCommand.Execute(null);
+
+        Assert.False(Assert.Single(seeds.Groups).RemoveCommand.CanExecute(null));
     }
 
     [Fact]
-    public void ResettingPutsEverythingBackToTheDefaultAndSaysSo()
+    public void ZeroingHasNoGroupDrawAndKeepsTheAddedGames()
     {
-        seeds.Counts[0].Set(1);
-        seeds.Search = "a";
-        seeds.Matches[0].AddCommand.Execute(null);
-        seeds.Matches[1].RemoveCommand.Execute(null);
+        Add(seeds.Groups[0].Added, "beta");
         changes = 0;
 
-        seeds.ResetCommand.Execute(null);
+        seeds.ZeroCommand.Execute(null);
 
         Assert.Equal(1, changes);
-        Assert.True(seeds.IsDefault);
-        Assert.Equal([12, 6, 4], seeds.Counts.Select(x => x.Count));
-        Assert.Empty(seeds.Added);
-        Assert.Empty(seeds.Removed);
-        Assert.Equal(string.Empty, seeds.Search);
-        Assert.Empty(seeds.Matches);
+        Assert.All(seeds.Groups, x => Assert.Equal(0, x.Draws));
+        Assert.Equal(["1 Added", "0 Drawn", "0 Drawn"], seeds.Groups.Select(x => x.Summary));
+        Assert.False(seeds.ZeroCommand.CanExecute(null));
+
+        seeds.Groups[1].MoreCommand.Execute(null);
+
+        Assert.True(seeds.ZeroCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void EachGroupIsFilteredByItsOwnFiltersAndTheGlobalOnes()
+    {
+        seeds.SetTags([new() { Id = 1, Name = "Action" }, new() { Id = 2, Name = "Puzzle" }]);
+
+        Click(seeds.Filters, "Action");
+        Click(seeds.Groups[1].Filters, "Puzzle");
+
+        RecommendationPlan plan = seeds.Plan(host.Object.Entry);
+        Assert.Equal([1], plan.Groups[0].Filter.IncludedTags);
+        Assert.Equal([1, 2], plan.Groups[1].Filter.IncludedTags);
+        Assert.Equal(2, seeds.ChosenCount);
+        Assert.Equal("5 Drawn, 1 Filter", seeds.Groups[1].Summary);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void AGroupAddedLaterHasTheTagsAndDescriptorsOfTheOthers()
+    {
+        seeds.SetTags([new() { Id = 1, Name = "Action" }]);
+        seeds.SetDescriptors([new() { Id = 7, Name = "Gore" }, new() { Id = 8, Name = "Ghosts" }]);
+        seeds.Rank(new Dictionary<int, int> { [7] = 40 });
+
+        seeds.AddGroupCommand.Execute(null);
+
+        IRecommendationFilters filters = seeds.Groups[3].Filters;
+        Assert.Equal(["Action"], filters.Tags.Choices.Select(x => x.Name));
+        Assert.Equal(["Gore"], filters.DescriptorSections.Positive.Choices.Select(x => x.Name));
+        Assert.Equal(["Ghosts"], filters.DescriptorSections.Neutral.Choices.Select(x => x.Name));
+    }
+
+    [Fact]
+    public void ASetupIsTakenAsItWasCaptured()
+    {
+        seeds.SetTags([new() { Id = 1, Name = "Action" }, new() { Id = 2, Name = "Puzzle" }]);
+        Add(seeds.Groups[0].Added, "beta");
+        Add(seeds.Removed, "two");
+        seeds.Groups[1].FewerCommand.Execute(null);
+        Click(seeds.Filters, "Puzzle");
+        seeds.Groups[2].Filters.Rating.MinimumText = "80";
+        seeds.AddGroupCommand.Execute(null);
+        SeedSetup kept = seeds.Capture();
+        ISeedGroup first = seeds.Groups[0];
+        changes = 0;
+
+        seeds.Apply(new SeedSetup());
+
+        Assert.Equal(1, changes);
+        Assert.Same(first, seeds.Groups[0]);
+        Assert.Equal(3, seeds.Groups.Count);
+        Assert.True(seeds.Capture().Matches(new SeedSetup()));
+        Assert.False(kept.Matches(new SeedSetup()));
+
+        seeds.Apply(kept);
+
+        Assert.True(seeds.Capture().Matches(kept));
+        Assert.Equal(4, seeds.Groups.Count);
+        Assert.Equal(["Beta"], seeds.Groups[0].Added.Games.Select(x => x.Name));
+        Assert.Equal(4, seeds.Groups[1].Draws);
+        Assert.Equal("80", seeds.Groups[2].Filters.Rating.MinimumText);
+        Assert.Equal([2], seeds.Filters.Tags.Included);
     }
 
     [Fact]
     public void ResettingWithoutTheUserSaysNothing()
     {
-        seeds.Counts[0].Set(1);
-        seeds.Search = "beta";
-        seeds.Matches[0].AddCommand.Execute(null);
+        Add(seeds.Groups[0].Added, "beta");
+        seeds.Groups[0].Added.Search = "beta";
+        seeds.AddGroupCommand.Execute(null);
         changes = 0;
 
         seeds.Reset();
 
         Assert.Equal(0, changes);
-        Assert.True(seeds.IsDefault);
+        Assert.Equal(string.Empty, seeds.Groups[0].Added.Search);
+        Assert.True(seeds.Capture().Matches(new SeedSetup()));
     }
 
-    [Fact]
-    public void ResettingFromTheDefaultIsHarmless()
+    private void Add(IGamePicker picker, string term)
     {
-        seeds.ResetCommand.Execute(null);
-
-        Assert.True(seeds.IsDefault);
+        picker.Search = term;
+        picker.Matches[0].ChooseCommand.Execute(null);
     }
 
-    [Fact]
-    public void ChoosingGivesTheEntriesOfTheAddedGames()
-    {
-        seeds.Search = "alpha";
-        seeds.Matches[1].AddCommand.Execute(null);
-        seeds.Matches[0].AddCommand.Execute(null);
-
-        SeedChoice choice = seeds.Choose(host.Object.Entry);
-
-        Assert.Equal(["Alpha Two", "Alpha"], choice.Added.Select(x => x.Name));
-    }
-
-    [Fact]
-    public void RaisesPropertyChangesForWhatTheViewShows()
-    {
-        List<string?> raised = [];
-        seeds.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
-        seeds.Search = "beta";
-
-        seeds.Matches[0].AddCommand.Execute(null);
-
-        Assert.Contains(nameof(IRecommendationSeeds.Added), raised);
-        Assert.Contains(nameof(IRecommendationSeeds.HasAdded), raised);
-        Assert.Contains(nameof(IRecommendationSeeds.IsDefault), raised);
-        Assert.Contains(nameof(IRecommendationSeeds.Summary), raised);
-        Assert.Contains(nameof(IRecommendationSeeds.Matches), raised);
-    }
+    private void Click(IRecommendationFilters filters, string tag)
+        => filters.Tags.Choices.Single(x => x.Name == tag).IncludeCommand.Execute(null);
 
     private IGameEntry Entry(uint appId, string name)
         => new GameEntry(appId, Mock.Of<IGameActions>()) { Info = new() { AppId = appId, Name = name } };

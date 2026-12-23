@@ -83,28 +83,61 @@ public sealed class DescriptorRankerTests
         Assert.Equal(twice[10], twice[11], 6);
     }
 
-    [Fact]
-    public void WhatNotesLikeAmongWhatSeedsShareCountsForFarMore()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AmongGamesThatMatchAlikeWhatNotesSayOfTheRestOnlyNudges(bool isLiked)
     {
         IReadOnlyDictionary<uint, double> scores = Score(
             [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))],
             [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))],
             [1],
-            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = true }] });
+            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = isLiked }] });
 
-        Assert.True(scores[11] > 3 * scores[10]);
+        double ratio = scores[11] / scores[10];
+        Assert.InRange(isLiked ? ratio : 1 / ratio, 1.01, 4);
     }
 
     [Fact]
-    public void WhatNotesDislikeElsewhereIsSoughtFarLess()
+    public void WhatEverySeedHasStronglyIsCloseToRequired()
     {
-        IReadOnlyDictionary<uint, double> scores = Score(
-            [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))],
-            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core))],
-            [1],
-            new GameNote { AppId = 5, IsRead = true, Marks = [new() { DescriptorId = 2, IsLiked = false }] });
+        GameDescription[] seeds = [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(2, (1, DescriptorLevel.Core), (3, DescriptorLevel.Core)), Game(3, (1, DescriptorLevel.Core))];
 
-        Assert.True(scores[10] > 3 * scores[11]);
+        IReadOnlyDictionary<uint, double> scores = Score(
+            seeds,
+            [Game(10, (1, DescriptorLevel.Core)), Game(11, (2, DescriptorLevel.Core), (3, DescriptorLevel.Core)), Game(12, (1, DescriptorLevel.Incidental), (2, DescriptorLevel.Core), (3, DescriptorLevel.Core))],
+            [1, 2, 3]);
+
+        Assert.True(scores[10] > 10 * scores[11]);
+        Assert.True(scores[10] > scores[12]);
+        Assert.True(scores[12] > scores[11]);
+    }
+
+    [Fact]
+    public void WhatTwoSeedsShareIsRequiredLessThanWhatThreeDo()
+    {
+        GameDescription[] seeds = [Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(2, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(3, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))];
+        GameDescription[] candidates = [Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(11, (3, DescriptorLevel.Core))];
+
+        IReadOnlyDictionary<uint, double> pair = Score([.. seeds.Take(2)], candidates, [1, 2]);
+        IReadOnlyDictionary<uint, double> three = Score(seeds, candidates, [1, 2, 3]);
+
+        Assert.True(pair[11] / pair[10] > three[11] / three[10]);
+    }
+
+    [Fact]
+    public void WhatWasSetByHandCountsHoweverWellGamesMatch()
+    {
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
+        {
+            Tree = tree,
+            Descriptions = new[] { Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core)) }.ToDictionary(x => x.AppId),
+            Seeds = [1],
+            SetScores = new Dictionary<int, int> { [2] = -100 },
+            Candidates = [new(10, 1, 1), new(11, 1, 1)]
+        });
+
+        Assert.InRange(scores[11] / scores[10], 3, 6);
     }
 
     [Fact]

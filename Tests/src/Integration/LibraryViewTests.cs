@@ -198,7 +198,7 @@ public sealed class LibraryViewTests
         Assert.Equal(top, Top(Games()));
 
         Recommend();
-        Assert.Equal(top, Top(Find<Button>("RunButton")));
+        Assert.Equal(top, Top(Find<ViewBarView>("SeedBar")));
         Assert.Equal(top, Top(Find<RecommendationsView>("RecommendationsPage")));
         Assert.DoesNotContain(Texts(Find<Grid>("Browser")), x => x is "All games" or "Your games" or "Recommended for you" or "← Back");
         window.Close();
@@ -228,6 +228,10 @@ public sealed class LibraryViewTests
         Expand(filters, "TagSection");
         ItemsControl traits = filters.FindControl<ItemsControl>("TraitList")!;
         ListBox tags = filters.FindControl<ListBox>("TagList")!;
+
+        // The groups come first, so the tags are further down than the window shows.
+        tags.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
         Assert.Equal(["Singleplayer", "Multiplayer", "Cooperative", "Adult"], Texts(traits).Where(x => x is not ("+" or "−" or null)));
         Assert.Equal(["Action", "Horror", "Puzzle"], Texts(tags).Where(x => x is not ("+" or "−" or null)));
         Assert.DoesNotContain(filters.GetVisualDescendants().OfType<Button>(), x => x.Classes.Contains("active"));

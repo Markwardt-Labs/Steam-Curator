@@ -3,11 +3,14 @@ namespace Markwardt.SteamCurator;
 /// <summary>The state of the recommendation screen.</summary>
 internal interface IRecommendations : INotifyPropertyChanged
 {
-    /// <summary>Gets what the suggestions are filtered by.</summary>
+    /// <summary>Gets the filters that apply to every seed group.</summary>
     IRecommendationFilters Filters { get; }
 
-    /// <summary>Gets which games the suggestions are drawn from.</summary>
+    /// <summary>Gets the seed: how the suggestions are found.</summary>
     IRecommendationSeeds Seeds { get; }
+
+    /// <summary>Gets the account's saved seeds, and which of them is selected.</summary>
+    INamedSettings SavedSeeds { get; }
 
     /// <summary>Gets the cards of the loaded suggestions.</summary>
     ICardPage Page { get; }
@@ -24,16 +27,16 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Gets what last went wrong.</summary>
     string? ErrorMessage { get; }
 
-    /// <summary>Gets whether the filters or the seeds have changed since the search.</summary>
+    /// <summary>Gets whether the seed has changed since the search.</summary>
     bool IsStale { get; }
 
     /// <summary>Gets whether a search has been started and its results not cleared.</summary>
     bool HasSearched { get; }
 
-    /// <summary>Gets the command that searches with the present filters.</summary>
+    /// <summary>Gets the command that searches with the present seed.</summary>
     IAsyncRelayCommand FindCommand { get; }
 
-    /// <summary>Gets the command that abandons any search and forgets the suggestions, leaving the filters and the seeds as they are.</summary>
+    /// <summary>Gets the command that abandons any search and forgets the suggestions, leaving the seed as it is.</summary>
     IRelayCommand ClearCommand { get; }
 
     /// <summary>Gets whether games are being described for the suggestions shown.</summary>
@@ -57,7 +60,7 @@ internal interface IRecommendations : INotifyPropertyChanged
     /// <summary>Rereads whether a search can be started.</summary>
     void Reconsider();
 
-    /// <summary>Abandons any search, forgets the suggestions and clears the filters and the seeds.</summary>
+    /// <summary>Abandons any search and forgets the suggestions, the seed and the account's saved seeds.</summary>
     void Reset();
 }
 
@@ -87,9 +90,10 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     /// <param name="store">Reads what the grid shows.</param>
     /// <param name="images">Downloads pictures.</param>
     /// <param name="descriptors">Describes games, by which the suggestions are ordered.</param>
+    /// <param name="seedStore">Keeps the saved seeds.</param>
     /// <param name="cache">Keeps what the grid shows between runs.</param>
     /// <param name="sizes">Gives the games shown their sizes.</param>
-    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images, ICardCache cache, IDescriptorService descriptors, IGameSizes sizes)
+    public Recommendations(IRecommendationHost host, IRecommender recommender, ISteamStore store, IImageLoader images, ICardCache cache, IDescriptorService descriptors, IGameSizes sizes, ISeedStore seedStore)
     {
         this.host = host;
         this.recommender = recommender;
@@ -99,8 +103,12 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         descriptors.Described += OnDescribed;
         UpdateOrderCommand = new AsyncRelayCommand(UpdateOrder);
         Seeds = new RecommendationSeeds(host);
-        Filters.Changed += () => IsStale = HasSearched;
-        Seeds.Changed += () => IsStale = HasSearched;
+        SavedSeeds = new NamedSettings<SeedSetup>(new SeedKeeper(Seeds, seedStore));
+        Seeds.Changed += () =>
+        {
+            IsStale = HasSearched;
+            SavedSeeds.Reconsider();
+        };
         Page = new CardPage(store, images, cache, sizes);
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
@@ -109,10 +117,13 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     }
 
     /// <inheritdoc />
-    public IRecommendationFilters Filters { get; } = new RecommendationFilters();
+    public IRecommendationFilters Filters => Seeds.Filters;
 
     /// <inheritdoc />
     public IRecommendationSeeds Seeds { get; }
+
+    /// <inheritdoc />
+    public INamedSettings SavedSeeds { get; }
 
     /// <inheritdoc />
     public ICardPage Page { get; }
@@ -178,8 +189,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     public void Reset()
     {
         Clear();
-        Filters.Reset();
         Seeds.Reset();
+        SavedSeeds.Reset();
         HasSearched = false;
         IsSearching = false;
         Reconsider();
@@ -231,19 +242,18 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                     Status = stage;
                 }
             });
-            RecommendationResult result = await recommender.Recommend(appraised, host.GetDismissed(), host.GetTracked(), Filters, host.IsExcluded, host.Country, Seeds.Choose(host.Entry), progress, cancellation);
+            RecommendationResult result = await recommender.Recommend(
+                appraised, host.GetDismissed(), host.GetTracked(), Seeds.Plan(host.Entry), descriptors.Tree, descriptors.Descriptions, host.IsExcluded, host.Country, progress, cancellation);
             cancellation.ThrowIfCancellationRequested();
             Status = "Ordering by descriptors...";
-            ranked = await Arrange(result, cancellation);
+            ranked = await Arrange(result, false, cancellation);
             cancellation.ThrowIfCancellationRequested();
             last = result;
             shownOrder = Foremost(ranked);
             ErrorMessage = result.Problem;
-            if (result.SeedCount == 0)
+            if (result.Seeds.Count == 0)
             {
-                Message = Seeds.IsDefault
-                    ? "No game appraised Like or higher, and no tracked game, passes these filters."
-                    : "These seeds leave no game to draw from. Raise a count or add a game under Seeds.";
+                Message = "No group has a game to go by.";
             }
             else if (ranked.Count == 0)
             {
@@ -254,9 +264,19 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                 Show(true);
             }
 
-            if (result.Games.Count > 0)
+            if (result.Seeds.Count > 0)
             {
                 await Describe(result, cancellation);
+
+                // With nothing to wait for, the games that could not be described are known to go last.
+                if (!cancellation.IsCancellationRequested && !IsWaiting(result))
+                {
+                    ranked = await Arrange(result, true, cancellation);
+                    cancellation.ThrowIfCancellationRequested();
+                    shownOrder = Foremost(ranked);
+                    seen = 0;
+                    Show(true);
+                }
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -277,29 +297,21 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         Status = string.Empty;
     }
 
-    // What a game must pass to be suggested without the store having listed it as like a seed.
-    private bool Passes(StoreGame game)
-        => !host.IsExcluded(game.AppId) && Filters.Tags.Matches(game.TagIds) && Filters.Traits.Matches(game.Traits)
-            && Filters.Rating.Value.Contains(game.ReviewPercent) && Filters.ReviewCount.Value.Contains(game.ReviewCount)
-            && Filters.Release.Value.Contains(game, DateOnly.FromDateTime(DateTime.Now)) && Filters.Price.Value.Contains(game.Price)
-            && Filters.Discount.Value.Contains(game.Discount);
-
-    private async Task<IReadOnlyList<Recommendation>> Arrange(RecommendationResult result, CancellationToken cancellation = default)
+    private async Task<IReadOnlyList<Recommendation>> Arrange(RecommendationResult result, bool isSettled, CancellationToken cancellation = default)
     {
-        IReadOnlyList<Recommendation> arranged = result.Games;
         try
         {
-            arranged = await suggestions.Arrange(result, Passes, cancellation);
+            return await suggestions.Arrange(result, host.IsExcluded, isSettled, cancellation);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             ErrorMessage = $"The suggestions are not ordered by descriptors. {exception.Message}";
+            return suggestions.Interleave(result);
         }
-
-        return arranged
-            .Where(x => Filters.Descriptors.Matches(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId)?.Present() ?? []))
-            .ToList();
     }
+
+    private bool IsWaiting(RecommendationResult result)
+        => descriptors.Pending(wanted) > 0 || result.Groups.Any(x => x.Added.Count > 0 && descriptors.IsExpanding(x.Added));
 
     private List<uint> Foremost(IReadOnlyList<Recommendation> games)
         => games.Take(compared).Select(x => x.Game.AppId).ToList();
@@ -307,9 +319,9 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     private async Task Describe(RecommendationResult result, CancellationToken cancellation = default)
     {
         wanted = suggestions.Wanted(result);
-        if (result.PickedSeeds.Count > 0)
+        foreach (IReadOnlyList<uint> added in result.Groups.Select(x => x.Added).Where(x => x.Count > 0))
         {
-            descriptors.Expand(result.PickedSeeds);
+            descriptors.Expand(added);
         }
 
         try
@@ -336,7 +348,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         }
 
         int pending = descriptors.Pending(wanted);
-        bool isExpanding = descriptors.IsExpanding(last.PickedSeeds);
+        bool isExpanding = last.Groups.Any(x => x.Added.Count > 0 && descriptors.IsExpanding(x.Added));
         bool isWaiting = pending > 0 || isExpanding;
         DescribingCount = Math.Max(DescribingCount, pending);
         DescribedCount = DescribingCount - pending;
@@ -346,7 +358,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             : !hasTree ? "Create a descriptor tree under Taste to order these by descriptors."
             : !descriptors.Settings.IsAllowed ? $"{pending} games are waiting to be described. Describing can be allowed under Taste."
             : descriptors.Problem is string problem ? $"Describing is paused. {problem}"
-            : isExpanding ? "Adding descriptors for your seeds..."
+            : isExpanding ? "Adding descriptors for your added games..."
             : $"Describing {DescribedCount} of {DescribingCount} games...";
         Offer();
     }
@@ -386,7 +398,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             while (isArrangeAsked && last is RecommendationResult result && !cancellation.IsCancellationRequested)
             {
                 isArrangeAsked = false;
-                IReadOnlyList<Recommendation> arranged = await Arrange(result, cancellation);
+                IReadOnlyList<Recommendation> arranged = await Arrange(result, !IsWaiting(result), cancellation);
                 if (!cancellation.IsCancellationRequested)
                 {
                     newOrder = arranged;
@@ -463,7 +475,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     private string Note(Recommendation recommendation)
         => recommendation.SimilarTo.Count switch
         {
-            0 => recommendation.IsFromDescriptors ? "Matches by descriptors" : recommendation.IsFromTags ? "Has tags you like" : string.Empty,
+            0 => recommendation.IsFromDescriptors ? "Matches by descriptors" : string.Empty,
             1 => $"Similar to {recommendation.SimilarTo[0]}",
             _ => $"Similar to {recommendation.SimilarTo[0]} and {recommendation.SimilarTo.Count - 1} more"
         };

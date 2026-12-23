@@ -19,7 +19,7 @@ hands each `IGameEntry` what applies to it, and `IGameActions.Steam` puts an ent
 
 `ISessionStore` keeps the session between runs. All else that is saved of an account is in its database, which
 `IAccountDatabases` opens. `ILibraryCache` keeps the lists there, `ICardCache` and `IPictureCache` what cards show,
-and `IAppraisalStore` and `IViewStore` what never leaves the machine. `IEarlierFiles` reads what
+and `IAppraisalStore`, `IViewStore` and `ISeedStore` what never leaves the machine. `IEarlierFiles` reads what
 earlier versions saved, to be brought in.
 
 `IMainViewModel` holds signing in and out, and `ILibraryViewModel` everything shown after it, including which screen
@@ -31,11 +31,14 @@ in. Each game has one
 its cards are detailed or posters; the games and the recommendations each have their own. The filters of the games are
 `IOwnershipFilter`, `ITagFilter`, `ITraitFilter` for how games are played and whom they are
 for, and an `IChoiceFilter` each for appraisal, rating, review count, release date and price. With the `ISortChoice` that orders
-the games they are `IFilterChoices`. `IFilterViews` is the named sets of
-them: it reaches the library through `IViewHost`, takes down or applies the choices as a `FilterSet`, and puts its
-questions as an `IViewPrompt`. `IRecommendations` holds the seeds the recommendations are drawn from as `IRecommendationSeeds`, with an `ISeedCount` for each
-positive appraisal, `ISeedGame`s added or removed by hand and `ISeedMatch`es from searching the games the library knows, and hands them
-to the recommender as a `SeedChoice`.
+the games they are `IFilterChoices`. The views, the named sets of
+them, are an `INamedSettings`, which an `ISettingsKeeper` tells what a set holds, asking its questions as an `IViewPrompt`.
+The seeds of recommendations are another, through `ISeedStore` as views are through `IViewStore`.
+
+`IRecommendationSeeds` is the seed as edited: `ISeedGroup`s, each with an `IGamePicker` of added games (`ISeedGame`s,
+found through `ISeedMatch`es), a draw count and `IRecommendationFilters`, plus the global filters and the games never
+drawn. It hands them to the recommender as a `RecommendationPlan` of `GroupPlan`s, each with its `GameFilter`.
+
 `IGameDetails` is the state of an information screen, including which of its two tabs is shown, with an `IMediaGallery`
 for its videos and screenshots, an `IDescription` for its formatted description and an `IGameReviews` for its users'
 reviews, an `IReviewColumn` of `IReviewItem`s for each verdict. `ISteamGuardPrompt` is both the `IAuthenticator` Steam

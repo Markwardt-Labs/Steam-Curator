@@ -19,11 +19,6 @@ internal interface ITasteProfile
     /// <returns>A share from zero, nothing alike, to one, the same.</returns>
     double Likeness(IReadOnlyList<int> first, IReadOnlyList<int> second);
 
-    /// <summary>Gets the tags that set the games the user likes apart, the most telling first.</summary>
-    /// <param name="count">The most to give.</param>
-    /// <returns>The tag ids, of tags that at least two liked games have.</returns>
-    IReadOnlyList<int> Favorites(int count);
-
     /// <summary>Gets the tags the user's games lean most toward liking or disliking.</summary>
     /// <param name="isLiked">Whether to give the liked tags or the disliked.</param>
     /// <param name="count">The most to give.</param>
@@ -59,12 +54,10 @@ internal sealed class TasteProfile : ITasteProfile
     private readonly double expulsionWeight = 1.5;
 
     // Tracking leans a profile the way an appraisal does: a priority as a Love, a tracked game as a Like and a backburner game only a little.
-    private readonly (Tracking Tracking, double Weight, bool IsEvidence)[] trackings = [(Tracking.Priority, 2, true), (Tracking.Tracked, 1, true), (Tracking.Backburner, 0.1, false)];
+    private readonly (Tracking Tracking, double Weight, bool IsSlight)[] trackings = [(Tracking.Priority, 2, false), (Tracking.Tracked, 1, false), (Tracking.Backburner, 0.1, true)];
     private readonly Dictionary<int, double> idf = [];
     private readonly Dictionary<int, double> leans = [];
     private readonly Dictionary<int, int> appearances = [];
-    private readonly Dictionary<int, int> support = [];
-    private readonly Dictionary<int, double> likedWeight = [];
     private readonly double unseenWeight;
 
     /// <summary>Initializes a new instance of the <see cref="TasteProfile"/> class.</summary>
@@ -82,24 +75,24 @@ internal sealed class TasteProfile : ITasteProfile
                 (Appraisal Appraisal, double Weight) dislike = dislikes.FirstOrDefault(x => x.Appraisal == appraisal);
                 if (like.Weight > 0)
                 {
-                    verdicts.Add(new(info.TagIds, like.Weight, true, false));
+                    verdicts.Add(new(info.TagIds, like.Weight, false));
                 }
                 else if (dislike.Weight > 0)
                 {
-                    verdicts.Add(new(info.TagIds, -dislike.Weight, true, false));
+                    verdicts.Add(new(info.TagIds, -dislike.Weight, false));
                 }
             }
         }
 
-        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -(x.IsExpelled ? expulsionWeight : dismissalWeight), true, false)));
+        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -(x.IsExpelled ? expulsionWeight : dismissalWeight), false)));
 
         // An appraisal says more than tracking, so a game with one counts only by it.
         foreach (IGameEntry entry in (tracked ?? []).Where(x => x.Appraisal is null && x.Info is { TagIds.Count: > 0 }))
         {
-            (Tracking Tracking, double Weight, bool IsEvidence) level = trackings.FirstOrDefault(x => x.Tracking == entry.Tracking);
+            (Tracking Tracking, double Weight, bool IsSlight) level = trackings.FirstOrDefault(x => x.Tracking == entry.Tracking);
             if (level.Weight > 0)
             {
-                verdicts.Add(new(entry.Info!.TagIds, level.Weight, level.IsEvidence, !level.IsEvidence));
+                verdicts.Add(new(entry.Info!.TagIds, level.Weight, level.IsSlight));
             }
         }
 
@@ -118,15 +111,6 @@ internal sealed class TasteProfile : ITasteProfile
         }
 
         unseenWeight = Math.Log(1 + verdicts.Count);
-        foreach (Verdict verdict in verdicts.Where(x => x.Value > 0 && x.IsEvidence))
-        {
-            foreach (int tag in verdict.Tags.Take(tagsConsidered).Distinct())
-            {
-                support[tag] = support.GetValueOrDefault(tag) + 1;
-                likedWeight[tag] = likedWeight.GetValueOrDefault(tag) + verdict.Value;
-            }
-        }
-
         // A tag leans by how far the games it is in were thought of above or below the average game, so that what is in everything the
         // user plays says nothing, and the same holds for a user who has so far only said what they like. A backburner game is no
         // opinion of the user's to average, only a slight lean toward its tags.
@@ -168,16 +152,6 @@ internal sealed class TasteProfile : ITasteProfile
         Dictionary<int, double> other = Vector(second);
         return Cosine(Vector(first), other);
     }
-
-    /// <inheritdoc />
-    public IReadOnlyList<int> Favorites(int count)
-        => support.Where(x => x.Value >= 2)
-            .OrderByDescending(x => Math.Round(leans.GetValueOrDefault(x.Key), 6))
-            .ThenByDescending(x => likedWeight.GetValueOrDefault(x.Key))
-            .ThenBy(x => x.Key)
-            .Select(x => x.Key)
-            .Take(count)
-            .ToList();
 
     /// <inheritdoc />
     public IReadOnlyList<TagLean> Strongest(bool isLiked, int count)
@@ -239,5 +213,5 @@ internal sealed class TasteProfile : ITasteProfile
     private double Cosine(Dictionary<int, double> first, Dictionary<int, double> second)
         => Cosine(first, Norm(first), second);
 
-    private sealed record Verdict(IReadOnlyList<int> Tags, double Value, bool IsEvidence, bool IsSlight);
+    private sealed record Verdict(IReadOnlyList<int> Tags, double Value, bool IsSlight);
 }

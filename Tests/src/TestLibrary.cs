@@ -31,6 +31,8 @@ internal sealed class TestLibrary
             .ReturnsAsync(() => new Dictionary<uint, Appraisal>(Appraisals));
         ViewStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => Views);
+        SeedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => Seeds);
 
         TrackedStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new Dictionary<uint, Tracking>(Tracked));
@@ -158,6 +160,9 @@ internal sealed class TestLibrary
     /// <summary>Gets the mocked views file.</summary>
     public Mock<IViewStore> ViewStore { get; } = new();
 
+    /// <summary>Gets the mocked seeds file.</summary>
+    public Mock<ISeedStore> SeedStore { get; } = new();
+
     /// <summary>Gets the mocked tracked games file.</summary>
     public Mock<ITrackedStore> TrackedStore { get; } = new();
 
@@ -194,6 +199,9 @@ internal sealed class TestLibrary
     /// <summary>Gets or sets the saved views.</summary>
     public SavedViews Views { get; set; } = new();
 
+    /// <summary>Gets or sets the saved seeds.</summary>
+    public SavedSeeds Seeds { get; set; } = new();
+
     /// <summary>Gets or sets what the saved Default view filters by.</summary>
     public FilterSet Defaults
     {
@@ -220,7 +228,7 @@ internal sealed class TestLibrary
     /// <param name="installInterval">How often Steam's files are read again, which is hardly ever by default.</param>
     /// <returns>The view model, which searches without delay and looks for a purchase again at once, twice.</returns>
     public LibraryViewModel Create(TimeSpan? installInterval = null)
-        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero], Clock);
+        => new(Library.Object, Store.Object, Account.Object, Images.Object, AppraisalStore.Object, new Recommender(Store.Object, SimilarCache.Object, Chance.Object), Cache.Object, Videos.Object, ViewStore.Object, SeedStore.Object, TrackedStore.Object, DismissalStore.Object, PreferenceStore.Object, Install.Object, Links.Object, Databases.Object, CardCache.Object, Images.Object, Descriptors = new DescriptorService(DescriptorStore.Object, Dossiers.Object, Describer.Object, TimeProvider.System), TimeSpan.Zero, installInterval ?? TimeSpan.FromHours(1), [TimeSpan.Zero, TimeSpan.Zero], Clock);
 
     /// <summary>Puts a game in the store's catalog.</summary>
     /// <param name="appId">The game.</param>

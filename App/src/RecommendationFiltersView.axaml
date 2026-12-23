@@ -21,7 +21,7 @@
     </ItemsPanelTemplate>
   </UserControl.Resources>
 
-  <StackPanel Spacing="4" Margin="0,0,10,10">
+  <StackPanel Spacing="4">
       <Expander Name="TypeSection" Classes="filter">
         <Expander.Header>
           <!-- The summary has a line of its own, the sidebar being too narrow for it beside the name. -->

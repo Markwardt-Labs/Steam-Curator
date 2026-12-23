@@ -3,8 +3,8 @@ namespace Markwardt.SteamCurator;
 /// <summary>How much each thing counts when games are ordered by their descriptors.</summary>
 internal sealed record RankingWeights
 {
-    /// <summary>Gets the power a descriptor's share among the seeds is raised to, which favors what several of them share.</summary>
-    public double SharedPower { get; init; } = 2;
+    /// <summary>Gets the power a descriptor's share among the seeds is raised to, which favors what most of them share.</summary>
+    public double SharedPower { get; init; } = 3;
 
     /// <summary>Gets how much of the match is likeness to the closest seeds, the rest being how much of what the seeds share is had.</summary>
     public double NearestShare { get; init; } = 0.25;
@@ -12,27 +12,36 @@ internal sealed record RankingWeights
     /// <summary>Gets how many of the closest seeds a game is compared with.</summary>
     public int NearestCount { get; init; } = 2;
 
-    /// <summary>Gets the most a descriptor's rarity makes it count.</summary>
-    public double RarityLimit { get; init; } = 4;
-
     /// <summary>Gets the power the match is raised to, which sets how much it counts against a game's reviews.</summary>
     public double MatchPower { get; init; } = 2;
 
     /// <summary>Gets how much what the order was without descriptors still counts.</summary>
     public double MeritShare { get; init; } = 0.3;
 
-    /// <summary>Gets how strongly what the user's notes like and dislike raises and lowers the games that have it.</summary>
-    public double NoteWeight { get; init; } = 1.5;
+    /// <summary>Gets how much of its score being like the seeds by store tags moves, from the least alike to the most.</summary>
+    public double TagShare { get; init; } = 0.2;
 
-    /// <summary>Gets how much more a descriptor the notes speak of counts when games are compared.</summary>
-    public double NoteEmphasis { get; init; } = 2;
+    /// <summary>Gets the strength from which what every seed has is close to required.</summary>
+    public double EssentialStrength { get; init; } = 0.7;
 
-    /// <summary>Gets how much being like the seeds by store tags counts.</summary>
-    public double TagPower { get; init; } = 3;
+    /// <summary>Gets the share of the seeds that must have a descriptor for it to be required, which for a few is all of them.</summary>
+    public double EssentialShare { get; init; } = 0.85;
 
-    /// <summary>Gets how much the least alike by store tags keeps, before the power.</summary>
-    public double TagFloor { get; init; } = 0.3;
+    /// <summary>Gets what a game with nothing required keeps of its score when two seeds share it, which may be by chance.</summary>
+    public double PairFloor { get; init; } = 0.25;
 
-    /// <summary>Gets how much being like the games the user appraised highly counts.</summary>
-    public double TasteWeight { get; init; } = 0.2;
+    /// <summary>Gets the same when three or more seeds share it.</summary>
+    public double EssentialFloor { get; init; } = 0.05;
+
+    /// <summary>Gets the most the user's overall taste raises a game, or lowers it, many times over.</summary>
+    public double TasteLimit { get; init; } = 1.5;
+
+    /// <summary>Gets how much of the overall taste is what appraised games like it were thought of, the rest being what the notes say.</summary>
+    public double NeighborShare { get; init; } = 0.3;
+
+    /// <summary>Gets how many times over a descriptor set to the most by hand raises a game that has it in full.</summary>
+    public double SetWeight { get; init; } = 4;
+
+    /// <summary>Gets the most the descriptors set by hand raise a game, or lower it, many times over.</summary>
+    public double SetLimit { get; init; } = 20;
 }

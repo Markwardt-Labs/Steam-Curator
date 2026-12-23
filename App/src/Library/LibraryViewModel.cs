@@ -79,7 +79,7 @@ internal interface ILibraryViewModel : INotifyPropertyChanged, IFilterChoices
     IDescriptorScreen? Taste { get; }
 
     /// <summary>Gets the views that keep sets of filters.</summary>
-    IFilterViews Views { get; }
+    INamedSettings Views { get; }
 
     /// <summary>Gets or sets whether a game's information screen opens on its details tab rather than its overview. It is kept for the account.</summary>
     bool OpensOnDetails { get; set; }
@@ -230,6 +230,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="cache">Keeps the lists between runs.</param>
     /// <param name="videos">Plays the videos of an information screen.</param>
     /// <param name="viewStore">Keeps the user's views.</param>
+    /// <param name="seedStore">Keeps the user's saved seeds.</param>
     /// <param name="trackedStore">Keeps the games the user tracks.</param>
     /// <param name="dismissalStore">Keeps the games the user has dismissed.</param>
     /// <param name="preferenceStore">Keeps the user's preferences.</param>
@@ -243,7 +244,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     /// <param name="installInterval">How often Steam's files on this computer are read again.</param>
     /// <param name="purchaseRetries">How long to wait before each further look for a purchase that has not shown yet, five, fifteen and forty five seconds by default.</param>
     /// <param name="clock">Tells the day, which decides whether opening reads from Steam. The system's by default.</param>
-    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null, TimeProvider? clock = null)
+    public LibraryViewModel(ISteamLibrary library, ISteamStore store, ISteamAccount account, IImageLoader images, IAppraisalStore appraisalStore, IRecommender recommender, ILibraryCache cache, IVideoPlayer videos, IViewStore viewStore, ISeedStore seedStore, ITrackedStore trackedStore, IDismissalStore dismissalStore, IPreferenceStore preferenceStore, ISteamInstall install, ISteamLinks links, IAccountDatabases databases, ICardCache cardCache, IImageLoader cardImages, IDescriptorService descriptors, TimeSpan searchDelay, TimeSpan installInterval, IReadOnlyList<TimeSpan>? purchaseRetries = null, TimeProvider? clock = null)
     {
         this.clock = clock ?? TimeProvider.System;
         this.library = library;
@@ -310,11 +311,12 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         CloseDetailsCommand = new RelayCommand(CloseDetails);
         ShowTasteCommand = new RelayCommand(ShowTaste);
         ShowSettingsCommand = new RelayCommand(ShowSettings);
-        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors, sizes);
+        Recommendations = new Recommendations(this, recommender, store, cardImages, cardCache, descriptors, sizes, seedStore);
         Recommendations.PropertyChanged += OnRecommending;
-        Recommendations.Filters.Changed += CountFilters;
-        Views = new FilterViews(this, viewStore);
+        Recommendations.Seeds.Changed += CountFilters;
+        Views = new NamedSettings<FilterSet>(new ViewKeeper(this, viewStore));
         Views.PropertyChanged += OnAsking;
+        Recommendations.SavedSeeds.PropertyChanged += OnAsking;
     }
 
     /// <inheritdoc />
@@ -357,7 +359,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public IDescriptorSections DescriptorSections { get; }
 
     /// <inheritdoc />
-    public IViewPrompt? Prompt => Views.Prompt;
+    public IViewPrompt? Prompt => Views.Prompt ?? Recommendations.SavedSeeds.Prompt;
 
     /// <inheritdoc />
     public ITraitFilter Traits { get; }
@@ -382,7 +384,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     public int ChosenFilterCount => IsRecommendedList
-        ? Recommendations.Filters.ChosenCount
+        ? Recommendations.Seeds.ChosenCount
         : ViewFilterCount + (string.IsNullOrWhiteSpace(NameFilter) ? 0 : 1);
 
     /// <inheritdoc />
@@ -468,7 +470,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public partial IGameDetails? Details { get; private set; }
 
     /// <inheritdoc />
-    public IFilterViews Views { get; }
+    public INamedSettings Views { get; }
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -1415,7 +1417,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         List<StoreTag> offered = descriptors.Tree.Descriptors.Select(x => new StoreTag { Id = x.Id, Name = x.Name }).ToList();
         Descriptors.SetTags(offered);
-        Recommendations.Filters.Descriptors.SetTags(offered);
+        Recommendations.Seeds.SetDescriptors(offered);
         RankDescriptors();
         OnStatusChanged();
     }
@@ -1433,7 +1435,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         IReadOnlyDictionary<int, int> scores = descriptors.Scores;
         DescriptorSections.Rank(scores);
-        Recommendations.Filters.DescriptorSections.Rank(scores);
+        Recommendations.Seeds.Rank(scores);
         Taste?.Rank();
     }
 
@@ -1532,16 +1534,19 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         }
     }
 
-    // Read once per account, so that a refresh leaves the filters as the user has them.
+    // Read once per account, so that a refresh leaves the filters and the seed as the user has them.
     private async Task ReadViews(SteamSession current, List<string> problems, CancellationToken cancellation = default)
     {
-        try
+        foreach (INamedSettings settings in (INamedSettings[])[Views, Recommendations.SavedSeeds])
         {
-            await Views.Load(current.AccountName, cancellation);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            problems.Add($"Your views could not be read. {exception.Message}");
+            try
+            {
+                await settings.Load(current.AccountName, cancellation);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                problems.Add($"Your {settings.Noun}s could not be read. {exception.Message}");
+            }
         }
     }
 
@@ -1850,7 +1855,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         storeTags = tags;
         Tags.SetTags(tags);
-        Recommendations.Filters.Tags.SetTags(tags);
+        Recommendations.Seeds.SetTags(tags);
         foreach (IGameEntry entry in entries.Values)
         {
             entry.RefreshTags();
@@ -2036,6 +2041,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private void Show(GameList list)
     {
         Views.Dismiss();
+        Recommendations.SavedSeeds.Dismiss();
         DismissAppraisal();
         CloseDetails();
         CloseTaste();

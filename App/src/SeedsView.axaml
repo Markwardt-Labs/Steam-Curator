@@ -5,78 +5,42 @@
              x:ClassModifier="internal"
              x:DataType="app:IRecommendationSeeds">
   <UserControl.Resources>
-    <!-- The sidebar is narrow, so the section is drawn as tight as those of the filters. -->
+    <!-- The sidebar is narrow, so the sections are drawn as tight as those of the filters. -->
     <x:Double x:Key="ExpanderMinHeight">32</x:Double>
     <Thickness x:Key="ExpanderHeaderPadding">8,0,0,0</Thickness>
     <Thickness x:Key="ExpanderContentPadding">6,8</Thickness>
     <Thickness x:Key="ExpanderChevronMargin">4,0,2,0</Thickness>
     <x:Double x:Key="ExpanderChevronButtonSize">24</x:Double>
-
-    <DataTemplate x:Key="ListedGame" x:DataType="app:ISeedGame">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,1">
-        <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-        <Button Grid.Column="1" Classes="chip" Content="✕" Command="{Binding ForgetCommand}" AutomationProperties.Name="Take it back out" />
-      </Grid>
-    </DataTemplate>
   </UserControl.Resources>
 
-  <Expander Name="SeedSection" Classes="filter" Margin="0,0,10,4">
-    <Expander.Header>
-      <StackPanel Margin="0,4" ToolTip.Tip="The games recommendations are drawn from: some of each appraisal at random, and any you add or remove.">
-        <TextBlock Classes="label" Text="SEEDS" />
-        <TextBlock Name="SeedSummary" Classes="summary" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}" />
-      </StackPanel>
-    </Expander.Header>
-    <DockPanel>
-      <TextBox Name="SeedSearchBox" DockPanel.Dock="Top" Classes="filter" Margin="0,0,0,6" AutomationProperties.Name="Find a game"
-               PlaceholderText="Find A Game" Text="{Binding Search}" />
-      <Button Name="ResetSeedsButton" DockPanel.Dock="Bottom" Classes="chip" Content="Reset To Default" HorizontalAlignment="Left" Margin="0,6,0,0"
-              Command="{Binding ResetCommand}" IsVisible="{Binding !IsDefault}" />
-      <ScrollViewer Name="SeedScroll" MaxHeight="230" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="8" Margin="0,0,8,0">
-          <ItemsControl Name="SeedMatchList" ItemsSource="{Binding Matches}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="app:ISeedMatch">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="0,1">
-                  <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                  <Button Name="AddButton" Grid.Column="1" Classes="chip" Classes.active="{Binding IsAdded}" Content="Add" Command="{Binding AddCommand}" />
-                  <Button Name="RemoveButton" Grid.Column="2" Classes="chip" Classes.active="{Binding IsRemoved}" Content="Remove" Command="{Binding RemoveCommand}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+  <StackPanel Spacing="4" Margin="0,0,10,0">
+    <ItemsControl Name="SeedGroupList" ItemsSource="{Binding Groups}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="app:ISeedGroup">
+          <app:SeedGroupView />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
 
-          <StackPanel Spacing="2">
-            <TextBlock Classes="label" Text="DRAWN BY APPRAISAL" />
-            <ItemsControl Name="SeedCountList" ItemsSource="{Binding Counts}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="app:ISeedCount">
-                  <Grid ColumnDefinitions="*,Auto,34,Auto" Margin="0,2">
-                    <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center" />
-                    <Button Name="FewerButton" Grid.Column="1" Classes="chip" Content="−" Command="{Binding DecreaseCommand}" AutomationProperties.Name="Fewer" />
-                    <TextBlock Name="CountText" Grid.Column="2" Text="{Binding Count}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <Button Name="MoreButton" Grid.Column="3" Classes="chip" Content="+" Command="{Binding IncreaseCommand}" AutomationProperties.Name="More" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Name="ZeroSeedsButton" Classes="chip" Content="Zero All" HorizontalAlignment="Right" Margin="0,2,0,0"
-                    Command="{Binding ZeroCommand}" />
-          </StackPanel>
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Button Name="AddGroupButton" Classes="chip" Content="Add Group" Command="{Binding AddGroupCommand}" />
+      <Button Name="ZeroSeedsButton" Grid.Column="2" Classes="chip" Content="Zero All" Command="{Binding ZeroCommand}" />
+    </Grid>
 
-          <StackPanel Spacing="2">
-            <TextBlock Classes="label" Text="ADDED" />
-            <TextBlock Name="NoAddedText" Classes="summary" Foreground="{DynamicResource MutedBrush}" Text="Always used" IsVisible="{Binding !HasAdded}" />
-            <ItemsControl Name="AddedList" ItemsSource="{Binding Added}" ItemTemplate="{StaticResource ListedGame}" IsVisible="{Binding HasAdded}" />
-          </StackPanel>
-
-          <StackPanel Spacing="2">
-            <TextBlock Classes="label" Text="REMOVED" />
-            <TextBlock Name="NoRemovedText" Classes="summary" Foreground="{DynamicResource MutedBrush}" Text="Never drawn" IsVisible="{Binding !HasRemoved}" />
-            <ItemsControl Name="RemovedList" ItemsSource="{Binding Removed}" ItemTemplate="{StaticResource ListedGame}" IsVisible="{Binding HasRemoved}" />
-          </StackPanel>
+    <Expander Name="RemovedSection" Classes="filter">
+      <Expander.Header>
+        <StackPanel Margin="0,4">
+          <TextBlock Classes="label" Text="NEVER DRAWN" />
+          <TextBlock Name="RemovedSummary" Classes="summary" Text="{Binding Removed.Games.Count, StringFormat='{}{0} Chosen'}"
+                     IsVisible="{Binding Removed.HasGames}" />
         </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
-  </Expander>
+      </Expander.Header>
+      <app:GamePickerView x:Name="Removed" DataContext="{Binding Removed}" />
+    </Expander>
+  </StackPanel>
 </UserControl>

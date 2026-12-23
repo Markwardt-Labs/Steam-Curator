@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>A game the user added to the seeds or removed from them.</summary>
+/// <summary>A game in a list the user picked for a seed.</summary>
 internal interface ISeedGame
 {
     /// <summary>Gets the Steam application id.</summary>

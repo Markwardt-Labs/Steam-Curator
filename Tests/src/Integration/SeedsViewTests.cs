@@ -31,174 +31,154 @@ public sealed class SeedsViewTests
     }
 
     [AvaloniaFact]
-    public void TheSeedsAreAClosedSectionAboveTheRecommendationFiltersOnly()
+    public void TheSidebarHasTheSeedAboveRunThenItsGroupsAndTheGlobalFilters()
     {
-        Open();
+        OpenRecommendations();
         SeedsView seeds = Seeds();
-
-        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
-        Dispatcher.UIThread.RunJobs();
-
-        Expander section = seeds.FindControl<Expander>("SeedSection")!;
+        ViewBarView bar = Lists().FindControl<ViewBarView>("SeedBar")!;
         RecommendationFiltersView filters = Lists().FindControl<RecommendationFiltersView>("RecommendationFilters")!;
-        Assert.True(seeds.IsEffectivelyVisible);
-        Assert.False(section.IsExpanded);
-        Assert.Equal("Default", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
-        Assert.Equal(["SEEDS"], seeds.GetVisualDescendants().OfType<TextBlock>().Where(x => x.Classes.Contains("label") && x.IsEffectivelyVisible).Select(x => x.Text));
-        Assert.True(seeds.TranslatePoint(new(0, seeds.Bounds.Height), window)!.Value.Y <= filters.TranslatePoint(default, window)!.Value.Y);
+
+        Assert.True(bar.IsEffectivelyVisible);
+        Assert.Equal("Default", bar.FindControl<TextBlock>("ViewNameText")!.Text);
+        Assert.Equal("Save as new seed", ToolTip.GetTip(bar.FindControl<Button>("SaveAsViewButton")!));
+        Assert.True(Top(bar) < Top(Lists().FindControl<Button>("RunButton")!));
+        Assert.Equal(["GROUP 1", "GROUP 2", "GROUP 3"], Groups().Select(x => x.FindControl<TextBlock>("GroupTitle")!.Text));
+        Assert.All(Groups(), x => Assert.False(x.FindControl<Expander>("GroupSection")!.IsExpanded));
+        Assert.All(Groups(), x => Assert.Equal("5 Drawn", x.FindControl<TextBlock>("GroupSummary")!.Text));
+        Assert.False(seeds.FindControl<Expander>("RemovedSection")!.IsExpanded);
         Assert.True(filters.IsEffectivelyVisible);
-        Assert.True(Lists().FindControl<Button>("RunButton")!.TranslatePoint(default, window)!.Value.Y < seeds.TranslatePoint(default, window)!.Value.Y);
+        Assert.True(Top(seeds) + seeds.Bounds.Height <= Top(filters));
+        Assert.Contains("GLOBAL FILTERS", Texts(Lists().FindControl<ScrollViewer>("RecommendationScroll")!));
         window.Close();
     }
 
     [AvaloniaFact]
-    public void TheCountsAreChangedWithTheirButtonsAndPutBackByReset()
+    public void AGroupsDrawsAreChangedWithItsButtonsAndAllAreSetToNoneAtOnce()
     {
-        OpenSeeds();
-        SeedsView seeds = Seeds();
-        Button reset = seeds.FindControl<Button>("ResetSeedsButton")!;
-        ItemsControl counts = seeds.FindControl<ItemsControl>("SeedCountList")!;
-        Assert.Equal(["Favorite", "12", "Love", "6", "Like", "4"], Texts(counts).Where(x => x is not ("−" or "+")));
-        Assert.False(reset.IsEffectivelyVisible);
+        OpenRecommendations();
+        SeedGroupView group = Open(Groups()[0]);
+        TextBlock draws = group.FindControl<TextBlock>("DrawText")!;
 
-        Click(Named<Button>(counts, "FewerButton")[0]);
-        Click(Named<Button>(counts, "FewerButton")[0]);
-        Click(Named<Button>(counts, "MoreButton")[2]);
+        Click(group.FindControl<Button>("FewerButton")!);
+        Click(group.FindControl<Button>("FewerButton")!);
+        Click(group.FindControl<Button>("MoreButton")!);
 
-        Assert.Equal(["10", "6", "5"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
-        Assert.Equal("10/6/5 Drawn", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
-        Assert.True(reset.IsEffectivelyVisible);
+        Assert.Equal("4", draws.Text);
+        Assert.Equal("4 Drawn", group.FindControl<TextBlock>("GroupSummary")!.Text);
 
-        Click(reset);
-
-        Assert.Equal(["12", "6", "4"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
-        Assert.Equal("Default", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
-        Assert.False(reset.IsEffectivelyVisible);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void ACountStopsAtNone()
-    {
-        OpenSeeds();
-        ItemsControl counts = Seeds().FindControl<ItemsControl>("SeedCountList")!;
-        Button fewer = Named<Button>(counts, "FewerButton")[2];
-
-        for (int i = 0; i < 6; i++)
-        {
-            fewer.Command!.Execute(null);
-        }
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal("0", Named<TextBlock>(counts, "CountText")[2].Text);
-        Assert.False(fewer.IsEffectivelyEnabled);
-        window.Close();
-    }
-
-    [AvaloniaFact]
-    public void EveryCountIsSetToNoneAtOnce()
-    {
-        OpenSeeds();
-        SeedsView seeds = Seeds();
-        Button zero = seeds.FindControl<Button>("ZeroSeedsButton")!;
-        ItemsControl counts = seeds.FindControl<ItemsControl>("SeedCountList")!;
-        Assert.True(zero.IsEffectivelyEnabled);
-
+        Button zero = Seeds().FindControl<Button>("ZeroSeedsButton")!;
         Click(zero);
 
-        Assert.Equal(["0", "0", "0"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
-        Assert.Equal("0/0/0 Drawn", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
+        Assert.Equal("0", draws.Text);
         Assert.False(zero.IsEffectivelyEnabled);
-
-        Click(seeds.FindControl<Button>("ResetSeedsButton")!);
-
-        Assert.Equal(["12", "6", "4"], Named<TextBlock>(counts, "CountText").Select(x => x.Text));
-        Assert.True(zero.IsEffectivelyEnabled);
+        Assert.False(group.FindControl<Button>("FewerButton")!.IsEffectivelyEnabled);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void GamesAreFoundByNameAndAddedOrRemovedAndTakenBack()
+    public void GamesAreFoundByNameAndAddedToAGroupAndTakenBack()
     {
-        OpenSeeds();
-        SeedsView seeds = Seeds();
-        TextBox search = seeds.FindControl<TextBox>("SeedSearchBox")!;
-        ItemsControl matches = seeds.FindControl<ItemsControl>("SeedMatchList")!;
-        ItemsControl addedList = seeds.FindControl<ItemsControl>("AddedList")!;
-        ItemsControl removedList = seeds.FindControl<ItemsControl>("RemovedList")!;
-        Assert.True(seeds.FindControl<TextBlock>("NoAddedText")!.IsEffectivelyVisible);
-        Assert.False(addedList.IsVisible);
+        OpenRecommendations();
+        SeedGroupView group = Open(Groups()[1]);
+        GamePickerView picker = group.FindControl<GamePickerView>("Added")!;
+        TextBox search = picker.FindControl<TextBox>("SearchBox")!;
+        ItemsControl matches = picker.FindControl<ItemsControl>("MatchList")!;
+        ItemsControl chosen = picker.FindControl<ItemsControl>("ChosenList")!;
+        Assert.False(chosen.IsVisible);
 
         search.Text = "a";
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["Alpha", "Beta", "Gamma"], Texts(matches).Where(x => x is not ("Add" or "Remove")));
+        Assert.Equal(["Alpha", "Beta", "Gamma"], Texts(matches).Where(x => x != "Add"));
 
-        Click(Named<Button>(matches, "AddButton")[0]);
-        Click(Named<Button>(matches, "RemoveButton")[1]);
+        Click(Named<Button>(matches, "AddButton")[1]);
 
-        Assert.Equal(["Alpha"], Texts(addedList).Where(x => x != "✕"));
-        Assert.Equal(["Beta"], Texts(removedList).Where(x => x != "✕"));
-        Assert.False(seeds.FindControl<TextBlock>("NoAddedText")!.IsVisible);
-        Assert.False(seeds.FindControl<TextBlock>("NoRemovedText")!.IsVisible);
-        Assert.Equal("1 Added, 1 Removed", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
-        Assert.Contains("active", Named<Button>(matches, "AddButton")[0].Classes);
-        Assert.DoesNotContain("active", Named<Button>(matches, "AddButton")[2].Classes);
-        Assert.Contains("active", Named<Button>(matches, "RemoveButton")[1].Classes);
-        Assert.False(Named<Button>(matches, "AddButton")[0].IsEffectivelyEnabled);
+        Assert.Equal(["Beta"], Texts(chosen).Where(x => x != "✕"));
+        Assert.Equal("1 Added, 5 Drawn", group.FindControl<TextBlock>("GroupSummary")!.Text);
+        Assert.Contains("active", Named<Button>(matches, "AddButton")[1].Classes);
+        Assert.False(Named<Button>(matches, "AddButton")[1].IsEffectivelyEnabled);
 
-        Click(addedList.GetVisualDescendants().OfType<Button>().Single());
+        Click(chosen.GetVisualDescendants().OfType<Button>().Single());
 
-        Assert.False(addedList.IsVisible);
-        Assert.Equal("1 Removed", seeds.FindControl<TextBlock>("SeedSummary")!.Text);
-
-        Click(seeds.FindControl<Button>("ResetSeedsButton")!);
-
-        Assert.Equal(string.Empty, search.Text);
-        Assert.Empty(matches.GetVisualDescendants().OfType<Button>());
-        Assert.False(removedList.IsVisible);
+        Assert.False(chosen.IsVisible);
+        Assert.Equal("5 Drawn", group.FindControl<TextBlock>("GroupSummary")!.Text);
         window.Close();
     }
 
     [AvaloniaFact]
-    public void RunningUsesTheSeedsAndChangingThemAfterwardsSaysTheResultsAreOld()
+    public void AGroupHasFiltersOfItsOwn()
     {
-        OpenSeeds();
-        SeedsView seeds = Seeds();
-        TextBox search = seeds.FindControl<TextBox>("SeedSearchBox")!;
-        search.Text = "beta";
+        OpenRecommendations();
+        SeedGroupView group = Open(Groups()[0]);
+        group.FindControl<Expander>("GroupFilterSection")!.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
-        Click(Named<Button>(seeds.FindControl<ItemsControl>("SeedMatchList")!, "AddButton").Single());
+        RecommendationFiltersView filters = group.FindControl<RecommendationFiltersView>("GroupFilters")!;
+        filters.FindControl<Expander>("RatingSection")!.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+
+        library.Recommendations.Seeds.Groups[0].Filters.Rating.MinimumText = "80";
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(filters.IsEffectivelyVisible);
+        Assert.Equal("5 Drawn, 1 Filter", group.FindControl<TextBlock>("GroupSummary")!.Text);
+        Assert.Equal(0, library.Recommendations.Filters.ChosenCount);
+        Assert.Equal(1, library.ChosenFilterCount);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void GroupsAreAddedAndRemoved()
+    {
+        OpenRecommendations();
+
+        Click(Seeds().FindControl<Button>("AddGroupButton")!);
+        Assert.Equal(4, Groups().Count);
+
+        Click(Open(Groups()[0]).FindControl<Button>("RemoveGroupButton")!);
+
+        Assert.Equal(["GROUP 1", "GROUP 2", "GROUP 3"], Groups().Select(x => x.FindControl<TextBlock>("GroupTitle")!.Text));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void RunningUsesTheSeedAndChangingItAfterwardsSaysTheResultsAreOld()
+    {
+        OpenRecommendations();
+        SeedGroupView group = Open(Groups()[0]);
+        group.FindControl<GamePickerView>("Added")!.FindControl<TextBox>("SearchBox")!.Text = "beta";
+        Dispatcher.UIThread.RunJobs();
+        Click(Named<Button>(group, "AddButton").Single());
         TextBlock stale = Lists().FindControl<RecommendationsView>("RecommendationsPage")!.FindControl<TextBlock>("StaleText")!;
         Assert.False(stale.IsEffectivelyVisible);
 
         Click(Lists().FindControl<Button>("RunButton")!);
 
+        // Alpha is drawn, so only the game added is named.
         string[] notes = [.. Lists().FindControl<RecommendationsView>("RecommendationsPage")!.GetVisualDescendants().OfType<TextBlock>()
             .Select(x => x.Text).Where(x => x?.StartsWith("Similar to") == true).Select(x => x!)];
-        Assert.Equal(["Similar to Alpha", "Similar to Beta"], notes.Order());
+        Assert.Equal(["Similar to Beta"], notes);
         Assert.False(stale.IsEffectivelyVisible);
 
-        Click(Named<Button>(seeds.FindControl<ItemsControl>("SeedCountList")!, "FewerButton")[0]);
+        Click(group.FindControl<Button>("FewerButton")!);
 
         Assert.True(stale.IsEffectivelyVisible);
-        Assert.Equal("The filters or seeds have changed.", stale.Text);
+        Assert.Equal("The seed has changed.", stale.Text);
         window.Close();
     }
 
-    private void Open()
+    private void OpenRecommendations()
     {
         window.Show();
         ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
+        library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
     }
 
-    private void OpenSeeds()
+    private SeedGroupView Open(SeedGroupView group)
     {
-        Open();
-        ((IMainViewModel)window.DataContext!).Library.ShowCommand.Execute(GameList.Recommended);
+        group.FindControl<Expander>("GroupSection")!.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
-        Seeds().FindControl<Expander>("SeedSection")!.IsExpanded = true;
-        Dispatcher.UIThread.RunJobs();
+        return group;
     }
 
     private LibraryView Lists()
@@ -206,6 +186,15 @@ public sealed class SeedsViewTests
 
     private SeedsView Seeds()
         => Lists().FindControl<SeedsView>("RecommendationSeeds")!;
+
+    private List<SeedGroupView> Groups()
+    {
+        Dispatcher.UIThread.RunJobs();
+        return Seeds().GetVisualDescendants().OfType<SeedGroupView>().ToList();
+    }
+
+    private double Top(Visual visual)
+        => visual.TranslatePoint(default, window)!.Value.Y;
 
     private List<T> Named<T>(Visual within, string name)
         where T : Control

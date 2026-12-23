@@ -1,45 +1,48 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>The account's views, named sets of filters, and which of them is selected.</summary>
-internal interface IFilterViews : INotifyPropertyChanged
+/// <summary>Named sets of settings of an account, such as its views or its seeds, and which of them is selected.</summary>
+internal interface INamedSettings : INotifyPropertyChanged
 {
-    /// <summary>Gets the views offered, Default first and then the others by name.</summary>
+    /// <summary>Gets what one set is called, such as view.</summary>
+    string Noun { get; }
+
+    /// <summary>Gets the sets offered, Default first and then the others by name.</summary>
     IReadOnlyList<IViewChoice> Choices { get; }
 
-    /// <summary>Gets the name of the selected view.</summary>
+    /// <summary>Gets the name of the selected set.</summary>
     string Name { get; }
 
-    /// <summary>Gets the name of the default view, which is selected when the app starts and after signing in.</summary>
+    /// <summary>Gets the name of the default set, which is selected when the app starts and after signing in.</summary>
     string StartName { get; }
 
-    /// <summary>Gets whether what is filtered by is no longer what the selected view has.</summary>
+    /// <summary>Gets whether what is filtered by is no longer what the selected set holds.</summary>
     bool IsChanged { get; }
 
-    /// <summary>Gets whether the views have been read, without which none can be selected or changed.</summary>
+    /// <summary>Gets whether the sets have been read, without which none can be selected or changed.</summary>
     bool IsLoaded { get; }
 
     /// <summary>Gets the question being asked, or null.</summary>
     IViewPrompt? Prompt { get; }
 
-    /// <summary>Gets the command that asks for a name and keeps the filters as a new view.</summary>
+    /// <summary>Gets the command that asks for a name and keeps what is chosen as a new set.</summary>
     IRelayCommand SaveAsCommand { get; }
 
-    /// <summary>Gets the command that asks to confirm replacing the selected view's filters.</summary>
+    /// <summary>Gets the command that asks to confirm replacing what the selected set holds.</summary>
     IRelayCommand SaveCommand { get; }
 
-    /// <summary>Gets the command that filters by what the selected view has again, discarding unsaved changes.</summary>
+    /// <summary>Gets the command that chooses what the selected set holds again, discarding unsaved changes.</summary>
     IRelayCommand RevertCommand { get; }
 
-    /// <summary>Gets the command that makes the selected view the default view, which is not asked about and does nothing when it already is.</summary>
+    /// <summary>Gets the command that makes the selected set the default one, which is not asked about and does nothing when it already is.</summary>
     IRelayCommand MakeDefaultCommand { get; }
 
-    /// <summary>Gets the command that asks for a new name of the selected view, which Default cannot be given.</summary>
+    /// <summary>Gets the command that asks for a new name of the selected set, which Default cannot be given.</summary>
     IRelayCommand RenameCommand { get; }
 
-    /// <summary>Gets the command that asks to confirm removing the selected view, which Default cannot be.</summary>
+    /// <summary>Gets the command that asks to confirm removing the selected set, which Default cannot be.</summary>
     IRelayCommand DeleteCommand { get; }
 
-    /// <summary>Reads an account's views and filters by the Default one. Does nothing once they have been read.</summary>
+    /// <summary>Reads an account's sets and chooses the default one. Does nothing once they have been read.</summary>
     /// <param name="account">The account name.</param>
     /// <param name="cancellation">Abandons the read.</param>
     /// <returns>A task that completes when they are read.</returns>
@@ -48,38 +51,37 @@ internal interface IFilterViews : INotifyPropertyChanged
     /// <exception cref="InvalidDataException">A file is damaged.</exception>
     Task Load(string account, CancellationToken cancellation = default);
 
-    /// <summary>Notes that the filters may have changed.</summary>
+    /// <summary>Notes that what is chosen may have changed.</summary>
     void Reconsider();
 
     /// <summary>Withdraws any question being asked.</summary>
     void Dismiss();
 
-    /// <summary>Forgets the account's views.</summary>
+    /// <summary>Forgets the account's sets.</summary>
     void Reset();
 }
 
-/// <inheritdoc cref="IFilterViews" />
-internal sealed partial class FilterViews : ObservableObject, IFilterViews
+/// <inheritdoc cref="INamedSettings" />
+/// <typeparam name="TSettings">What a set holds.</typeparam>
+internal sealed partial class NamedSettings<TSettings> : ObservableObject, INamedSettings
 {
-    private readonly IViewHost host;
-    private readonly IViewStore store;
+    private readonly ISettingsKeeper<TSettings> keeper;
     private readonly string defaultName = "Default";
     private string account = string.Empty;
-    private SavedViews saved = new();
+    private SettingsCollection<TSettings> saved;
     private bool isSaving;
 
     // Tells work begun for one account that another has taken its place.
     private int generation;
 
-    /// <summary>Initializes a new instance of the <see cref="FilterViews"/> class.</summary>
-    /// <param name="host">The library whose filters the views keep.</param>
-    /// <param name="store">Keeps the views.</param>
-    public FilterViews(IViewHost host, IViewStore store)
+    /// <summary>Initializes a new instance of the <see cref="NamedSettings{TSettings}"/> class.</summary>
+    /// <param name="keeper">Knows the kind of settings.</param>
+    public NamedSettings(ISettingsKeeper<TSettings> keeper)
     {
-        this.host = host;
-        this.store = store;
+        this.keeper = keeper;
+        saved = None();
         SaveAsCommand = new RelayCommand(AskSaveAs, () => IsFree);
-        SaveCommand = new RelayCommand(AskSave, () => IsFree && IsChanged);
+        SaveCommand = new RelayCommand(AskSave, () => IsFree && IsChanged && !(IsDefault && keeper.IsDefaultFixed));
         RevertCommand = new RelayCommand(Revert, () => IsFree && IsChanged);
         MakeDefaultCommand = new RelayCommand(MakeDefault, () => IsFree && Name != StartName);
         RenameCommand = new RelayCommand(AskRename, () => IsFree && !IsDefault);
@@ -87,6 +89,9 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         Name = defaultName;
         Offer();
     }
+
+    /// <inheritdoc />
+    public string Noun => keeper.Noun;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -133,7 +138,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
     private bool IsDefault => Name == defaultName;
 
-    private FilterSet Current => saved.Named.FirstOrDefault(x => x.Name == Name)?.Filters ?? saved.Default;
+    private TSettings Current => saved.Named.Any(x => x.Name == Name) ? saved.Named.First(x => x.Name == Name).Settings : saved.Default;
 
     /// <inheritdoc />
     public async Task Load(string account, CancellationToken cancellation = default)
@@ -143,14 +148,14 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
             return;
         }
 
-        SavedViews read = await store.Load(account, cancellation);
+        SettingsCollection<TSettings> read = await keeper.Load(account, cancellation);
         cancellation.ThrowIfCancellationRequested();
         this.account = account;
         saved = read;
         IsLoaded = true;
 
         // What was chosen while the views could not be read is the user's, and stays.
-        if (host.HasViewChoices)
+        if (keeper.HasChoices)
         {
             Offer();
             Reconsider();
@@ -159,7 +164,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         {
             Name = StartName;
             Offer();
-            host.FilterBy(Current);
+            keeper.Apply(Current);
             Reconsider();
         }
     }
@@ -167,7 +172,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     /// <inheritdoc />
     public void Reconsider()
     {
-        IsChanged = IsLoaded && !Current.IsKeptBy(host);
+        IsChanged = IsLoaded && !keeper.IsKept(Current);
         SaveAsCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
         RevertCommand.NotifyCanExecuteChanged();
@@ -185,7 +190,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     {
         generation++;
         account = string.Empty;
-        saved = new();
+        saved = None();
         isSaving = false;
         IsLoaded = false;
         Name = defaultName;
@@ -193,6 +198,10 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         Offer();
         Reconsider();
     }
+
+    // What there is before anything is read.
+    private SettingsCollection<TSettings> None()
+        => new() { Default = keeper.Initial };
 
     private void Offer()
         => Choices = saved.Named.Select(x => x.Name)
@@ -216,7 +225,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
     private void Revert()
     {
-        host.FilterBy(Current);
+        keeper.Apply(Current);
         Reconsider();
     }
 
@@ -228,30 +237,30 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
     private void AskSaveAs()
         => Ask(
-            "Save as new view",
+            $"Save as new {keeper.Noun}",
             string.Empty,
             "Save",
             string.Empty,
             name => Refuse(name, null) is string refusal
                 ? Task.FromResult<string?>(refusal)
-                : Keep(saved with { Named = [.. saved.Named, new() { Name = name, Filters = FilterSet.From(host) }] }, name));
+                : Keep(saved with { Named = [.. saved.Named, (name, keeper.Capture())] }, name));
 
     private void AskSave()
     {
         string target = Name;
         Ask(
-            "Save view",
-            $"Save the current filters to “{target}”?",
+            $"Save {keeper.Noun}",
+            $"Save the current {keeper.Contents} to “{target}”?",
             "Save",
             null,
-            _ => Keep(Replace(target, x => x with { Filters = FilterSet.From(host) }), target));
+            _ => Keep(Replaced(target, keeper.Capture()), target));
     }
 
     private void AskRename()
     {
         string target = Name;
         Ask(
-            "Rename view",
+            $"Rename {keeper.Noun}",
             string.Empty,
             "Rename",
             target,
@@ -264,18 +273,18 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
     {
         string target = Name;
         Ask(
-            "Delete view",
+            $"Delete {keeper.Noun}",
             $"Delete “{target}”?",
             "Delete",
             null,
-            // The games are then filtered by Default, so that what is shown is what the selected view says.
+            // Default is then chosen, so that what is shown is what the selected set says.
             _ => Keep(saved with { Named = saved.Named.Where(x => x.Name != target).ToList(), Start = saved.Start == target ? null : saved.Start }, defaultName, true));
     }
 
     private void Ask(string title, string message, string confirmText, string? name, Func<string, Task<string?>> confirm)
         => Prompt = new ViewPrompt(title, message, confirmText, name, confirm, Dismiss);
 
-    // Why a view cannot be called this, or null if it can.
+    // Why a set cannot be called this, or null if it can.
     private string? Refuse(string name, string? renamed)
     {
         if (name.Length == 0)
@@ -285,22 +294,23 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
 
         bool isTaken = name.Equals(defaultName, StringComparison.CurrentCultureIgnoreCase)
             || saved.Named.Any(x => x.Name != renamed && x.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
-        return isTaken ? "There is already a view with that name." : null;
+        return isTaken ? $"There is already a {keeper.Noun} with that name." : null;
     }
 
-    private SavedViews Renamed(string target, string name)
-    {
-        SavedViews views = Replace(target, x => x with { Name = name });
-        return views with { Start = views.Start == target ? name : views.Start };
-    }
+    private SettingsCollection<TSettings> Renamed(string target, string name)
+        => saved with
+        {
+            Named = saved.Named.Select(x => x.Name == target ? (name, x.Settings) : x).ToList(),
+            Start = saved.Start == target ? name : saved.Start
+        };
 
-    private SavedViews Replace(string target, Func<SavedView, SavedView> change)
+    private SettingsCollection<TSettings> Replaced(string target, TSettings settings)
         => target == defaultName
-            ? saved with { Default = change(new() { Name = target, Filters = saved.Default }).Filters }
-            : saved with { Named = saved.Named.Select(x => x.Name == target ? change(x) : x).ToList() };
+            ? saved with { Default = settings }
+            : saved with { Named = saved.Named.Select(x => x.Name == target ? (target, settings) : x).ToList() };
 
     // Saves, and only then shows the change. Answers why saving failed, or null.
-    private async Task<string?> Keep(SavedViews views, string selected, bool isFiltered = false)
+    private async Task<string?> Keep(SettingsCollection<TSettings> settings, string selected, bool isApplied = false)
     {
         IViewPrompt? asked = Prompt;
         int begun = generation;
@@ -309,7 +319,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         try
         {
             // Not canceled by signing out: what the user has chosen should be kept.
-            await store.Save(account, views);
+            await keeper.Save(account, settings);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -319,7 +329,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
                 Reconsider();
             }
 
-            return $"The view could not be saved. {exception.Message}";
+            return $"The {keeper.Noun} could not be saved. {exception.Message}";
         }
 
         if (begun != generation)
@@ -328,7 +338,7 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
         }
 
         isSaving = false;
-        saved = views;
+        saved = settings;
         Name = selected;
         Offer();
         if (Prompt == asked)
@@ -336,9 +346,9 @@ internal sealed partial class FilterViews : ObservableObject, IFilterViews
             Dismiss();
         }
 
-        if (isFiltered)
+        if (isApplied)
         {
-            host.FilterBy(Current);
+            keeper.Apply(Current);
         }
 
         Reconsider();

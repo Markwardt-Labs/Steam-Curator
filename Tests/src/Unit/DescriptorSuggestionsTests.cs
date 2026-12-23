@@ -9,46 +9,132 @@ public sealed class DescriptorSuggestionsTests
         => suggestions = new(test.Service, new DescriptorRanker(), new ReviewReception());
 
     [Fact]
-    public async Task DescribedGamesAreReorderedAmongTheirOwnPlacesAndBetterOnesAreBroughtIn()
+    public async Task DescribedGamesAreReorderedAmongTheirOwnPlacesAndThoseThatFitAreBroughtIn()
     {
-        test.State = new()
-        {
-            Tree = test.Tree("Gore", "Puzzles"),
-            Descriptions = [Game(1, 1), Game(10, 2), Game(12, 1), Game(20, 1), Game(21, 2)]
-        };
-        await test.Open();
-        RecommendationResult result = new() { SeedCount = 1, Seeds = [1], Games = [Suggested(10), Suggested(11), Suggested(12)] };
+        await Describe(Game(1, 1), Game(10, 2), Game(12, 1), Game(20, 1), Game(21, 3));
 
-        IReadOnlyList<Recommendation> arranged = await suggestions.Arrange(result, _ => true, TestContext.Current.CancellationToken);
+        IReadOnlyList<uint> arranged = await Arrange(Result(Group([1], 10, 11, 12)));
 
-        Assert.Equal<uint>([12, 11, 20, 10], arranged.Select(x => x.Game.AppId));
-        Assert.True(arranged.Single(x => x.Game.AppId == 20).IsFromDescriptors);
+        Assert.Equal<uint>([12, 11, 20, 10], arranged);
     }
 
     [Fact]
-    public async Task GamesThatDoNotPassTheFiltersAreNotBroughtIn()
+    public async Task OnceNothingIsLeftToDescribeThoseNotDescribedGoLast()
     {
-        test.State = new() { Tree = test.Tree("Gore"), Descriptions = [Game(1, 1), Game(20, 1)] };
-        await test.Open();
+        await Describe(Game(1, 1), Game(10, 2), Game(12, 1));
+
+        IReadOnlyList<uint> arranged = await Arrange(Result(Group([1], 10, 11, 12)), isSettled: true);
+
+        Assert.Equal<uint>([12, 10, 11], arranged);
+    }
+
+    [Fact]
+    public async Task OnlyGamesAsGoodAsTheBetterHalfOfThoseSuggestedAreBroughtIn()
+    {
+        // Three suggested match in full, so a game that matches only in part is not as good as the middle one.
+        await Describe(Game(1, 1, 2), Game(10, 1, 2), Game(11, 1, 2), Game(12, 1, 2), Game(20, 1, 2), Game(21, 1));
+
+        IReadOnlyList<uint> arranged = await Arrange(Result(Group([1], 10, 11, 12)));
+
+        Assert.Contains(20u, arranged);
+        Assert.DoesNotContain(21u, arranged);
+    }
+
+    [Fact]
+    public async Task AGroupWithNothingSuggestedStillListsWhatFitsIt()
+    {
+        await Describe(Game(1, 1), Game(20, 1));
+
+        IReadOnlyList<Recommendation> arranged = await suggestions.Arrange(Result(Group([1])), _ => false, false, TestContext.Current.CancellationToken);
+
+        Recommendation found = Assert.Single(arranged);
+        Assert.Equal(20u, found.Game.AppId);
+        Assert.True(found.IsFromDescriptors);
+    }
+
+    [Fact]
+    public async Task GamesExcludedOrNotPassingTheGroupsFiltersAreNotBroughtIn()
+    {
+        await Describe(Game(1, 1), Game(20, 1), Game(21, 1), Game(22, 1));
+        GroupResult group = Group([1], 11) with { Filter = new() { ExcludedTags = [5] } };
+        test.Store.Setup(x => x.LoadDossiers("user", It.IsAny<IReadOnlyList<uint>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyList<uint> ids, CancellationToken _) =>
+                ids.ToDictionary(x => x, x => new GameDossier { Game = new() { AppId = x, Name = $"Game {x}", TagIds = x == 21 ? [5] : [] } }));
 
         IReadOnlyList<Recommendation> arranged = await suggestions.Arrange(
-            new() { SeedCount = 1, Seeds = [1], Games = [Suggested(11)] }, x => x.AppId != 20, TestContext.Current.CancellationToken);
+            new() { Groups = [group], Appraisals = new Dictionary<uint, Appraisal> { [22] = Appraisal.Like } }, x => x == 20, false, TestContext.Current.CancellationToken);
 
         Assert.Equal<uint>([11], arranged.Select(x => x.Game.AppId));
     }
 
     [Fact]
-    public void TheSeedsAndTheFirstSuggestionsAreToBeDescribed()
+    public async Task NothingIsBroughtInForAGroupWhoseSeedsAreNotDescribed()
     {
-        IReadOnlyList<uint> wanted = suggestions.Wanted(new() { SeedCount = 1, Seeds = [1], Games = [.. Enumerable.Range(10, 200).Select(x => Suggested((uint)x))] });
+        await Describe(Game(20, 1));
 
-        Assert.Equal(201, wanted.Count);
-        Assert.Equal(1u, wanted[0]);
+        Assert.Equal<uint>([10, 11], await Arrange(Result(Group([1], 10, 11))));
     }
 
-    private GameDescription Game(uint appId, int has)
-        => new() { AppId = appId, Ratings = new Dictionary<int, DescriptorRating> { [has] = new(DescriptorLevel.Core, 1) } };
+    [Fact]
+    public async Task TheGamesAddedAloneSayWhatAGroupWithAnyIsAfter()
+    {
+        // The two drawn have puzzles, which would outvote the one added were they counted.
+        await Describe(Game(1, 1), Game(2, 2), Game(3, 2), Game(10, 2), Game(11, 1));
+        GroupResult group = Group([1, 2, 3], 10, 11) with { Added = [1] };
 
-    private Recommendation Suggested(uint appId)
-        => new() { Game = new() { AppId = appId, Name = $"Game {appId}" }, SimilarTo = [], Score = 1 };
+        Assert.Equal<uint>([11, 10], await Arrange(Result(group)));
+        Assert.Equal<uint>([10, 11], await Arrange(Result(group with { Added = [] })));
+    }
+
+    [Fact]
+    public async Task TheGroupsTakeTurnsEachGameOnceAndAGroupThatRunsOutDropsOut()
+    {
+        await test.Open();
+
+        IReadOnlyList<uint> arranged = await Arrange(Result(Group([1], 10, 11, 12, 13), Group([2], 10, 20), Group([3])));
+
+        Assert.Equal<uint>([10, 20, 11, 12, 13], arranged);
+    }
+
+    [Fact]
+    public async Task EachGroupIsOrderedByItsOwnSeedsAndKeptByItsOwnDescriptorFilters()
+    {
+        await Describe(Game(1, 1), Game(2, 2), Game(10, 1), Game(11, 2), Game(12, 1), Game(13, 2));
+        GroupResult second = Group([2], 12, 13) with { Filter = new() { ExcludedDescriptors = [1] } };
+
+        IReadOnlyList<uint> arranged = await Arrange(Result(Group([1], 11, 10), second));
+
+        Assert.Equal<uint>([10, 13, 12, 11], arranged);
+    }
+
+    [Fact]
+    public void TheSeedsAndTheFirstSuggestionsOfEachGroupAreToBeDescribed()
+    {
+        uint[] first = [.. Enumerable.Range(1000, 200).Select(x => (uint)x)];
+        uint[] second = [.. Enumerable.Range(2000, 200).Select(x => (uint)x)];
+
+        IReadOnlyList<uint> wanted = suggestions.Wanted(Result(Group([1], first), Group([2], second), Group([])));
+
+        Assert.Equal(302, wanted.Count);
+        Assert.Equal<uint>([1, 2, 1000, 2000, 1001, 2001], wanted.Take(6));
+        Assert.DoesNotContain(1150u, wanted);
+    }
+
+    private async Task Describe(params GameDescription[] games)
+    {
+        test.State = new() { Tree = test.Tree("Gore", "Puzzles", "Racing"), Descriptions = games };
+        await test.Open();
+    }
+
+    private async Task<IReadOnlyList<uint>> Arrange(RecommendationResult result, bool isSettled = false)
+        => (await suggestions.Arrange(result, _ => false, isSettled, TestContext.Current.CancellationToken)).Select(x => x.Game.AppId).ToList();
+
+    private RecommendationResult Result(params GroupResult[] groups)
+        => new() { Groups = groups };
+
+    private GroupResult Group(uint[] seeds, params uint[] suggested)
+        => new() { Seeds = seeds, Games = suggested.Select(x => new Recommendation { Game = new() { AppId = x, Name = $"Game {x}" }, SimilarTo = [], Merit = 1 }).ToList() };
+
+    private GameDescription Game(uint appId, params int[] has)
+        => new() { AppId = appId, Ratings = has.ToDictionary(x => x, _ => new DescriptorRating(DescriptorLevel.Core, 1)) };
 }

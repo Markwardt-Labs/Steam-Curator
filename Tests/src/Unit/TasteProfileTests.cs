@@ -42,7 +42,6 @@ public sealed class TasteProfileTests
 
         Assert.Equal(0, profile.Affinity([1, 2]));
         Assert.Equal(0, profile.Aversion([1, 2]));
-        Assert.Empty(profile.Favorites(4));
     }
 
     [Fact]
@@ -51,7 +50,6 @@ public sealed class TasteProfileTests
         GameEntry bare = new(5, Mock.Of<IGameActions>()) { Appraisal = Appraisal.Love };
         TasteProfile profile = new([bare, Entry(1, Appraisal.Love, 10), Entry(3, Appraisal.Like, 30)], []);
 
-        Assert.Equal([], profile.Favorites(4));
         Assert.True(profile.Affinity([10]) > 0);
     }
 
@@ -65,29 +63,6 @@ public sealed class TasteProfileTests
         Assert.Equal(0, profile.Likeness([], [3, 4]));
         Assert.InRange(profile.Likeness([1, 2], [2, 3]), 0.1, 0.9);
         Assert.True(profile.Likeness([1, 2, 3], [1, 2, 4]) > profile.Likeness([1, 2, 3], [1, 4, 5]));
-    }
-
-    [Fact]
-    public void FavoriteTagsAreThoseSeveralLikedGamesHaveMostTellingFirst()
-    {
-        TasteProfile profile = new(
-            [
-                Entry(1, Appraisal.Favorite, 10, 11, 1),
-                Entry(2, Appraisal.Favorite, 10, 11, 1),
-                Entry(3, Appraisal.Like, 10, 12, 1),
-                Entry(4, Appraisal.Like, 13, 1),
-                Entry(5, Appraisal.Hate, 14, 14, 1)
-            ],
-            []);
-
-        IReadOnlyList<int> favorites = profile.Favorites(4);
-
-        Assert.Equal(10, favorites[0]);
-        Assert.Contains(11, favorites);
-        Assert.DoesNotContain(12, favorites);
-        Assert.DoesNotContain(13, favorites);
-        Assert.DoesNotContain(14, favorites);
-        Assert.Equal(2, profile.Favorites(2).Count);
     }
 
     [Fact]
@@ -110,17 +85,6 @@ public sealed class TasteProfileTests
         Assert.True(profile.Affinity([20]) > 0);
         Assert.True(profile.Affinity([20]) < profile.Affinity([10]) / 2);
         Assert.Equal(0, profile.Aversion([20]));
-    }
-
-    [Fact]
-    public void TrackedGamesCountAmongTheTagsLikedGamesShareButBackburnerOnesDoNot()
-    {
-        TasteProfile profile = new(
-            [],
-            [],
-            [Tracked(1, Tracking.Priority, 10), Tracked(2, Tracking.Tracked, 10), Tracked(3, Tracking.Backburner, 30), Tracked(4, Tracking.Backburner, 30), Tracked(5, Tracking.Backburner, 30)]);
-
-        Assert.Equal([10], profile.Favorites(5));
     }
 
     [Fact]
@@ -231,7 +195,6 @@ public sealed class TasteProfileTests
 
         Assert.Equal(0, profile.Affinity([10]));
         Assert.Equal(0, profile.Aversion([10]));
-        Assert.Empty(profile.Favorites(3));
     }
 
     [Fact]

@@ -398,72 +398,53 @@ and signing out leaves them in place. If they cannot be read, the app says why a
 
 ## Recommendations
 
-Choose `Recommend` from the menu under your account name, choose any filters, and press `Run` at the top of the sidebar. Games like
-a set of those you appraised `Like` or higher, and of games with the tags you like best, are shown as cards, the ones
-you are likeliest to enjoy first, each naming the games it is similar to or that it has tags you like, more of them
-loading as you scroll, as with the games.
+Choose `Recommend` from the menu under your account name and press `Run` at the top of the sidebar. The seed, chosen
+there, says how the run goes: its groups each draw games you appraised `Favorite` or `Love`, or take ones you add, and
+find released games like them. The suggestions are shown as cards, the groups taking turns: the first of group 1, of
+group 2, of group 3, then the second of group 1, and so on, more of them loading as you scroll, as with the games. The
+drawn games are not shown. A card says which game you added it is like, where it is like one.
 
 Once descriptors are set up (see below), the suggestions show at once and their games are described meanwhile, up to
-the first 300. The top bar says how far that has got, and `Update Order`, over the top of the cards, then puts them in
-the order the descriptors give. Cards placed by descriptors alone say `Matches by descriptors`.
+300 shared among the groups. The top bar says how far that has got, and `Update Order`, over the top of the cards, then
+puts them in the order the descriptors give. Cards found by descriptors alone say `Matches by descriptors`.
 
-- The sidebar holds `Seeds` (see below), then `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`,
-  `Tags` and the three descriptor sections, all sections that start closed and scroll together, with no views, sort or search by name. They work as for
-  the games, but are chosen separately: nothing is chosen to begin with, and what filters the games has no effect
-  here. They are kept until you sign out or close the app. `Release Date` has no `Upcoming`, as only released games are suggested.
-- `Type` and `Tags` apply to both sides: only your appraised games that pass them are compared against, and only games
-  that pass them are suggested. If none of your `Like`, `Love` or `Favorite` games passes, nothing is searched. `Rating`,
-  `Review Count`, `Release Date`, `Price` and `Discount` apply only to the games suggested, as they say what to look at and not
-  what you like, so a favorite that is old or dear still leads to suggestions.
-- The set, the games suggestions are similar to, is by default 22 games: 12 `Favorite`, 6 `Love` and 4 `Like`. What one
-  appraisal cannot fill is made up from higher appraisals, the nearest first, and failing those from lower ones. With
-  fewer appraised games to choose from, the set is made up from your tracked games, those of `Priority` first, then
-  `Tracked`, then `Backburner`, and a wishlisted game counts as `Backburner`. A game you appraised is only ever taken by
-  its appraisal. The ones taken are drawn at random, with a preference for games that differ from those already taken in
-  their tags. `Seeds` changes the set.
-- A suggestion ranks higher the more games of the set it is similar to, `Favorite` ones counting for more than `Love`
-  ones, and `Love` for more than `Like`. A tracked game in the set counts as a `Love` if it is a `Priority`, as a `Like` if
-  `Tracked`, and a quarter of that if `Backburner`. A game found by the tags you like best, which at least two of your liked games
-  share, counts as one similar to a `Like`, and says `Has tags you like`.
-- Each tag leans toward liked or disliked by how your games with it compare with your average game. Games whose tags
-  lean toward liked rank higher, and games whose tags lean away rank lower. A `Favorite` counts for more than a `Love`,
-  and a `Love` for more than a `Like`, so a tag your favorites have leans toward liked even if you only rated games well. `Hate` counts
-  for more than `Dislike`, expelling without rating for more than a `Dislike` but less than a `Hate`, and dismissing without rating for less. Games you track without appraising them count too: a
-  `Priority` as a `Love`, `Tracked` as a `Like`, and `Backburner` as a slight lean toward liked, so that a long wishlist
-  does not outweigh what you appraised. A game's first tags count most, and a tag seen in few games leans little.
-- Games that are among the similar games of many games, as popular ones are, rank lower, once enough have been read.
-- Reviews count against a game when they are below 70% positive, the more the lower, and for it above 70%, the more the
-  higher, up to about a half more at 100%. The more reviews there are, the more they count. Few reviews count for
-  little, and none for nothing. Below 40% positive a game drops away sharply, more gently while it has under 10 reviews.
-- A game whose tags, especially its rarer ones, are like those of the games in the set ranks higher.
-- The first suggestions are spread out: when many in a row are most like the same game, the next ones from others come sooner.
+- The sidebar holds the seed selector, `Run`, the groups, `NEVER DRAWN` and the `GLOBAL FILTERS`, which apply to every
+  group. A group has filters of its own, and a suggestion or drawn game must pass both. With no views, sort or search by
+  name, they are otherwise the games' `Type`, `Rating`, `Review Count`, `Release Date`, `Price`, `Discount`, `Tags` and the
+  three descriptor sections. What filters the games has no effect here, and `Release Date` has no `Upcoming`.
+- `Type` and `Tags` limit both the games drawn and those suggested. `Rating`, `Review Count`, `Release Date`, `Price`,
+  `Discount` and the descriptor sections limit only the suggestions, as they say what to look at and not what you like.
+  Games you add are used whatever the filters.
+- Within a group a suggestion ranks higher the more of its games it is similar to, `Favorite` ones counting for more.
+  Reviews count against a game below 70% positive and for it above, the more reviews there are the more, and below 40%
+  it drops away sharply. Games whose store tags lean toward what you liked rank a little higher, and those that are
+  similar to very many games lower.
+- Only released games are suggested, and never ones you have appraised, dismissed or tracked, or a group's own. Others
+  in your library can be. A game found by two groups is listed once.
 - The games similar to one of yours are kept for three days, so a new run only asks the store about games not read since.
-- Each run picks a new set and adds a little chance to the ranking, so results differ from run to run.
-- Only released games are suggested, and never ones you have appraised, dismissed or tracked. Others in your library
-  can be.
-- Results stay as they are until you press `Run` again, which takes in changed filters, seeds and appraisals.
-- `Clear`, under `Run` once a search has been made, stops any search still under way and forgets the suggestions, leaving the
-  filters and seeds as they are.
+- Each run draws again and adds a little chance to the ranking, so results differ from run to run.
+- Results stay as they are until you press `Run` again, and say when the seed has changed since. `Clear`, under `Run`
+  once a search has been made, stops any search still under way and forgets the suggestions, leaving the seed as it is.
 
 ### Seeds
 
-The `Seeds` section at the top of the sidebar, closed to begin with, chooses the set. Its heading says `Default` or
-what differs, such as `10/6/4 Drawn, 2 Added`.
+A seed is the groups with their filters, the global filters and the games never drawn, saved under a name. Its selector
+and buttons work as those of the views: save as new, save, reset to saved, make default, rename and delete, with an
+amber dot for unsaved changes. `Default` is always three groups of 5 drawn games with nothing added or filtered, so
+changes to it are kept by saving them as a new seed. Seeds are kept on this machine, separately for each account.
 
-- `Drawn By Appraisal` has `−` and `+` for how many `Favorite`, `Love` and `Like` games are drawn at random, from none to
-  30 each. They work as above, so a count an appraisal cannot fill is made up from the others unless all are none.
-  `Zero All` sets all three to none at once, which leaves the set to the games you add.
-- `Find A Game` searches the games the app knows the name of, those in your library and any it has shown, and lists up to
-  eight. `Add` makes a game one that is always used, whatever its appraisal, even none, and whether or not it passes
-  the `Type` and `Tags` filters. It comes on top of those drawn, and is not suggested itself. `Remove` makes a game one
-  that is never drawn, though it still is not suggested if appraised. A game is added or removed, not both. Marked
-  buttons show what a found game is.
-- `Added` and `Removed` list the games chosen, each with `✕` to take it back out.
-- `Reset To Default` appears once anything differs and puts everything back: 12, 6 and 4, nothing added or removed.
-- Changing the seeds, like the filters, says the results are old. Signing out puts the seeds back to the default, as
-  it clears the filters. If the seeds leave no game to draw from, the screen says so.
-- Seeds shape only which games are compared against. What you have appraised, dismissed or disliked still shapes the
-  ranking as before.
+Each `GROUP` starts closed, its heading saying what it holds, such as `2 Added, 5 Drawn, 1 Filter`.
+
+- `Find A Game` searches the games the app knows the name of, those in your library and any it has shown, and `Add`
+  adds one, of any appraisal or none. `✕` takes it back out.
+- `Drawn` has `−` and `+` for how many games are drawn on top of those added, from none to 30.
+- A drawn game is one appraised `Favorite` or `Love` that is very similar, by its descriptors, to one of the games
+  added, or by store tags where either has not been described. A group with none added draws one at random and then
+  games very similar to that one. A group draws fewer when no more are similar enough, and no game is drawn twice.
+- `FILTERS` are the group's own. `Remove Group` takes it out, and `Add Group` adds one. There is always at least one.
+- `Zero All` has no group draw any game, which leaves the games you add.
+- A game under `NEVER DRAWN` is not drawn or used by any group. It is not suggested either if you appraised it. A game
+  is added or never drawn, not both.
 
 ## Descriptors
 

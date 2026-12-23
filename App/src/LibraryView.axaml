@@ -40,10 +40,11 @@
                          Text="{Binding NameFilter}" />
               </StackPanel>
               <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,10,8" IsVisible="{Binding IsRecommendedList}">
+                <app:ViewBarView x:Name="SeedBar" Margin="0,0,0,4" DataContext="{Binding Recommendations.SavedSeeds}" />
                 <Button Name="RunButton" Classes="primary" Content="Run" HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center" MinHeight="36" FontSize="13" Command="{Binding Recommendations.FindCommand}" />
                 <Button Name="ClearButton" Content="Clear" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12"
-                        ToolTip.Tip="Clears the suggestions, leaving the filters and seeds" Command="{Binding Recommendations.ClearCommand}"
+                        ToolTip.Tip="Clears the suggestions, leaving the seed" Command="{Binding Recommendations.ClearCommand}"
                         IsVisible="{Binding Recommendations.HasSearched}" />
               </StackPanel>
               <!-- Before the sections, which take what room is left between it and the search. -->
@@ -60,7 +61,8 @@
                 <ScrollViewer Name="RecommendationScroll" IsVisible="{Binding IsRecommendedList}" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
                     <app:SeedsView x:Name="RecommendationSeeds" DataContext="{Binding Recommendations.Seeds}" />
-                    <app:RecommendationFiltersView x:Name="RecommendationFilters" DataContext="{Binding Recommendations.Filters}" />
+                    <TextBlock Classes="label" Text="GLOBAL FILTERS" Margin="0,8,0,4" />
+                    <app:RecommendationFiltersView x:Name="RecommendationFilters" Margin="0,0,10,10" DataContext="{Binding Recommendations.Filters}" />
                   </StackPanel>
                 </ScrollViewer>
               </Panel>
