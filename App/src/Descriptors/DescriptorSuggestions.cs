@@ -149,7 +149,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
     }
 
     private List<Recommendation> Filter(GroupResult group, IReadOnlyList<Recommendation> games, HashSet<uint> rejected)
-        => games.Where(x => !rejected.Contains(x.Game.AppId) && group.Filter.MatchesDescriptors(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId)?.Present() ?? []))
+        => games.Where(x => !rejected.Contains(x.Game.AppId) && group.Filter.MatchesDescriptors(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId) is GameDescription description ? descriptors.Tree.Present(description) : []))
             .ToList();
 
     // A game one group was told to be less like is not listed by another either.

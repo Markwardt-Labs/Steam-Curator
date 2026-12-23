@@ -46,7 +46,7 @@ public sealed class DescriptorViewTests
         Assert.Equal((DescriptorChange.Added, "Added"), (Line("Spike pits").Change, Line("Spike pits").Mark));
         Assert.Equal(DescriptorChange.None, Line("Traps").Change);
         Assert.Equal(["added", "line", "line", "line", "removed"], Rows().SelectMany(x => x.Classes).Where(x => !x.StartsWith(':')).Order());
-        Assert.DoesNotContain(Edits(), x => x.IsEffectivelyVisible);
+        Assert.DoesNotContain(Edits(), x => x.IsEffectivelyVisible && x.Name != "LeaveOutButton");
         Assert.False(screen.FindControl<Button>("TrendsButton")!.IsEffectivelyVisible);
         Assert.Contains("1 games", library.Taste.Consequence, StringComparison.Ordinal);
         Assert.Equal(2, test.Descriptors.Tree.Descriptors.Count);
@@ -730,6 +730,114 @@ public sealed class DescriptorViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("1 waiting", library.Status);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void SuggestionsShowHowTheyFaredAndCanBeLeftOutOneByOne()
+    {
+        Open();
+        Suggest(
+            "tidy up",
+            Added("Nets") with { Trial = new() { Fits = 2, Checked = 80, Wanted = 1, Alike = "Traps" } },
+            Added("Bogs") with { Trial = new() { Fits = 0, Checked = 80 }, Broader = "Nets" },
+            new() { Kind = TreeChangeKind.Remove, Id = 1 });
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        screen.FindControl<TextBox>("RequestBox")!.Text = "tidy up";
+        Dispatcher.UIThread.RunJobs();
+
+        Click(screen.FindControl<Button>("RequestButton")!);
+
+        Assert.Equal("Added, fits 2 of 80 games (1 wanted, 0 unwanted), same games as Traps", Line("Nets").Mark);
+        Assert.Equal(("Added, fits 0 of 80 games", "Under Nets"), (Line("Bogs").Mark, Line("Bogs").Broader));
+        Assert.False(Line("Traps").CanLeaveOut);
+
+        Click(LeaveOut("Nets"));
+
+        Assert.Equal(["Bogs", "Ghosts", "Traps"], library.Taste!.Lines.Select(x => x.Name).Order());
+        Assert.Null(Line("Bogs").Broader);
+        Assert.Equal((1, 1), (library.Taste.AddedCount, library.Taste.RemovedCount));
+
+        Click(LeaveOut("Ghosts"));
+
+        Assert.Equal((1, 0), (library.Taste.AddedCount, library.Taste.RemovedCount));
+
+        Click(screen.FindControl<Button>("AcceptButton")!);
+
+        Assert.Equal(["Ghosts", "Traps", "Bogs"], test.Descriptors.Tree.Descriptors.Select(x => x.Name));
+        Assert.All(library.Taste.Lines, x => Assert.False(x.CanLeaveOut));
+        window.Close();
+
+        Button LeaveOut(string name)
+            => Row(name).GetVisualDescendants().OfType<Button>().Single(x => x.Name == "LeaveOutButton");
+    }
+
+    [AvaloniaFact]
+    public void ADescriptorIsPutUnderABroaderOneByHandAndTakenOutFromUnderIt()
+    {
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        Edit("Traps");
+
+        Assert.Equal(["None", "Ghosts"], library.Taste!.Form!.Broaders);
+        In<ComboBox>("BroaderBox").SelectedItem = "Ghosts";
+        Dispatcher.UIThread.RunJobs();
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Equal(1, test.Descriptors.Tree.Find(2)!.Broader);
+        Assert.Equal("Under Ghosts", Line("Traps").Broader);
+        Assert.Contains("Under Ghosts", Told("Traps"));
+
+        // Alpha has Ghosts but not Traps, and neither is under the other the wrong way round.
+        Edit("Ghosts");
+        Assert.Equal(["None"], library.Taste.Form!.Broaders);
+        Click(In<Button>("CloseFormButton"));
+        Edit("Traps");
+        Assert.Equal("Ghosts", library.Taste.Form!.Broader);
+        In<ComboBox>("BroaderBox").SelectedItem = "None";
+        Dispatcher.UIThread.RunJobs();
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Equal(0, test.Descriptors.Tree.Find(2)!.Broader);
+
+        Click(screen.FindControl<Button>("AddButton")!);
+        In<TextBox>("NameBox").Text = "Nets";
+        In<TextBox>("DefinitionBox").Text = "Has nets.";
+        In<ComboBox>("BroaderBox").SelectedItem = "Traps";
+        Dispatcher.UIThread.RunJobs();
+        Click(In<Button>("SaveDescriptorButton"));
+
+        Assert.Equal(2, test.Descriptors.Tree.Find(3)!.Broader);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void HowFarReadingGamesForSuggestionsHasGotIsToldInTheTopBar()
+    {
+        TaskCompletionSource<IReadOnlyList<GameObservation>> answer = new();
+        test.Describer.Setup(x => x.Observe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .Returns(answer.Task);
+        test.Dossiers.Setup(x => x.Read("user", It.IsAny<IReadOnlyList<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyList<uint> ids, string _, CancellationToken _) => ids.ToDictionary(x => x, x => new GameDossier { Game = new() { AppId = x, Name = "Game" } }));
+        test.Appraisals[1] = Appraisal.Love;
+        Suggest(string.Empty);
+        Open();
+        library.ShowTasteCommand.Execute(null);
+        DescriptorScreenView screen = Screen();
+        TitleBar bar = window.FindControl<TitleBar>("Caption")!;
+
+        Click(screen.FindControl<Button>("TrendsButton")!);
+
+        Assert.Equal("Reading your games...", bar.FindControl<TextBlock>("StatusText")!.Text);
+        Assert.Equal((1, 0), (library.StatusTotal, library.StatusDone));
+
+        answer.SetResult([]);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("1 waiting", library.Status);
+        Assert.Equal(0, library.StatusTotal);
         window.Close();
     }
 

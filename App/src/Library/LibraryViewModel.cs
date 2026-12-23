@@ -157,11 +157,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     private readonly TimeProvider clock;
     private readonly IGameSizes sizes;
     private readonly IImageLoader cardImages;
-    private readonly int evidenceLimit = 500;
-    private readonly int evidenceOtherLimit = 200;
-    private readonly int evidenceTagCount = 8;
-    private readonly int evidenceLikedTrends = 25;
-    private readonly int evidenceDislikedTrends = 15;
+    private readonly TreeEvidenceBuilder evidenceBuilder = new();
 
     // One save at a time, so that an older picture of the lists never lands on a newer one.
     private readonly SemaphoreSlim saving = new(1, 1);
@@ -447,10 +443,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     public bool IsStatusBusy => (WorkStatus ?? SuggestingStatus) is not null || (RecommendedStatus is null ? DescribingStatus is not null : Recommendations.IsDescribing);
 
     /// <inheritdoc />
-    public int StatusTotal => IsStatusCounted ? Recommendations.DescribingCount : 0;
+    public int StatusTotal => IsSuggestionCounted ? descriptors.Proposing!.Total : IsStatusCounted ? Recommendations.DescribingCount : 0;
 
     /// <inheritdoc />
-    public int StatusDone => IsStatusCounted ? Recommendations.DescribedCount : 0;
+    public int StatusDone => IsSuggestionCounted ? descriptors.Proposing!.Done : IsStatusCounted ? Recommendations.DescribedCount : 0;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -544,7 +540,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     private bool IsStatusCounted => WorkStatus is null && RecommendedStatus is not null && Recommendations.IsDescribing;
 
-    private string? SuggestingStatus => Taste?.IsProposing == true ? "Suggesting changes..." : null;
+    private string? SuggestingStatus => Taste?.IsProposing != true ? null : descriptors.Proposing?.Stage switch
+    {
+        ProposalStage.Reading => "Reading your games...",
+        ProposalStage.Checking => "Checking suggestions...",
+        _ => "Suggesting changes..."
+    };
+
+    private bool IsSuggestionCounted => WorkStatus is null && Taste?.IsProposing == true && descriptors.Proposing is { Total: > 0 };
 
     // Notes being read and seeds being added to the tree are work without games being described.
     private string? DescribingStatus => !descriptors.IsRunning ? null
@@ -1377,40 +1380,14 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     {
         IRecommendationHost host = this;
         IReadOnlyList<IGameEntry> appraised = await host.GetAppraised(cancellation);
-        IReadOnlyList<IGameEntry> dismissedGames = host.GetDismissed();
-        IReadOnlyList<IGameEntry> trackedGames = host.GetTracked();
-        TasteProfile profile = new(appraised, dismissedGames, trackedGames);
-
-        // Best first and each kind capped on its own, so that no kind crowds out another.
-        List<(IGameEntry Entry, string Verdict, bool? IsWanted)> judged =
-        [
-            .. appraised.OrderByDescending(x => x.Appraisal).Take(evidenceLimit)
-                .Select(x => (x, x.Appraisal?.ToString() ?? "Unappraised", (bool?)(x.Appraisal >= Appraisal.Like))),
-            .. trackedGames.OrderByDescending(x => x.Tracking).Take(evidenceOtherLimit)
-                .Select(x => (x, x.Tracking.ToString()!, x.Tracking == Tracking.Backburner ? null : (bool?)true)),
-            .. dismissedGames.OrderByDescending(x => x.IsExpelled).Take(evidenceOtherLimit)
-                .Select(x => (x, x.IsExpelled ? "Expelled" : "Dismissed", (bool?)false))
-        ];
-        List<(int TagId, bool IsLiked)> leaning =
-        [
-            .. profile.Strongest(true, evidenceLikedTrends).Select(x => (x.TagId, true)),
-            .. profile.Strongest(false, evidenceDislikedTrends).Select(x => (x.TagId, false))
-        ];
-        return new()
-        {
-            Trends = leaning
-                .Where(x => Tags.Name(x.TagId) is not null)
-                .Select(x => (Tags.Name(x.TagId)!, x.IsLiked,
-                    judged.Count(game => game.IsWanted == true && (game.Entry.Info?.TagIds.Contains(x.TagId) ?? false)),
-                    judged.Count(game => game.IsWanted == false && (game.Entry.Info?.TagIds.Contains(x.TagId) ?? false))))
-                .ToList(),
-            Games = judged
-                .Select(x => (x.Entry.Name, x.Verdict, string.Join(", ", (x.Entry.Info?.TagIds ?? []).Select(Tags.Name).OfType<string>().Take(evidenceTagCount))))
-                .ToList(),
-            Notes = descriptors.Notes
+        return evidenceBuilder.Build(
+            appraised,
+            host.GetDismissed(),
+            host.GetTracked(),
+            Tags.Name,
+            descriptors.Notes
                 .Select(x => (entries.TryGetValue(x.AppId, out IGameEntry? entry) ? entry.Name : $"App {x.AppId}", descriptors.Appraised?.Invoke(x.AppId), x.Liked, x.Disliked))
-                .ToList()
-        };
+                .ToList());
     }
 
     private void OnDescriptorsChanged()
@@ -1497,7 +1474,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     private IReadOnlyList<int> DescriptorsOf(uint appId)
-        => descriptors.Descriptions.TryGetValue(appId, out GameDescription? description) ? description.Present() : [];
+        => descriptors.Descriptions.TryGetValue(appId, out GameDescription? description) ? descriptors.Tree.Present(description) : [];
 
     // These screens are reached from the games alone, so that going back from them always returns there.
     private void ShowTaste()

@@ -15,6 +15,12 @@ internal interface IDescriptorForm : INotifyPropertyChanged
     /// <summary>Gets or sets whether it says how well a game does something, which is only chosen when adding.</summary>
     bool IsJudgment { get; set; }
 
+    /// <summary>Gets what can be chosen as the broader descriptor this is a finer kind of, the first being none.</summary>
+    IReadOnlyList<string> Broaders { get; }
+
+    /// <summary>Gets or sets the one of <see cref="Broaders"/> chosen.</summary>
+    string Broader { get; set; }
+
     /// <summary>Gets or sets whether how much it is liked is set by hand, in place of what the notes say.</summary>
     bool IsScoreSet { get; set; }
 
@@ -47,6 +53,8 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     private readonly Descriptor? edited;
     private readonly Action<int?> close;
     private readonly NotePreference preference = new();
+    private readonly string noBroader = "None";
+    private readonly string wasUnder;
     private readonly int? wasSet;
     private readonly int noteScore;
 
@@ -62,6 +70,9 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         Name = edited?.Name ?? string.Empty;
         Definition = edited?.Definition ?? string.Empty;
         IsJudgment = edited?.Kind == DescriptorKind.Judgment;
+        wasUnder = edited is null ? noBroader : descriptors.Tree.Find(edited.Broader)?.Name ?? noBroader;
+        Broaders = Offered();
+        Broader = wasUnder;
         noteScore = edited is null ? 0 : descriptors.NoteScores.GetValueOrDefault(edited.Id);
         wasSet = edited is not null && descriptors.SetScores.TryGetValue(edited.Id, out int set) ? set : null;
         IsScoreSet = wasSet is not null;
@@ -85,6 +96,14 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
     /// <inheritdoc />
     [ObservableProperty]
     public partial bool IsJudgment { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Broaders { get; private set; } = [];
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial string Broader { get; set; } = string.Empty;
 
     /// <inheritdoc />
     [ObservableProperty]
@@ -114,6 +133,27 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
 
     /// <inheritdoc />
     public IRelayCommand CancelCommand { get; }
+
+    // Content goes under content and a judgment under a judgment.
+    partial void OnIsJudgmentChanged(bool value)
+    {
+        Broaders = Offered();
+        Broader = Broaders.Contains(Broader) ? Broader : noBroader;
+    }
+
+    // Those of its own kind, but for itself and what is a finer kind of it.
+    private IReadOnlyList<string> Offered()
+    {
+        Dictionary<int, Descriptor> known = descriptors.Tree.Descriptors.ToDictionary(x => x.Id);
+        DescriptorKind kind = IsJudgment ? DescriptorKind.Judgment : DescriptorKind.Content;
+        return
+        [
+            noBroader,
+            .. descriptors.Tree.Descriptors.Where(x => x.Kind == kind && x.Id != edited?.Id && (edited is null || !known.Ancestors(x.Id).Contains(edited.Id)))
+                .Select(x => x.Name)
+                .Order(StringComparer.CurrentCultureIgnoreCase)
+        ];
+    }
 
     partial void OnIsScoreSetChanged(bool value)
     {
@@ -161,7 +201,7 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
         if (edited is null)
         {
             DescriptorKind kind = IsJudgment ? DescriptorKind.Judgment : DescriptorKind.Content;
-            return [new() { Kind = TreeChangeKind.Add, Name = name, Definition = definition, DescriptorKind = kind }];
+            return [new() { Kind = TreeChangeKind.Add, Name = name, Definition = definition, DescriptorKind = kind, Broader = Under() }];
         }
 
         List<TreeChange> changes = [];
@@ -175,8 +215,17 @@ internal sealed partial class DescriptorForm : ObservableObject, IDescriptorForm
             changes.Add(new() { Kind = TreeChangeKind.Redefine, Id = edited.Id, Definition = definition });
         }
 
+        // A list cleared of what was chosen can give null.
+        if (Broader is not null && Broader != wasUnder)
+        {
+            changes.Add(new() { Kind = TreeChangeKind.Link, Id = edited.Id, Broader = Under() });
+        }
+
         return changes;
     }
+
+    private string Under()
+        => Broader is null || Broader == noBroader ? string.Empty : Broader;
 
     private async Task KeepScore(int descriptorId, CancellationToken cancellation = default)
     {

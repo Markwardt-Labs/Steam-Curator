@@ -6,12 +6,15 @@ the user's games and checks other games against. They are used on top of the tag
 
 ## Parts
 
-- `DescriptorTree` - the descriptors, as a flat list. A number is never given to a second descriptor, and a redefined
-  one gets a new revision, so what was found under the old meaning is told apart.
+- `DescriptorTree` - the descriptors, as a flat list in which one can be a finer kind of another (see below). A number
+  is never given to a second descriptor, and a redefined one gets a new revision, so what was found under the old
+  meaning is told apart.
 - `DescriptorService` - the queue, the jobs, the tree with its history and what is known of each game. It is used from
   the UI thread only.
-- `DescriberAi` - the four things asked of the AI: describe games, add what the games added to a group share, revise the tree, and
-  read a note.
+- `DescriberAi` - the five things asked of the AI: describe games, list what games contain, add what the games added to
+  a group share, revise the tree, and read a note.
+- `TreeEvidenceBuilder`, `TreeSampler`, `TreeStudy` and `DescriptorSurvey` - what the AI is told when it makes or
+  changes the tree, and how what it suggests is tried (see below).
 - `DossierReader` - what a game is described from: the store's description and mature content note, its tags, and the
   most helpful reviews of each kind that say enough, kept for 90 days.
 - `DescriptorRanker`, `DescriptorSuggestions` and `DescriptorMeasure` - the order of recommendations, and how alike two
@@ -44,6 +47,9 @@ for descriptors that are new or redefined. "Not checked" is stored apart from "d
 A note is saved as it is written but not read while its box is open, so that the AI is not asked about half a sentence.
 One written back to what it was keeps what had been made of it.
 
+A game is checked against a few of its reviews, the most helpful of each kind whole and the next ones cut short, as
+fine distinctions are seldom all told by one.
+
 Judgments (how well a game does something) come only from the user's notes or requests, take several reviews to rate,
 are only asked of games the user is looking at, and stay `Unknown` when nothing read says either way. They never
 match a seed, which is about content.
@@ -66,6 +72,38 @@ them.
   descriptor the tree already has wherever it means the same. A new one is added only where the tree's are broader or
   mean something else. Notes are read one at a time, so that each sees what the ones before it added.
 - In the order, they raise and lower games, and tell games apart more (see below).
+
+## Finer and broader
+
+Splitting a descriptor into finer ones would otherwise leave two games with different kinds of one thing with nothing in
+common. A finer one instead names the broader one, and a game that has it has that one at least as strongly. This is
+worked out when read rather than saved with the game, so linking and unlinking take effect at once and ask nothing of
+the AI. Links join only descriptors of one kind and never loop. Taking out or merging a broader one moves those under it
+to where it was folded, or else up a level.
+
+## What the AI makes descriptors from
+
+Names, verdicts and store tags alone leave the AI to make descriptors finer than tags from what it happens to remember
+of each game. So for a first tree and for trends:
+
+- A sample of the user's games is read, up to 80: pairs of a wanted and an unwanted game with much the same tags, games
+  with notes, and then those wanted or not wanted most firmly. The AI lists what each contains, without being told any
+  descriptor.
+- The pairs are given to it as contrasts, as what sets them apart is what tags cannot tell.
+- A tree there is comes with how many described games each descriptor is on, how many of those the user wants and does
+  not, and which are on nearly the same games, so that it can split what is too common and drop or merge what says
+  nothing of its own.
+
+Every descriptor the AI makes is asked to say one thing, with degree where that is what tells games apart, to say what
+does not count where something close would, and to name its broader one. A first tree has no set size to reach, as a
+number to reach invites padding.
+
+A request is not read for in this way, as it says what is wanted.
+
+What would be added or redefined is then tried on the sample and on other described games, up to 120, before the user
+sees it. How many each fits, and whether it is found on the same games as another, show what a definition alone does
+not. Nothing found in a trial is saved, as the changes may be dropped. Where the trial fails, the suggestions are still
+offered without the counts.
 
 ## The tree
 

@@ -9,7 +9,10 @@ internal interface IDescriptorMeasure
     /// <returns>The weight of each descriptor some game was checked for.</returns>
     Dictionary<int, double> Rarity(IEnumerable<GameDescription> descriptions, IReadOnlyDictionary<int, Descriptor> known);
 
-    /// <summary>Gets how strongly a game has each descriptor there still is.</summary>
+    /// <summary>
+    /// Gets how strongly a game has each descriptor there still is. It has a broader one at least as strongly as the finest of
+    /// it that it has.
+    /// </summary>
     /// <param name="description">What the game was found to be like, or null if it was not described.</param>
     /// <param name="known">The descriptors there are.</param>
     /// <returns>The strengths, leaving out what the game does not have.</returns>
@@ -46,10 +49,15 @@ internal sealed class DescriptorMeasure : IDescriptorMeasure
         Dictionary<int, (int Had, int Checked)> counts = [];
         foreach (GameDescription description in descriptions)
         {
-            foreach (int id in description.Ratings.Keys.Where(known.ContainsKey))
+            Dictionary<int, double> has = Has(description, known);
+
+            // A game checked for a finer kind of a thing was checked for the thing.
+            HashSet<int> asked = [.. description.Ratings.Keys.Where(known.ContainsKey)];
+            asked.UnionWith(asked.SelectMany(x => known.Ancestors(x)).ToList());
+            foreach (int id in asked)
             {
                 (int had, int seen) = counts.GetValueOrDefault(id);
-                counts[id] = (had + (description.Strength(id) >= counted ? 1 : 0), seen + 1);
+                counts[id] = (had + (has.GetValueOrDefault(id) >= counted ? 1 : 0), seen + 1);
             }
         }
 
@@ -58,11 +66,22 @@ internal sealed class DescriptorMeasure : IDescriptorMeasure
 
     /// <inheritdoc />
     public Dictionary<int, double> Has(GameDescription? description, IReadOnlyDictionary<int, Descriptor> known)
-        => (description?.Ratings.Keys ?? [])
+    {
+        Dictionary<int, double> has = (description?.Ratings.Keys ?? [])
             .Where(known.ContainsKey)
             .Select(x => (Id: x, Strength: description!.Strength(x)))
             .Where(x => x.Strength > 0)
             .ToDictionary(x => x.Id, x => x.Strength);
+        foreach ((int id, double strength) in has.ToList())
+        {
+            foreach (int broader in known.Ancestors(id))
+            {
+                has[broader] = Math.Max(has.GetValueOrDefault(broader), strength);
+            }
+        }
+
+        return has;
+    }
 
     /// <inheritdoc />
     public Dictionary<int, double> Contents(IReadOnlyDictionary<int, double> has, IReadOnlyDictionary<int, Descriptor> known)

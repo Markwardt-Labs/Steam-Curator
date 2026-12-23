@@ -23,4 +23,13 @@ internal sealed record TreeChange
 
     /// <summary>Gets whether an added descriptor is about sexual content.</summary>
     public bool IsSexual { get; init; }
+
+    /// <summary>
+    /// Gets the name of the broader descriptor, when adding or linking, which may be one added by the same changes. Empty for
+    /// none.
+    /// </summary>
+    public string Broader { get; init; } = string.Empty;
+
+    /// <summary>Gets what was found when what is added or redefined was tried on some games, or null if it was not.</summary>
+    public DescriptorTrial? Trial { get; init; }
 }

@@ -28,7 +28,11 @@
               </Button>
               <Button Grid.Column="4" Classes="link" Content="Edit" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" VerticalAlignment="Center" />
             </Grid>
-            <TextBlock Classes="mark" Text="{Binding Mark}" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="mark" Text="{Binding Mark}" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Name="LeaveOutButton" Classes="link" Content="Leave Out" Command="{Binding LeaveOutCommand}" IsVisible="{Binding CanLeaveOut}" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock Classes="definition" Text="{Binding Broader}" IsVisible="{Binding Broader, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="definition" Text="{Binding Definition}" />
             <TextBlock Classes="old" Text="{Binding OldDefinition}" IsVisible="{Binding OldDefinition, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
@@ -133,13 +137,18 @@
           <ContentControl Name="FormHost" Grid.Row="2" Content="{Binding Form}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <ContentControl.ContentTemplate>
               <DataTemplate x:DataType="app:IDescriptorForm">
-                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                   <TextBlock Classes="label accent" Text="{Binding Title}" />
                   <TextBox Name="NameBox" Grid.Row="1" AutomationProperties.Name="Name" PlaceholderText="Name" Text="{Binding Name}" />
                   <TextBox Name="DefinitionBox" Grid.Row="2" AutomationProperties.Name="Definition" PlaceholderText="What A Game Must Have"
                            AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Text="{Binding Definition}" />
                   <CheckBox Name="JudgmentBox" Grid.Row="3" Content="Rates How Well It Is Done" IsChecked="{Binding IsJudgment}" IsVisible="{Binding IsNew}" />
-                  <StackPanel Grid.Row="4">
+                  <Grid Grid.Row="4" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <TextBlock Classes="label" Text="Under" VerticalAlignment="Center" />
+                    <ComboBox Name="BroaderBox" Grid.Column="1" AutomationProperties.Name="Broader Descriptor" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Broaders}" SelectedItem="{Binding Broader, Mode=TwoWay}" />
+                  </Grid>
+                  <StackPanel Grid.Row="5">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <CheckBox Name="ScoreBox" Content="Set Score By Hand" IsChecked="{Binding IsScoreSet}" />
                       <TextBlock Name="FormScore" Grid.Column="1" Text="{Binding ScoreText}" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -147,11 +156,11 @@
                     <Slider Name="ScoreSlider" AutomationProperties.Name="Score" Minimum="-100" Maximum="100" TickFrequency="10" IsSnapToTickEnabled="True"
                             SmallChange="10" LargeChange="10" TickPlacement="BottomRight" IsEnabled="{Binding IsScoreSet}" Value="{Binding SliderScore, Mode=TwoWay}" />
                   </StackPanel>
-                  <TextBlock Name="FormProblem" Grid.Row="5" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
+                  <TextBlock Name="FormProblem" Grid.Row="6" Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}"
                              IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <Button Name="SaveDescriptorButton" Grid.Row="6" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
-                  <Button Name="DeleteDescriptorButton" Grid.Row="7" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
-                  <Button Name="CloseFormButton" Grid.Row="8" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
+                  <Button Name="SaveDescriptorButton" Grid.Row="7" Classes="primary wide" Content="Save" Command="{Binding SaveCommand}" />
+                  <Button Name="DeleteDescriptorButton" Grid.Row="8" Classes="wide" Content="Delete" Command="{Binding DeleteCommand}" IsVisible="{Binding !IsNew}" />
+                  <Button Name="CloseFormButton" Grid.Row="9" Classes="wide" Content="Cancel" Command="{Binding CancelCommand}" />
                 </Grid>
               </DataTemplate>
             </ContentControl.ContentTemplate>

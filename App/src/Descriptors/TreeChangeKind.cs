@@ -16,5 +16,8 @@ internal enum TreeChangeKind
     Remove,
 
     /// <summary>Folds a descriptor into another that means the same.</summary>
-    Merge
+    Merge,
+
+    /// <summary>Says which broader descriptor one is a finer kind of, or that it is of none.</summary>
+    Link
 }

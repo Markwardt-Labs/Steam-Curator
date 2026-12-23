@@ -39,7 +39,7 @@ public sealed class DescriptorServiceTests
         Assert.False(Service.IsRunning);
         test.Ai.Verify(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        await Service.Accept(await Service.Propose("", TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await Service.Accept((await Service.Propose("", TestContext.Current.CancellationToken)).Changes, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Gore", "Puzzles"], Service.Tree.Descriptors.Select(x => x.Name));
         Assert.Equal([1, 2], Assert.Single(test.Asked).Descriptors);
@@ -367,8 +367,8 @@ public sealed class DescriptorServiceTests
             .ReturnsAsync([new() { Kind = TreeChangeKind.Remove, Id = 1 }, new() { Kind = TreeChangeKind.Remove, Id = 2 }]);
         await test.Open();
 
-        IReadOnlyList<TreeChange> suggested = await Service.Propose(" ", TestContext.Current.CancellationToken);
-        IReadOnlyList<TreeChange> requested = await Service.Propose("drop both", TestContext.Current.CancellationToken);
+        IReadOnlyList<TreeChange> suggested = (await Service.Propose(" ", TestContext.Current.CancellationToken)).Changes;
+        IReadOnlyList<TreeChange> requested = (await Service.Propose("drop both", TestContext.Current.CancellationToken)).Changes;
 
         Assert.Equal([2], suggested.Select(x => x.Id));
         Assert.Equal([1, 2], requested.Select(x => x.Id));
@@ -392,6 +392,63 @@ public sealed class DescriptorServiceTests
         test.Ai.Verify(
             x => x.Expand(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.Is<IReadOnlyList<(GameNote Note, Appraisal? Appraisal)>>(notes => notes.Count == 1 && notes[0].Note.Liked == "Ghosts" && notes[0].Appraisal == Appraisal.Love), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task GamesAreReadBeforeATreeIsMadeOrRevisedByTrendsButNotForARequest()
+    {
+        test.State = new() { Tree = test.Tree("Gore") };
+        Service.Evidence = _ => Task.FromResult(new TreeEvidence { Games = [new() { AppId = 5, Name = "Five", Verdict = "Love", IsWanted = true }] });
+        List<IReadOnlyList<string>> told = [];
+        test.Ai.Setup(x => x.Revise(It.IsAny<PromptProvider>(), It.IsAny<DescriptorTree>(), It.IsAny<TreeEvidence>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback((PromptProvider _, DescriptorTree _, TreeEvidence evidence, string _, CancellationToken _) => told.Add(evidence.Games[0].Contents))
+            .ReturnsAsync([]);
+        await test.Open();
+
+        await Service.Propose(string.Empty, TestContext.Current.CancellationToken);
+        await Service.Propose("more traps", TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Thing of 5"], told[0]);
+        Assert.Empty(told[1]);
+    }
+
+    [Fact]
+    public async Task SuggestionsComeWithHowTheyFaredOnGamesAndWhatIsBeingDoneIsTold()
+    {
+        Service.Evidence = _ => Task.FromResult(new TreeEvidence { Games = [new() { AppId = 5, Name = "Five", Verdict = "Love", IsWanted = true }] });
+        await test.Open();
+        List<ProposalStage> stages = [];
+        Service.Changed += () =>
+        {
+            if (Service.Proposing is { } now && (stages.Count == 0 || stages[^1] != now.Stage))
+            {
+                stages.Add(now.Stage);
+            }
+        };
+
+        TreeProposal proposal = await Service.Propose(string.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Null(proposal.Problem);
+        Assert.All(proposal.Changes, x => Assert.Equal((0, 1, 1, 1), (x.Id, x.Trial!.Fits, x.Trial.Checked, x.Trial.Wanted)));
+        Assert.Equal([ProposalStage.Reading, ProposalStage.Suggesting, ProposalStage.Checking], stages);
+        Assert.Null(Service.Proposing);
+        Assert.Empty(Service.Descriptions);
+    }
+
+    [Fact]
+    public async Task SuggestionsThatCannotBeTriedAreStillOffered()
+    {
+        Service.Evidence = _ => Task.FromResult(new TreeEvidence { Games = [new() { AppId = 5, Name = "Five", Verdict = "Love", IsWanted = true }] });
+        test.Ai.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AiUnavailableException("Full."));
+        await test.Open();
+
+        TreeProposal proposal = await Service.Propose(string.Empty, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, proposal.Changes.Count);
+        Assert.All(proposal.Changes, x => Assert.Null(x.Trial));
+        Assert.Contains("Full.", proposal.Problem, StringComparison.Ordinal);
+        Assert.Null(Service.Proposing);
     }
 
     [Fact]
@@ -446,7 +503,7 @@ public sealed class DescriptorServiceTests
             .ReturnsAsync(suggested);
         await test.Open();
 
-        IReadOnlyList<TreeChange> changes = await Service.Propose("tidy up", TestContext.Current.CancellationToken);
+        IReadOnlyList<TreeChange> changes = (await Service.Propose("tidy up", TestContext.Current.CancellationToken)).Changes;
 
         Assert.Equal([(TreeChangeKind.Remove, 3), (TreeChangeKind.Add, 0)], changes.Select(x => (x.Kind, x.Id)));
         Assert.Equal([1], told!.Locked);
@@ -508,7 +565,7 @@ public sealed class DescriptorServiceTests
             .ReturnsAsync([new() { Kind = TreeChangeKind.Remove, Id = 1 }, new() { Kind = TreeChangeKind.Remove, Id = 2 }]);
         await test.Open();
 
-        IReadOnlyList<TreeChange> suggested = await Service.Propose(string.Empty, TestContext.Current.CancellationToken);
+        IReadOnlyList<TreeChange> suggested = (await Service.Propose(string.Empty, TestContext.Current.CancellationToken)).Changes;
 
         Assert.Equal([2], suggested.Select(x => x.Id));
         Assert.Equal([(1, -50)], told[0].SetScores.Select(x => (x.Key, x.Value)));

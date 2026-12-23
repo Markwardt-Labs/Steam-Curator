@@ -15,8 +15,11 @@ internal interface IDescriptorLine : INotifyPropertyChanged
     /// <summary>Gets the meaning it would no longer have, or null if that stays.</summary>
     string? OldDefinition { get; }
 
-    /// <summary>Gets what would happen to it, in words, or null for nothing.</summary>
+    /// <summary>Gets what would happen to it, in words, and how it fared where it was tried on games, or null for nothing.</summary>
     string? Mark { get; }
+
+    /// <summary>Gets which broader descriptor it is a finer kind of, as it would be, or null for none.</summary>
+    string? Broader { get; }
 
     /// <summary>Gets what would happen to it.</summary>
     DescriptorChange Change { get; }
@@ -62,6 +65,12 @@ internal interface IDescriptorLine : INotifyPropertyChanged
 
     /// <summary>Gets the command that locks it, or unlocks it if it is locked.</summary>
     IAsyncRelayCommand LockCommand { get; }
+
+    /// <summary>Gets whether there is a change suggested to it that can be left out.</summary>
+    bool CanLeaveOut { get; }
+
+    /// <summary>Gets the command that drops the changes suggested to it, keeping the others.</summary>
+    IRelayCommand? LeaveOutCommand { get; }
 }
 
 /// <inheritdoc cref="IDescriptorLine" />
@@ -86,6 +95,9 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
 
     /// <inheritdoc />
     public string? Mark { get; init; }
+
+    /// <inheritdoc />
+    public string? Broader { get; init; }
 
     /// <inheritdoc />
     public DescriptorChange Change { get; init; }
@@ -133,4 +145,10 @@ internal sealed partial class DescriptorLine : ObservableObject, IDescriptorLine
 
     /// <inheritdoc />
     public required IAsyncRelayCommand LockCommand { get; init; }
+
+    /// <inheritdoc />
+    public bool CanLeaveOut => LeaveOutCommand is not null;
+
+    /// <inheritdoc />
+    public IRelayCommand? LeaveOutCommand { get; init; }
 }

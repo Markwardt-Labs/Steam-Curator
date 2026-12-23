@@ -1,3 +1,4 @@
+global using System.Collections.Concurrent;
 global using System.Collections.ObjectModel;
 global using System.Diagnostics;
 global using System.ComponentModel;
@@ -10,6 +11,7 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Text.RegularExpressions;
 global using System.Runtime.CompilerServices;
+global using System.Runtime.ExceptionServices;
 global using System.Runtime.InteropServices;
 global using Avalonia;
 global using Avalonia.Controls;

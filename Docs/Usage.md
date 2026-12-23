@@ -479,6 +479,11 @@ it as they turn up in new results or when you redescribe them.
 The padlock on a descriptor locks it: the AI then suggests no change to it, neither a new meaning or name nor deleting
 or merging it. You can still change it by hand, and a lock stays through `Undo Last Change`.
 
+A descriptor can be a finer kind of a broader one, and then says `Under` and its name. A game with the finer one has the
+broader one too, so two games with different kinds of one thing still match, and filtering by the broader one finds
+both. A score set on the broader one counts for the finer ones as well. The AI links them as it makes the tree, and
+`Under` in `Edit` or `Add Descriptor` sets it by hand.
+
 The controls are:
 
 - `AI` chooses `Claude` or `Codex`. Describing spends that subscription, four requests of ten games at a time.
@@ -489,8 +494,9 @@ The controls are:
 - `Redescribe` appears when described games have not been checked against the current tree, and checks them for only
   what is new or redefined.
 
-With no tree, `Create Tree` asks for one made from your notes first, and then the trends in your appraisals, tracked
-games and dismissals. Anything you write in the box is covered too. Nothing is described until you have a tree.
+With no tree, `Create Tree` asks for one made from your notes first, and then what sets the games you want apart from
+those you do not. The AI first reads the store pages and reviews of up to 80 of your appraised, tracked and dismissed
+games. Anything you write in the box is covered too. Nothing is described until you have a tree.
 
 With a tree, it is changed three ways:
 
@@ -500,8 +506,15 @@ With a tree, it is changed three ways:
 - `Add Descriptor`, or `Edit` on a descriptor, changes it by hand: its name, meaning and score, or `Delete`. These are
   saved at once.
 
+`Suggest From Trends` reads your games the same way, and is told how many described games each descriptor is on.
+
+Whatever would be added or redefined is first tried on up to 120 games, and says how many it fits, how many of those you
+want and do not, and whether it was found on the same games as another. These requests spend your subscription whether
+or not `Allow Describing` is on: for a first tree, up to about 20.
+
 Suggestions are marked in the tree before anything changes: added with a green edge, changed with an amber one and
-what was there, and removed or merged with a red one and struck through. `Accept` makes them and `Cancel` drops them.
+what was there, and removed or merged with a red one and struck through. `Leave Out` drops those to one descriptor,
+`Accept` makes the rest and `Cancel` drops them all.
 
 `Undo Last Change` takes changes back one at a time, up to 20, and `Reset Tree` empties the tree, which can be undone
 the same way.

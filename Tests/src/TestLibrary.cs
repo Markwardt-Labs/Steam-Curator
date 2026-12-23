@@ -100,6 +100,8 @@ internal sealed class TestLibrary
             .ReturnsAsync((string _, IReadOnlyList<uint> ids, CancellationToken _) => ids.Where(catalog.ContainsKey).ToDictionary(x => x, x => new GameDossier { Game = catalog[x] }));
         Dossiers.Setup(x => x.Read("user", It.IsAny<IReadOnlyList<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string _, IReadOnlyList<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey).ToDictionary(x => x, x => new GameDossier { Game = catalog[x] }));
+        Describer.Setup(x => x.Observe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         Describer.Setup(x => x.Describe(It.IsAny<PromptProvider>(), It.IsAny<IReadOnlyList<Descriptor>>(), It.IsAny<IReadOnlyList<GameDossier>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 

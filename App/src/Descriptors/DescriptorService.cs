@@ -66,6 +66,9 @@ internal interface IDescriptorService
     /// <summary>Gets why nothing is being described although something waits and it is allowed, or null.</summary>
     string? Problem { get; }
 
+    /// <summary>Gets how far suggesting changes to the tree has got, or null while none are being asked for.</summary>
+    ProposalProgress? Proposing { get; }
+
     /// <summary>Reads an account's descriptors and carries on with what waits.</summary>
     /// <param name="account">The account name.</param>
     /// <param name="country">The two letter country code the store is viewed from.</param>
@@ -141,13 +144,16 @@ internal interface IDescriptorService
     /// <summary>
     /// Asks the AI for changes to the tree without making them: where there is none, for a tree made from the trends in the
     /// user's games, and where there is one, for what those trends call for, or for what the user asked and nothing else.
+    /// For a tree and for trends a sample of the games is read first, and whatever is added or redefined is tried on games
+    /// before it is returned.
     /// </summary>
     /// <param name="request">What the user asked for, which may be empty.</param>
     /// <param name="cancellation">Abandons the request.</param>
     /// <returns>The changes that could be made.</returns>
+    /// <exception cref="SteamStoreException">The store could not be read.</exception>
     /// <exception cref="AiRefusedException">The AI would not answer.</exception>
     /// <exception cref="AiUnavailableException">The AI cannot be used for now.</exception>
-    Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default);
+    Task<TreeProposal> Propose(string request, CancellationToken cancellation = default);
 
     /// <summary>
     /// Locks a descriptor, so that the AI suggests no change to it, or unlocks it. It can still be changed by hand, and a
@@ -212,6 +218,7 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     private readonly TimeSpan storeWait = TimeSpan.FromMinutes(2);
     private readonly int historyLimit = 20;
     private readonly NotePreference preference = new();
+    private readonly TreeStudy study = new(reader, ai);
     private readonly List<DescriptorTree> history = [];
     private readonly Dictionary<uint, GameDescription> descriptions = [];
     private readonly Dictionary<uint, GameNote> notes = [];
@@ -292,6 +299,9 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
 
     /// <inheritdoc />
     public string? Problem { get; private set; }
+
+    /// <inheritdoc />
+    public ProposalProgress? Proposing { get; private set; }
 
     /// <inheritdoc />
     public async Task Open(string account, string country, CancellationToken cancellation = default)
@@ -534,25 +544,55 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<TreeChange>> Propose(string request, CancellationToken cancellation = default)
+    public async Task<TreeProposal> Propose(string request, CancellationToken cancellation = default)
     {
-        request = request.Trim();
-        TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks.Distinct()).ToList(), Locked = locked.Order().ToList(), SetScores = setScores.Where(x => Tree.Find(x.Key) is not null).ToDictionary() };
-        IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, evidence, request, cancellation);
-
-        // Only the user takes out what their own notes speak of or what they gave a score: trends alone never suggest it.
-        if (request.Length == 0)
+        if (account is not string current)
         {
-            HashSet<int> noted = [.. evidence.Marks.Select(x => x.DescriptorId), .. evidence.SetScores.Keys];
-            changes = changes.Where(x => x.Kind != TreeChangeKind.Remove || !noted.Contains(x.Id)).ToList();
+            return new();
         }
 
-        // Told not to is not enough, and a descriptor may have been locked while the AI was thinking. Merging into one would
-        // change what it has as much as merging it away.
-        changes = changes
-            .Where(x => x.Kind == TreeChangeKind.Add || (!locked.Contains(x.Id) && !(x.Kind == TreeChangeKind.Merge && locked.Contains(x.IntoId))))
-            .ToList();
-        return Tree.Apply(changes).Made.Select((made, _) => made.Kind == TreeChangeKind.Add ? made with { Id = 0 } : made).ToList();
+        request = request.Trim();
+        try
+        {
+            Report(new() { Stage = ProposalStage.Reading });
+            TreeEvidence evidence = await Gather(cancellation) with { Marks = notes.Values.SelectMany(x => x.Marks.Distinct()).ToList(), Locked = locked.Order().ToList(), SetScores = setScores.Where(x => Tree.Find(x.Key) is not null).ToDictionary() };
+
+            // A request says what is wanted of a tree there is, so the games need not be read to work that out.
+            StudiedEvidence studied = await study.Study(
+                current, country, Settings.Provider, Tree, evidence, request.Length == 0 || Tree.Descriptors.Count == 0, notes.Keys.ToList(), descriptions.Values.ToList(), Report, cancellation);
+            Report(new() { Stage = ProposalStage.Suggesting });
+            IReadOnlyList<TreeChange> changes = await ai.Revise(Settings.Provider, Tree, studied.Evidence, request, cancellation);
+
+            // Only the user takes out what their own notes speak of or what they gave a score: trends alone never suggest it.
+            if (request.Length == 0)
+            {
+                HashSet<int> noted = [.. evidence.Marks.Select(x => x.DescriptorId), .. evidence.SetScores.Keys];
+                changes = changes.Where(x => x.Kind != TreeChangeKind.Remove || !noted.Contains(x.Id)).ToList();
+            }
+
+            // Told not to is not enough, and a descriptor may have been locked while the AI was thinking. Merging into one would
+            // change what it has as much as merging it away.
+            changes = changes
+                .Where(x => x.Kind == TreeChangeKind.Add || (!locked.Contains(x.Id) && !(x.Kind == TreeChangeKind.Merge && locked.Contains(x.IntoId))))
+                .ToList();
+            IReadOnlyList<TreeChange> made = Tree.Apply(changes).Made;
+            string? problem = null;
+            try
+            {
+                made = await study.Try(current, country, Settings.Provider, Tree, made, studied, descriptions.Values.ToList(), Report, cancellation);
+            }
+            catch (Exception exception) when (exception is AiUnavailableException or SteamStoreException)
+            {
+                // What was suggested took long to make, and is still worth seeing.
+                problem = $"The suggestions could not be tried on games. {exception.Message}";
+            }
+
+            return new() { Changes = made.Select(x => x.Kind == TreeChangeKind.Add ? x with { Id = 0 } : x).ToList(), Problem = problem };
+        }
+        finally
+        {
+            Report(null);
+        }
     }
 
     /// <inheritdoc />
@@ -821,6 +861,12 @@ internal sealed class DescriptorService(IDescriptorStore store, IDossierReader r
         jobs--;
         Changed?.Invoke();
         Pump();
+    }
+
+    private void Report(ProposalProgress? progress)
+    {
+        Proposing = progress;
+        Changed?.Invoke();
     }
 
     private void Pause(string problem, DateTimeOffset until)

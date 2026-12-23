@@ -23,4 +23,7 @@ internal sealed record ProposedChange
 
     /// <summary>Gets whether an added descriptor is about sexual content.</summary>
     public bool IsSexual { get; init; }
+
+    /// <summary>Gets the name of the broader descriptor this is a finer kind of, or nothing.</summary>
+    public string? Broader { get; init; }
 }

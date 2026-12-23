@@ -11,6 +11,23 @@ those are built from is in `Scripts/Support/`.
 - `Scripts/Publish.cs` - cuts a release (see Publishing below). A manual, human-only action.
 - `Scripts/Run.cs` - runs the app locally.
 
+## Descriptor benchmark
+
+`Tests/src/Integration/DescriptorBenchmark.cs` tells whether a change to how trees are made has made recommendations
+better or worse, on a real library. Tests never run it unless asked, as it spends the subscription of the signed in AI
+tool, about sixty requests a run:
+
+```sh
+STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator dotnet test Tests/Tests.csproj --filter FullyQualifiedName~DescriptorBenchmark -- xUnit.Explicit=only
+```
+
+It works on a copy of the database. Each run hides some verdicts, makes a tree from the rest both the earlier way (from
+names, verdicts and tags) and the current one, has the hidden games and others described by each, and measures how
+often a hidden wanted game is placed above a hidden unwanted one: by the appraised games most like it, and by the
+ranker from groups of liked games. Store tags alone and the current tree without its links are measured beside them.
+Runs differ by chance, so compare means over several. `STEAMCURATOR_BENCHMARK_RUNS`, `_HIDDEN`, `_TRAINING` and
+`_REPORT` change what is done, and the report and the trees are written beside each other.
+
 ## Publishing
 
 Run `Scripts/Publish.cs` locally to cut a release:

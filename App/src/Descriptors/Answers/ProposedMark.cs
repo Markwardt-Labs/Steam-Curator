@@ -20,4 +20,7 @@ internal sealed record ProposedMark
 
     /// <summary>Gets whether a new descriptor is about sexual content.</summary>
     public bool IsSexual { get; init; }
+
+    /// <summary>Gets the name of the broader descriptor this is a finer kind of, or nothing.</summary>
+    public string? Broader { get; init; }
 }

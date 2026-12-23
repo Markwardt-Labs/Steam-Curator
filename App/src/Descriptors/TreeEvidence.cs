@@ -6,8 +6,20 @@ internal sealed record TreeEvidence
     /// <summary>Gets the tags the user's games lean toward or away from, each with how many wanted and unwanted games have it.</summary>
     public IReadOnlyList<(string Tag, bool IsLiked, int Wanted, int Unwanted)> Trends { get; init; } = [];
 
-    /// <summary>Gets the games the user has judged, dismissed or tracked: the name of each with what the user said of it.</summary>
-    public IReadOnlyList<(string Name, string Verdict, string Summary)> Games { get; init; } = [];
+    /// <summary>Gets the games the user has judged, dismissed or tracked.</summary>
+    public IReadOnlyList<EvidenceGame> Games { get; init; } = [];
+
+    /// <summary>
+    /// Gets pairs of a wanted game and an unwanted one that the store tags much alike, so that what sets them apart is what
+    /// tags cannot tell.
+    /// </summary>
+    public IReadOnlyList<(string Wanted, string Unwanted)> Contrasts { get; init; } = [];
+
+    /// <summary>Gets how many of the described games have each descriptor of the tree.</summary>
+    public IReadOnlyDictionary<int, DescriptorUsage> Usage { get; init; } = new Dictionary<int, DescriptorUsage>();
+
+    /// <summary>Gets pairs of descriptors of the tree found on nearly the same games.</summary>
+    public IReadOnlyList<(int First, int Second)> Overlaps { get; init; } = [];
 
     /// <summary>Gets what the user wrote of games, each with what they appraised the game, which says how much it matters.</summary>
     public IReadOnlyList<(string Name, Appraisal? Appraisal, string Liked, string Disliked)> Notes { get; init; } = [];

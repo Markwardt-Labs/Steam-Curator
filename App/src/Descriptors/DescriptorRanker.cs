@@ -250,7 +250,10 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
 
             if (mark.IsLiked)
             {
-                has[mark.DescriptorId] = 1;
+                foreach (int liked in known.Ancestors(mark.DescriptorId).Prepend(mark.DescriptorId))
+                {
+                    has[liked] = 1;
+                }
             }
             else
             {
@@ -258,7 +261,8 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             }
         }
 
-        foreach (int disliked in input.SetScores.Where(x => x.Value < 0).Select(x => x.Key))
+        // Nor is any finer kind of what is disliked looked for.
+        foreach (int disliked in has.Keys.Where(x => known.Ancestors(x).Prepend(x).Any(y => input.SetScores.GetValueOrDefault(y) < 0)).ToList())
         {
             has.Remove(disliked);
         }

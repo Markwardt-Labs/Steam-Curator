@@ -89,14 +89,14 @@ public sealed class DescriberAiTests
         DescriptorTree tree = new() { Descriptors = descriptors };
         prompter.OnCreate = x => x.Reply(new NoteAnswer
         {
-            Marks = [new() { Id = 1, Liked = true }, new() { Id = 42, Liked = true }, new() { Liked = false, Name = "Grind" }, new() { Liked = false }]
+            Marks = [new() { Id = 1, Liked = true }, new() { Id = 42, Liked = true }, new() { Liked = false, Name = "Grind", Broader = "Tedious" }, new() { Liked = false }]
         });
 
         IReadOnlyList<NoteFinding> findings = await ai.ReadNote(PromptProvider.Claude, tree, game, new() { AppId = 7, Liked = "Gore" }, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, findings.Count);
         Assert.Equal((1, true, null), (findings[0].DescriptorId, findings[0].IsLiked, findings[0].Added));
-        Assert.Equal(("Grind", false), (findings[1].Added!.Name, findings[1].IsLiked));
+        Assert.Equal(("Grind", false, "Tedious"), (findings[1].Added!.Name, findings[1].IsLiked, findings[1].Added!.Broader));
     }
 
     [Theory]
@@ -111,7 +111,7 @@ public sealed class DescriberAiTests
             Sessions.Add(x);
             x.Reply(new ChangeAnswer { Changes = [] });
         };
-        TreeEvidence evidence = new() { Trends = [("Gore", true, 4, 1)], Games = [("Seven", "Love", "Gore")] };
+        TreeEvidence evidence = new() { Trends = [("Gore", true, 4, 1)], Games = [new() { AppId = 7, Name = "Seven", Verdict = "Love", Tags = ["Gore"] }] };
 
         await ai.Revise(PromptProvider.Claude, hasTree ? new() { Descriptors = descriptors } : new(), evidence, request, TestContext.Current.CancellationToken);
 
@@ -200,6 +200,84 @@ public sealed class DescriberAiTests
         Assert.Contains("Cursed relics", sent, StringComparison.Ordinal);
         Assert.Contains("weighs far more", sent, StringComparison.Ordinal);
         Assert.Contains("Love", sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ListsWhatGamesContainWithoutBeingToldAnyDescriptor()
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ObserveAnswer { Games = [new() { Key = 0, Contents = ["Flaying, dwelt on", " "] }, new() { Key = 0 }, new() { Key = 4 }] });
+        };
+
+        GameObservation observation = Assert.Single(await ai.Observe(PromptProvider.Claude, [game], TestContext.Current.CancellationToken));
+
+        Assert.Equal(7u, observation.AppId);
+        Assert.Equal(["Flaying, dwelt on"], observation.Contents);
+        Assert.Contains("set it apart", Assert.Single(Assert.Single(Sessions).Prompts).Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheTreeIsMadeFromWhatGamesContainHowTheyDifferAndHowItsDescriptorsAreUsed(bool hasTree)
+    {
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            x.Reply(new ChangeAnswer { Changes = [new() { Kind = TreeChangeKind.Link, Id = 3, Broader = "Gore" }] });
+        };
+        TreeEvidence evidence = new()
+        {
+            Games = [new() { AppId = 7, Name = "Seven", Verdict = "Love", Contents = ["Flaying, dwelt on"] }],
+            Contrasts = [("Seven", "Eight")],
+            Usage = new Dictionary<int, DescriptorUsage> { [1] = new() { Fits = 41, Checked = 90 } },
+            Overlaps = [(1, 3)]
+        };
+
+        TreeChange change = Assert.Single(await ai.Revise(PromptProvider.Claude, hasTree ? new() { Descriptors = descriptors } : new(), evidence, string.Empty, TestContext.Current.CancellationToken));
+
+        Assert.Equal((TreeChangeKind.Link, 3, "Gore"), (change.Kind, change.Id, change.Broader));
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
+        Assert.Contains("Flaying, dwelt on", sent, StringComparison.Ordinal);
+        Assert.Contains("Eight", sent, StringComparison.Ordinal);
+        Assert.Contains("says one thing", sent, StringComparison.Ordinal);
+        Assert.Contains("name that other one exactly in Broader", sent, StringComparison.Ordinal);
+        Assert.Equal(!hasTree, sent.Contains("from 80 to 200", StringComparison.Ordinal));
+        Assert.Equal(hasTree, sent.Contains("more than a quarter", StringComparison.Ordinal));
+        if (hasTree)
+        {
+            Assert.Contains("\"FitsGames\":41", sent.Replace(" ", string.Empty), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task ChecksAGameByAFewReviewsOfEachKindTheForemostWhole()
+    {
+        prompter.OnCreate = x => x.Reply(new DescribeAnswer { Games = [] });
+        GameDossier reviewed = game with
+        {
+            PositiveReviews = [new string('a', 1500), new string('b', 1500), "third positive", "fourth positive"],
+            NegativeReviews = ["first negative", "second negative", "third negative"]
+        };
+        Action<FakePromptSession>? script = prompter.OnCreate;
+        prompter.OnCreate = x =>
+        {
+            Sessions.Add(x);
+            script?.Invoke(x);
+        };
+
+        await ai.Describe(PromptProvider.Claude, [descriptors[0]], [reviewed], TestContext.Current.CancellationToken);
+
+        string sent = Assert.Single(Assert.Single(Sessions).Prompts).Text;
+        Assert.Contains(new string('a', 1500), sent, StringComparison.Ordinal);
+        Assert.Contains(new string('b', 700), sent, StringComparison.Ordinal);
+        Assert.DoesNotContain(new string('b', 701), sent, StringComparison.Ordinal);
+        Assert.Contains("third positive", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("fourth positive", sent, StringComparison.Ordinal);
+        Assert.Contains("second negative", sent, StringComparison.Ordinal);
+        Assert.DoesNotContain("third negative", sent, StringComparison.Ordinal);
     }
 
     private List<FakePromptSession> Sessions { get; } = [];

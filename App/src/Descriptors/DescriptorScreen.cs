@@ -297,14 +297,11 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         Problem = null;
         try
         {
-            IReadOnlyList<TreeChange> changes = await descriptors.Propose(request, cancellation);
+            TreeProposal proposal = await descriptors.Propose(request, cancellation);
             cancellation.ThrowIfCancellationRequested();
             isFromRequest = request.Length > 0;
-            Offer(changes);
-            if (changes.Count == 0)
-            {
-                Problem = "No changes suggested.";
-            }
+            Offer(proposal.Changes);
+            Problem = proposal.Changes.Count == 0 ? "No changes suggested." : proposal.Problem;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -322,6 +319,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     private async Task Accept(CancellationToken cancellation = default)
     {
         IReadOnlyList<TreeChange> accepted = proposed;
+        Problem = null;
         Offer([]);
         if (isFromRequest)
         {
@@ -334,6 +332,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
     private void Cancel()
     {
         StopAsking();
+        Problem = null;
         Offer([]);
     }
 
@@ -375,7 +374,31 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         }
     }
 
-    private void Offer(IReadOnlyList<TreeChange> changes)
+    // Changes to a descriptor are told by its number, and one to be added, which has none yet, by its name.
+    private bool IsAbout(TreeChange change, Descriptor descriptor, bool isAdded)
+        => isAdded
+            ? change.Kind == TreeChangeKind.Add && change.Name.Trim().Equals(descriptor.Name, StringComparison.OrdinalIgnoreCase)
+            : change.Kind != TreeChangeKind.Add && change.Id == descriptor.Id;
+
+    private void LeaveOut(Descriptor descriptor, bool isAdded)
+        => Offer(proposed.Where(x => !IsAbout(x, descriptor, isAdded)).ToList(), false);
+
+    private IRelayCommand? Leaving(Descriptor descriptor, bool isAdded)
+        => proposed.Any(x => IsAbout(x, descriptor, isAdded)) ? new RelayCommand(() => LeaveOut(descriptor, isAdded)) : null;
+
+    private string? Trial(Descriptor descriptor, bool isAdded)
+    {
+        if (proposed.FirstOrDefault(x => x.Trial is not null && IsAbout(x, descriptor, isAdded))?.Trial is not DescriptorTrial trial)
+        {
+            return null;
+        }
+
+        string fits = string.Create(CultureInfo.InvariantCulture, $"fits {trial.Fits:N0} of {trial.Checked:N0} games");
+        string split = trial.Wanted + trial.Unwanted == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" ({trial.Wanted:N0} wanted, {trial.Unwanted:N0} unwanted)");
+        return $"{fits}{split}{(trial.Alike is null ? string.Empty : $", same games as {trial.Alike}")}";
+    }
+
+    private void Offer(IReadOnlyList<TreeChange> changes, bool isRevealed = true)
     {
         proposed = changes;
         Form = null;
@@ -384,7 +407,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         Consequence = affected == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{affected:N0} games will need redescribing.");
         List();
         Offered();
-        if (HasChanges)
+        if (HasChanges && isRevealed)
         {
             Reveal(x => x.Change != DescriptorChange.None);
         }
@@ -456,7 +479,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         Dictionary<int, int> merged = proposed.Where(x => x.Kind == TreeChangeKind.Merge).DistinctBy(x => x.Id).ToDictionary(x => x.Id, x => x.IntoId);
         List<IDescriptorLine> lines =
         [
-            .. after.Descriptors.Select(x => Line(x, proposed.Count == 0 ? x : tree.Find(x.Id))),
+            .. after.Descriptors.Select(x => Line(x, proposed.Count == 0 ? x : tree.Find(x.Id), tree, after)),
             .. tree.Descriptors.Where(x => after.Find(x.Id) is null)
                 .Select(x => Removed(x, merged.TryGetValue(x.Id, out int into) ? after.Find(into) : null))
         ];
@@ -497,7 +520,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
         return rows;
     }
 
-    private IDescriptorLine Line(Descriptor descriptor, Descriptor? before)
+    private IDescriptorLine Line(Descriptor descriptor, Descriptor? before, DescriptorTree tree, DescriptorTree after)
     {
         List<string> changes = [];
         if (before is not null && before != descriptor)
@@ -511,6 +534,18 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             {
                 changes.Add("Redefined");
             }
+
+            if (before.Broader != descriptor.Broader)
+            {
+                changes.Add(after.Find(descriptor.Broader) is Descriptor now ? $"Now under {now.Name}" : $"No longer under {tree.Find(before.Broader)?.Name}");
+            }
+        }
+
+        bool isAdded = before is null;
+        string? mark = isAdded ? "Added" : changes.Count > 0 ? string.Join(", ", changes) : null;
+        if (mark is not null && Trial(descriptor, isAdded) is string trial)
+        {
+            mark = $"{mark}, {trial}";
         }
 
         return new DescriptorLine
@@ -519,8 +554,10 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             Name = descriptor.Name,
             Definition = descriptor.Definition,
             OldDefinition = before is null || before.Definition == descriptor.Definition ? null : before.Definition,
-            Change = before is null ? DescriptorChange.Added : changes.Count > 0 ? DescriptorChange.Changed : DescriptorChange.None,
-            Mark = before is null ? "Added" : changes.Count > 0 ? string.Join(", ", changes) : null,
+            Broader = after.Find(descriptor.Broader) is Descriptor broader ? $"Under {broader.Name}" : null,
+            Change = isAdded ? DescriptorChange.Added : changes.Count > 0 ? DescriptorChange.Changed : DescriptorChange.None,
+            Mark = mark,
+            LeaveOutCommand = proposed.Count == 0 ? null : Leaving(descriptor, isAdded),
             Score = listedScores.GetValueOrDefault(descriptor.Id),
             IsSetByHand = listedSet.Contains(descriptor.Id),
             IsLocked = descriptors.Locked.Contains(descriptor.Id),
@@ -538,6 +575,7 @@ internal sealed partial class DescriptorScreen : ObservableObject, IDescriptorSc
             Definition = descriptor.Definition,
             Change = DescriptorChange.Removed,
             Mark = into is null ? "Removed" : $"Merged into {into.Name}",
+            LeaveOutCommand = Leaving(descriptor, false),
             Score = listedScores.GetValueOrDefault(descriptor.Id),
             IsSetByHand = listedSet.Contains(descriptor.Id),
             EditCommand = new RelayCommand(() => { }, () => false),

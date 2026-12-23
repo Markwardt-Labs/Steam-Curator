@@ -64,7 +64,9 @@ calls and the bindable state the user answers through. `IUiDispatcher` moves tho
    well as after a change to the wishlist, ignored games or an appraisal.
 
 `IDescriptorService` holds the descriptors of the account in use and describes games, over `IDescriptorStore`,
-`IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. `IDescriptorScreen`
+`IDossierReader` and `IDescriberAi`, telling the library and recommendations as games are described. It asks for
+changes to the tree through `ITreeStudy`, told of the user's games by what the library view model puts together with
+`ITreeEvidenceBuilder`, and returns them as a `TreeProposal`, its `Proposing` saying how far that has got. `IDescriptorScreen`
 is the state of the `Taste` screen, listing the tree as `IDescriptorLine`s and editing one through an `IDescriptorForm`.
 `INotePreference` scores what the notes say and what was set by hand, and `IDescriptorSections` splits a filter's descriptors by it into three
 `IDescriptorSection`s,
