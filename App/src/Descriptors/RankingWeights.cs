@@ -39,6 +39,21 @@ internal sealed record RankingWeights
     /// <summary>Gets how much of the overall taste is what appraised games like it were thought of, the rest being what the notes say.</summary>
     public double NeighborShare { get; init; } = 0.3;
 
+    /// <summary>Gets how many times over a descriptor the group wants more of raises a game that has it in full.</summary>
+    public double FavorWeight { get; init; } = 2.5;
+
+    /// <summary>Gets the most the descriptors the group wants more of raise a game, many times over.</summary>
+    public double FavorLimit { get; init; } = 6;
+
+    /// <summary>Gets what a game for adults only keeps of its score where no seed is one.</summary>
+    public double AdultShare { get; init; } = 0.15;
+
+    /// <summary>Gets what a game built on sexual content keeps of its score where no seed has any.</summary>
+    public double SexualShare { get; init; } = 0.5;
+
+    /// <summary>Gets the most a game loses for being built on things no seed has at all.</summary>
+    public double ForeignShare { get; init; } = 0.3;
+
     /// <summary>Gets how many times over a descriptor set to the most by hand raises a game that has it in full.</summary>
     public double SetWeight { get; init; } = 4;
 

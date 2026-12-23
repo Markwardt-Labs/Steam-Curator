@@ -13,7 +13,7 @@ internal interface IRecommendationSeeds : INotifyPropertyChanged
     IRecommendationFilters Filters { get; }
 
     /// <summary>Gets the games that are never drawn from.</summary>
-    IGamePicker Removed { get; }
+    IPicker<NamedGame> Removed { get; }
 
     /// <summary>Gets how many filters are chosen, of every group and of all of them together.</summary>
     int ChosenCount { get; }
@@ -66,7 +66,7 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
     public RecommendationSeeds(IRecommendationHost host)
     {
         this.host = host;
-        Removed = new GamePicker(host, Remove, Change);
+        Removed = new Picker<NamedGame>("Find A Game", host.FindNamed, x => x.AppId, x => x.Name, Remove, Change);
         Filters.Changed += Change;
         AddGroupCommand = new RelayCommand(AddGroup);
         ZeroCommand = new RelayCommand(Zero, () => Groups.Any(x => x.Draws > 0));
@@ -84,7 +84,7 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
     public IRecommendationFilters Filters { get; } = new RecommendationFilters();
 
     /// <inheritdoc />
-    public IGamePicker Removed { get; }
+    public IPicker<NamedGame> Removed { get; }
 
     /// <inheritdoc />
     public int ChosenCount => Filters.ChosenCount + Groups.Sum(x => x.Filters.ChosenCount);
@@ -109,9 +109,10 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
     public void SetDescriptors(IReadOnlyList<StoreTag> descriptors)
     {
         this.descriptors = descriptors;
-        foreach (IRecommendationFilters filters in AllFilters())
+        Filters.Descriptors.SetTags(descriptors);
+        foreach (ISeedGroup group in Groups)
         {
-            filters.Descriptors.SetTags(descriptors);
+            group.SetDescriptors(descriptors);
         }
     }
 
@@ -145,6 +146,8 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
                 Number = i + 1,
                 Added = x.Added.Picked.Select(y => entry(y.AppId)).ToList(),
                 Draws = x.Draws,
+                Favored = x.Favored.Picked.Select(y => y.Id).Where(y => descriptors.Any(z => z.Id == y)).ToList(),
+                Rejected = x.Rejected.Picked.Select(y => entry(y.AppId)).ToList(),
                 Filter = GameFilter.From(Filters, x.Filters)
             }).ToList(),
             Removed = Removed.Picked.Select(x => x.AppId).ToHashSet()
@@ -180,7 +183,7 @@ internal sealed partial class RecommendationSeeds : ObservableObject, IRecommend
     {
         SeedGroup group = new(host, Add, Change, RemoveGroup);
         group.Filters.Tags.SetTags(tags);
-        group.Filters.Descriptors.SetTags(descriptors);
+        group.SetDescriptors(descriptors);
         group.Filters.DescriptorSections.Rank(scores);
         return group;
     }

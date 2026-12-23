@@ -2,8 +2,9 @@ namespace Markwardt.SteamCurator;
 
 /// <summary>
 /// Keeps the games the store called similar to a game, in the database of the account in use, so that a search for
-/// recommendations does not ask for them again for a few days. It is only a copy, so its failures cost no more than the
-/// requests it saves.
+/// recommendations does not ask for them again for a few days. The results of searches by tags are kept the same way, under
+/// an app id of zero and told apart by their narrowing. It is only a copy, so its failures cost no more than the requests it
+/// saves.
 /// </summary>
 internal interface ISimilarCache
 {

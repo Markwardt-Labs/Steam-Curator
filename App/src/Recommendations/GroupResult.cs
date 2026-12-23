@@ -15,6 +15,15 @@ internal sealed record GroupResult
     /// <summary>Gets the store tags of each seed.</summary>
     public IReadOnlyList<IReadOnlyList<int>> SeedTags { get; init; } = [];
 
+    /// <summary>Gets the traits of each seed.</summary>
+    public IReadOnlyList<GameTraits> SeedTraits { get; init; } = [];
+
+    /// <summary>Gets the descriptors the user wants more of.</summary>
+    public IReadOnlyList<int> Favored { get; init; } = [];
+
+    /// <summary>Gets the games the suggestions are to be less like.</summary>
+    public IReadOnlyList<RejectedGame> Rejected { get; init; } = [];
+
     /// <summary>Gets what the group's suggestions are filtered by.</summary>
     public GameFilter Filter { get; init; } = new();
 }

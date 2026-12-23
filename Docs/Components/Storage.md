@@ -13,7 +13,7 @@ its own file, since signing out deletes it and nothing else.
 | Store tag names, whole | With the lists | When the account is opened |
 | When all of it was last read from Steam | After a refresh without a failure | When the account is opened |
 | What cards show, a row each | When the store answers | When a card is first shown |
-| The games similar to a game, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
+| The games similar to a game, and those a search by tags found, a row each, in a table made when it is first used | When the store answers | When recommendations are searched |
 | The sizes games take to install, a row each, in a table made when it is first used | When Steam answers | When a card is shown |
 | Pictures, as downloaded | When downloaded | Before downloading |
 | The descriptor tree, up to 20 earlier ones to undo to, the locked descriptors, the scores set by hand and the describing settings, each whole as JSON | When changed | When the account is opened |

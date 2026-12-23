@@ -84,6 +84,11 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
     private CancellationTokenSource search = new();
     private int seen;
 
+    // The groups and the seed the suggestions were found by, which a game can then be rejected from.
+    private IReadOnlyList<ISeedGroup> runGroups = [];
+    private string runSeed = string.Empty;
+    private readonly IRelayCommand<IGameEntry> lessCommand;
+
     /// <summary>Initializes a new instance of the <see cref="Recommendations"/> class.</summary>
     /// <param name="host">The library the screen is part of.</param>
     /// <param name="recommender">Finds the suggestions.</param>
@@ -104,12 +109,21 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         UpdateOrderCommand = new AsyncRelayCommand(UpdateOrder);
         Seeds = new RecommendationSeeds(host);
         SavedSeeds = new NamedSettings<SeedSetup>(new SeedKeeper(Seeds, seedStore));
+        lessCommand = new RelayCommand<IGameEntry>(LessLike, CanLessLike);
         Seeds.Changed += () =>
         {
             IsStale = HasSearched;
             SavedSeeds.Reconsider();
+            lessCommand.NotifyCanExecuteChanged();
         };
-        Page = new CardPage(store, images, cache, sizes);
+        SavedSeeds.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(INamedSettings.Name))
+            {
+                lessCommand.NotifyCanExecuteChanged();
+            }
+        };
+        Page = new CardPage(store, images, cache, sizes) { LessCommand = lessCommand };
         Page.Rows.Refitted += () => Show(false);
         Page.Rows.EndReached += More;
         FindCommand = new AsyncRelayCommand(Find, () => host.CanRecommend);
@@ -235,6 +249,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
         try
         {
             IReadOnlyList<IGameEntry> appraised = await host.GetAppraised(cancellation);
+            runGroups = Seeds.Groups;
+            runSeed = SavedSeeds.Name;
             Progress<string> progress = new(stage =>
             {
                 if (!cancellation.IsCancellationRequested && IsSearching)
@@ -250,6 +266,7 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
             cancellation.ThrowIfCancellationRequested();
             last = result;
             shownOrder = Foremost(ranked);
+            lessCommand.NotifyCanExecuteChanged();
             ErrorMessage = result.Problem;
             if (result.Seeds.Count == 0)
             {
@@ -271,7 +288,8 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
                 // With nothing to wait for, the games that could not be described are known to go last.
                 if (!cancellation.IsCancellationRequested && !IsWaiting(result))
                 {
-                    ranked = await Arrange(result, true, cancellation);
+                    // Not the result as it was found, as games may have been rejected since.
+                    ranked = await Arrange(last!, true, cancellation);
                     cancellation.ThrowIfCancellationRequested();
                     shownOrder = Foremost(ranked);
                     seen = 0;
@@ -295,6 +313,72 @@ internal sealed partial class Recommendations : ObservableObject, IRecommendatio
 
         IsSearching = false;
         Status = string.Empty;
+    }
+
+    // Only while the seed the suggestions were found by is the one in hand, and still has the group.
+    private bool CanLessLike(IGameEntry? entry)
+        => entry is not null && last is not null && SavedSeeds.Name == runSeed
+            && ranked.FirstOrDefault(x => x.Game.AppId == entry.AppId) is Recommendation found && Seeds.Groups.Contains(runGroups[found.Group]);
+
+    // Takes the game off the screen at once, and offers the order that being less like it gives.
+    private void LessLike(IGameEntry? entry)
+    {
+        if (!CanLessLike(entry) || last is null)
+        {
+            return;
+        }
+
+        uint appId = entry!.AppId;
+        Recommendation rejected = ranked.First(x => x.Game.AppId == appId);
+        runGroups[rejected.Group].Reject(new NamedGame { AppId = appId, Name = entry.Name });
+        SavedSeeds.Reconsider();
+        last = last with
+        {
+            Groups = last.Groups
+                .Select((x, i) => i == rejected.Group ? x with { Rejected = [.. x.Rejected, new RejectedGame(appId, rejected.Game.TagIds)] } : x)
+                .ToList()
+        };
+
+        int place = ranked.TakeWhile(x => x.Game.AppId != appId).Count();
+        seen -= place < seen ? 1 : 0;
+        ranked = ranked.Where(x => x.Game.AppId != appId).ToList();
+        newOrder = newOrder.Where(x => x.Game.AppId != appId).ToList();
+        shownOrder = Foremost(ranked);
+        if (ranked.Count == 0)
+        {
+            Page.Reset();
+            Message = "No similar games pass these filters.";
+        }
+        else
+        {
+            Show(false);
+        }
+
+        isArrangeAsked = true;
+        _ = DescribeRejected(appId, search.Token);
+    }
+
+    // It must be described to say what sets it apart, which a suggestion past the first few hundred may not have been.
+    private async Task DescribeRejected(uint appId, CancellationToken cancellation = default)
+    {
+        wanted = [.. wanted.Append(appId).Distinct()];
+        try
+        {
+            await descriptors.Want([appId], QueuePriority.Results, cancellation);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ErrorMessage = $"The games could not be set to be described. {exception.Message}";
+        }
+
+        if (!cancellation.IsCancellationRequested)
+        {
+            Follow();
+        }
     }
 
     private async Task<IReadOnlyList<Recommendation>> Arrange(RecommendationResult result, bool isSettled, CancellationToken cancellation = default)

@@ -12,7 +12,7 @@
       </StackPanel>
     </Expander.Header>
     <StackPanel Spacing="8">
-      <app:GamePickerView x:Name="Added" DataContext="{Binding Added}" />
+      <app:PickerView x:Name="Added" DataContext="{Binding Added}" />
 
       <Grid ColumnDefinitions="*,Auto,34,Auto">
         <TextBlock Text="Drawn" FontSize="12" VerticalAlignment="Center" />
@@ -20,6 +20,26 @@
         <TextBlock Name="DrawText" Grid.Column="2" Text="{Binding Draws}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
         <Button Name="MoreButton" Grid.Column="3" Classes="chip" Content="+" Command="{Binding MoreCommand}" AutomationProperties.Name="Draw more" />
       </Grid>
+
+      <Expander Name="FavoredSection" Classes="filter" IsVisible="{Binding HasDescriptors}">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="MORE OF" />
+            <TextBlock Classes="summary" Text="{Binding Favored.Items.Count, StringFormat='{}{0} Chosen'}" IsVisible="{Binding Favored.HasItems}" />
+          </StackPanel>
+        </Expander.Header>
+        <app:PickerView x:Name="Favored" DataContext="{Binding Favored}" />
+      </Expander>
+
+      <Expander Name="RejectedSection" Classes="filter">
+        <Expander.Header>
+          <StackPanel Margin="0,4">
+            <TextBlock Classes="label" Text="LESS LIKE" />
+            <TextBlock Classes="summary" Text="{Binding Rejected.Items.Count, StringFormat='{}{0} Chosen'}" IsVisible="{Binding Rejected.HasItems}" />
+          </StackPanel>
+        </Expander.Header>
+        <app:PickerView x:Name="Rejected" DataContext="{Binding Rejected}" />
+      </Expander>
 
       <Expander Name="GroupFilterSection" Classes="filter">
         <Expander.Header>

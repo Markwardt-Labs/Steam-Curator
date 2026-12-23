@@ -35,9 +35,9 @@ the games they are `IFilterChoices`. The views, the named sets of
 them, are an `INamedSettings`, which an `ISettingsKeeper` tells what a set holds, asking its questions as an `IViewPrompt`.
 The seeds of recommendations are another, through `ISeedStore` as views are through `IViewStore`.
 
-`IRecommendationSeeds` is the seed as edited: `ISeedGroup`s, each with an `IGamePicker` of added games (`ISeedGame`s,
-found through `ISeedMatch`es), a draw count and `IRecommendationFilters`, plus the global filters and the games never
-drawn. It hands them to the recommender as a `RecommendationPlan` of `GroupPlan`s, each with its `GameFilter`.
+`IRecommendationSeeds` is the seed as edited: `ISeedGroup`s, each with a draw count, `IRecommendationFilters` and an
+`IPicker` each of added games, descriptors to want more of and games to be less like (`IPickedItem`s, found through
+`IPickerMatch`es), plus the global filters and the games never drawn. It hands them to the recommender as a `RecommendationPlan` of `GroupPlan`s, each with its `GameFilter`.
 
 `IGameDetails` is the state of an information screen, including which of its two tabs is shown, with an `IMediaGallery`
 for its videos and screenshots, an `IDescription` for its formatted description and an `IGameReviews` for its users'

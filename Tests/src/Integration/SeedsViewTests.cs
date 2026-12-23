@@ -80,7 +80,7 @@ public sealed class SeedsViewTests
     {
         OpenRecommendations();
         SeedGroupView group = Open(Groups()[1]);
-        GamePickerView picker = group.FindControl<GamePickerView>("Added")!;
+        PickerView picker = group.FindControl<PickerView>("Added")!;
         TextBox search = picker.FindControl<TextBox>("SearchBox")!;
         ItemsControl matches = picker.FindControl<ItemsControl>("MatchList")!;
         ItemsControl chosen = picker.FindControl<ItemsControl>("ChosenList")!;
@@ -144,7 +144,7 @@ public sealed class SeedsViewTests
     {
         OpenRecommendations();
         SeedGroupView group = Open(Groups()[0]);
-        group.FindControl<GamePickerView>("Added")!.FindControl<TextBox>("SearchBox")!.Text = "beta";
+        group.FindControl<PickerView>("Added")!.FindControl<TextBox>("SearchBox")!.Text = "beta";
         Dispatcher.UIThread.RunJobs();
         Click(Named<Button>(group, "AddButton").Single());
         TextBlock stale = Lists().FindControl<RecommendationsView>("RecommendationsPage")!.FindControl<TextBlock>("StaleText")!;

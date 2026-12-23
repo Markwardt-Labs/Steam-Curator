@@ -131,13 +131,76 @@ public sealed class DescriptorRankerTests
         IReadOnlyDictionary<uint, double> scores = ranker.Score(new()
         {
             Tree = tree,
-            Descriptions = new[] { Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core)) }.ToDictionary(x => x.AppId),
+            Descriptions = new[]
+            {
+                Game(1, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)),
+                Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)),
+                Game(11, (1, DescriptorLevel.Core))
+            }.ToDictionary(x => x.AppId),
             Seeds = [1],
             SetScores = new Dictionary<int, int> { [2] = -100 },
             Candidates = [new(10, 1, 1), new(11, 1, 1)]
         });
 
         Assert.InRange(scores[11] / scores[10], 3, 6);
+    }
+
+    [Fact]
+    public void GamesWithWhatTheGroupWantsMoreOfAreRaisedAndOthersAreNotLowered()
+    {
+        GameDescription[] games = [Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core), (3, DescriptorLevel.Prominent)), Game(11, (1, DescriptorLevel.Core))];
+        RankingInput input = Input(games, [1], new(10, 1, 1), new(11, 1, 1));
+
+        IReadOnlyDictionary<uint, double> without = ranker.Score(input);
+        IReadOnlyDictionary<uint, double> with = ranker.Score(input with { Favored = [3] });
+
+        Assert.InRange(with[10] / without[10], 1.8, 2.2);
+        Assert.Equal(without[11], with[11], 6);
+    }
+
+    [Fact]
+    public void AGameForAdultsOnlyIsPlacedFarDownUnlessSuchGamesAreWelcome()
+    {
+        RankingInput input = Input(
+            [Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core))],
+            [1],
+            new(10, 1, 1) { IsAdult = true },
+            new(11, 1, 1));
+
+        IReadOnlyDictionary<uint, double> unwelcome = ranker.Score(input);
+        IReadOnlyDictionary<uint, double> welcome = ranker.Score(input with { IsAdultWelcome = true });
+
+        Assert.InRange(unwelcome[10] / unwelcome[11], 0.1, 0.2);
+        Assert.Equal(welcome[11], welcome[10], 6);
+    }
+
+    [Fact]
+    public void AGameBuiltOnWhatNoSeedHasIsLowered()
+    {
+        IReadOnlyDictionary<uint, double> scores = ranker.Score(Input(
+            [Game(1, (1, DescriptorLevel.Core)), Game(10, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core))],
+            [1],
+            new(10, 1, 1),
+            new(11, 1, 1)));
+
+        Assert.InRange(scores[10] / scores[11], 0.5, 0.95);
+    }
+
+    [Fact]
+    public void GamesWithWhatSetsARejectedGameApartAreLowered()
+    {
+        GameDescription[] games =
+        [
+            Game(1, (1, DescriptorLevel.Core)), Game(2, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core)),
+            Game(10, (1, DescriptorLevel.Core), (3, DescriptorLevel.Core)), Game(11, (1, DescriptorLevel.Core), (2, DescriptorLevel.Core))
+        ];
+        RankingInput input = Input(games, [1], new(10, 1, 1), new(11, 1, 1));
+
+        IReadOnlyDictionary<uint, double> without = ranker.Score(input);
+        IReadOnlyDictionary<uint, double> with = ranker.Score(input with { Rejected = [2] });
+
+        Assert.Equal(without[10], with[10], 6);
+        Assert.True(with[11] < without[11] / 2);
     }
 
     [Fact]
@@ -216,6 +279,9 @@ public sealed class DescriptorRankerTests
             Notes = notes,
             Candidates = candidates.Select(x => new RankingCandidate(x.AppId, 1, 1)).ToList()
         });
+
+    private RankingInput Input(GameDescription[] described, uint[] seeds, params RankingCandidate[] candidates)
+        => new() { Tree = tree, Descriptions = described.ToDictionary(x => x.AppId), Seeds = seeds, Candidates = candidates };
 
     // Two games alike but for which of the first two descriptors they have.
     private IReadOnlyDictionary<uint, double> Noted(Dictionary<uint, Appraisal> appraisals, params GameNote[] notes)

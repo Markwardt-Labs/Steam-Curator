@@ -1,14 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Markwardt.SteamCurator"
-             x:Class="Markwardt.SteamCurator.GamePickerView"
+             x:Class="Markwardt.SteamCurator.PickerView"
              x:ClassModifier="internal"
-             x:DataType="app:IGamePicker">
+             x:DataType="app:IPicker">
   <StackPanel Spacing="4">
-    <TextBox Name="SearchBox" Classes="filter" AutomationProperties.Name="Find a game" PlaceholderText="Find A Game" Text="{Binding Search}" />
+    <TextBox Name="SearchBox" Classes="filter" AutomationProperties.Name="{Binding Placeholder}" PlaceholderText="{Binding Placeholder}" Text="{Binding Search}" />
     <ItemsControl Name="MatchList" ItemsSource="{Binding Matches}">
       <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="app:ISeedMatch">
+        <DataTemplate x:DataType="app:IPickerMatch">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,1">
             <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
             <Button Name="AddButton" Grid.Column="1" Classes="chip" Classes.active="{Binding IsChosen}" Content="Add" Command="{Binding ChooseCommand}" />
@@ -16,9 +16,9 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <ItemsControl Name="ChosenList" ItemsSource="{Binding Games}" IsVisible="{Binding HasGames}">
+    <ItemsControl Name="ChosenList" ItemsSource="{Binding Items}" IsVisible="{Binding HasItems}">
       <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="app:ISeedGame">
+        <DataTemplate x:DataType="app:IPickedItem">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,1">
             <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
             <Button Name="ForgetButton" Grid.Column="1" Classes="chip" Content="✕" Command="{Binding ForgetCommand}" AutomationProperties.Name="Take it back out" />

@@ -39,3 +39,17 @@ internal interface IRecommendationHost
     /// <returns>The entry.</returns>
     IGameEntry Entry(uint appId);
 }
+
+/// <summary>Extensions of <see cref="IRecommendationHost"/>.</summary>
+internal static class RecommendationHostExtensions
+{
+    extension(IRecommendationHost host)
+    {
+        /// <summary>Finds games as <see cref="IRecommendationHost.FindGames"/> does, as a seed keeps them.</summary>
+        /// <param name="term">Text a name contains, in any case.</param>
+        /// <param name="limit">The most games to give.</param>
+        /// <returns>The games.</returns>
+        public IReadOnlyList<NamedGame> FindNamed(string term, int limit)
+            => host.FindGames(term, limit).Select(x => new NamedGame { AppId = x.AppId, Name = x.Name }).ToList();
+    }
+}

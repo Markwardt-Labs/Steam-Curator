@@ -77,6 +77,8 @@
                     </MenuItem.Icon>
                   </MenuItem>
                   <Separator />
+                  <MenuItem Name="LessItem" Header="Less Like This" Command="{Binding LessCommand}" CommandParameter="{Binding Entry}"
+                            IsVisible="{Binding LessCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <MenuItem Header="Dismiss" Command="{Binding Entry.ToggleDismissCommand}">
                     <MenuItem.Icon>
                       <TextBlock Text="✓" IsVisible="{Binding Entry.IsOnlyDismissed}" />

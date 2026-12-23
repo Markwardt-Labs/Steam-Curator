@@ -23,7 +23,7 @@ internal sealed class ReviewReception : IReviewReception
     private readonly int ratedReviews = 10;
 
     // How much a perfect reception raises a score, as a share of it. Games between the percentage above and a perfect one are raised in proportion.
-    private readonly double receptionBonusShare = 0.6;
+    private readonly double receptionBonusShare = 0.2;
 
     // A game's percentage is first drawn toward a neutral one, as if it had this many more reviews at this percentage, so that a few
     // reviews say little and none say nothing.

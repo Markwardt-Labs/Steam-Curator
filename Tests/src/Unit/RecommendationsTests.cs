@@ -262,9 +262,9 @@ public sealed class RecommendationsTests
     public async Task OnlyAddedGamesAreNamedAsWhatASuggestionIsSimilarTo()
     {
         await Open();
-        IGamePicker added = recommendations.Seeds.Groups[0].Added;
+        IPicker<NamedGame> added = recommendations.Seeds.Groups[0].Added;
         added.Search = "owned";
-        ISeedMatch match = Assert.Single(added.Matches);
+        IPickerMatch match = Assert.Single(added.Matches);
         Assert.Equal("Owned one", match.Name);
 
         match.ChooseCommand.Execute(null);
@@ -305,7 +305,7 @@ public sealed class RecommendationsTests
         Assert.Equal("No group has a game to go by.", recommendations.Message);
         test.Store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
 
-        recommendations.Seeds.Removed.Games.Single().ForgetCommand.Execute(null);
+        recommendations.Seeds.Removed.Items.Single().ForgetCommand.Execute(null);
         await recommendations.FindCommand.ExecuteAsync(null);
 
         Assert.NotEmpty(recommendations.Page.Cards);
@@ -329,7 +329,7 @@ public sealed class RecommendationsTests
     {
         await Open();
 
-        IGamePicker added = recommendations.Seeds.Groups[0].Added;
+        IPicker<NamedGame> added = recommendations.Seeds.Groups[0].Added;
         added.Search = "OWNED";
         Assert.Equal(["Owned one"], added.Matches.Select(x => x.Name));
 
@@ -583,7 +583,42 @@ public sealed class RecommendationsTests
         Assert.False(recommendations.CanUpdateOrder);
     }
 
-    private void Add(IGamePicker picker, string term)
+    [Fact]
+    public async Task LessLikeThisTakesAGameOffAtOnceAndIsKeptByItsGroup()
+    {
+        test.Similar[1] = [100, 101, 102];
+        test.Similar[4] = [200];
+        await Open();
+        Add(recommendations.Seeds.Groups[0].Added, "owned");
+        Add(recommendations.Seeds.Groups[1].Added, "seed");
+        await recommendations.FindCommand.ExecuteAsync(null);
+        IGameCard second = recommendations.Page.Cards[1];
+        Assert.Equal(100u, second.Entry.AppId);
+
+        second.LessCommand!.Execute(second.Entry);
+
+        Assert.Equal([200u, 101, 102], recommendations.Page.Cards.Select(x => x.Entry.AppId));
+        Assert.Equal([100u], recommendations.Seeds.Groups[1].Rejected.Picked.Select(x => x.AppId));
+        Assert.False(recommendations.Seeds.Groups[0].Rejected.HasItems);
+        Assert.True(recommendations.SavedSeeds.IsChanged);
+        Assert.False(recommendations.IsStale);
+    }
+
+    [Fact]
+    public async Task LessLikeThisIsNotOfferedOnceTheGroupThatFoundTheGameIsGone()
+    {
+        await Open();
+        Add(recommendations.Seeds.Groups[0].Added, "seed");
+        await recommendations.FindCommand.ExecuteAsync(null);
+        IGameCard first = recommendations.Page.Cards[0];
+        Assert.True(first.LessCommand!.CanExecute(first.Entry));
+
+        recommendations.Seeds.Groups[0].RemoveCommand.Execute(null);
+
+        Assert.False(first.LessCommand.CanExecute(first.Entry));
+    }
+
+    private void Add(IPicker<NamedGame> picker, string term)
     {
         picker.Search = term;
         picker.Matches[0].ChooseCommand.Execute(null);

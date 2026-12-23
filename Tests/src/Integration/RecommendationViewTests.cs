@@ -31,6 +31,45 @@ public sealed class RecommendationViewTests
     }
 
     [AvaloniaFact]
+    public void ASuggestionsMenuHasSuggestionsBeLessLikeIt()
+    {
+        test.Appraisals[1] = Appraisal.Love;
+        window.Show();
+        ((IMainViewModel)window.DataContext!).SignInCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        library.ShowCommand.Execute(GameList.Recommended);
+        Dispatcher.UIThread.RunJobs();
+        library.Recommendations.FindCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        CardPageView grid = Lists().GetVisualDescendants().OfType<CardPageView>().Single(x => x.IsEffectivelyVisible);
+        Border card = grid.GetVisualDescendants().OfType<Border>().First(x => x.Name == "Card");
+        uint appId = ((IGameCard)card.DataContext!).Entry.AppId;
+        int count = library.Recommendations.Page.Cards.Count;
+
+        Point corner = card.TranslatePoint(new(20, 20), window)!.Value;
+        window.MouseDown(corner, MouseButton.Right);
+        window.MouseUp(corner, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(card.ContextFlyout);
+        MenuItem less = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Less Like This"));
+        Assert.True(less.IsVisible);
+        Assert.True(less.IsEffectivelyEnabled);
+        less.Command!.Execute(less.CommandParameter);
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(count - 1, library.Recommendations.Page.Cards.Count);
+        Assert.DoesNotContain(library.Recommendations.Page.Cards, x => x.Entry.AppId == appId);
+        SeedGroupView group = Lists().GetVisualDescendants().OfType<SeedGroupView>().First();
+        group.FindControl<Expander>("GroupSection")!.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("5 Drawn, 1 Less Like", group.FindControl<TextBlock>("GroupSummary")!.Text);
+        Assert.True(group.FindControl<Expander>("RejectedSection")!.IsEffectivelyVisible);
+        Assert.False(group.FindControl<Expander>("FavoredSection")!.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void AGameIsAppraisedFromItsCardAndThenRecommendationsAreShownAsAGrid()
     {
         window.Show();
@@ -44,6 +83,7 @@ public sealed class RecommendationViewTests
         Dispatcher.UIThread.RunJobs();
         MenuFlyout menu = Assert.IsType<MenuFlyout>(owned.ContextFlyout);
         Assert.True(menu.IsOpen);
+        Assert.False(menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Less Like This")).IsVisible);
         MenuItem appraise = menu.Items.OfType<MenuItem>().Single(x => Equals(x.Header, "Appraise"));
         appraise.Command!.Execute(appraise.CommandParameter);
         menu.Hide();

@@ -29,7 +29,13 @@ internal sealed record SeedSetup
 
         return JsonSerializer.Serialize(this with
         {
-            Groups = Groups.Select(x => x with { Added = Sorted(x.Added), Filters = x.Filters.Normalize() }).ToList(),
+            Groups = Groups.Select(x => x with
+            {
+                Added = Sorted(x.Added),
+                Favored = x.Favored.Select(y => y with { Name = string.Empty }).OrderBy(y => y.Id).ToList(),
+                Rejected = Sorted(x.Rejected),
+                Filters = x.Filters.Normalize()
+            }).ToList(),
             Filters = Filters.Normalize(),
             Removed = Sorted(Removed)
         });

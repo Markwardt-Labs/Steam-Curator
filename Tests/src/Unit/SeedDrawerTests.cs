@@ -159,6 +159,23 @@ public sealed class SeedDrawerTests
     }
 
     [Fact]
+    public void AGroupWithoutAddedGamesBeginsWithOneHavingWhatItWantsMoreOf()
+    {
+        closeness.Setup(x => x.Has(It.Is<IGameEntry>(y => y.AppId == 3), It.IsAny<IReadOnlyList<int>>())).Returns(1);
+
+        Assert.Equal([3u], Ids(Draw(Games(1, 2, 3), [new() { Draws = 1, Favored = [5] }])[0]));
+    }
+
+    [Fact]
+    public void AGroupDrawsNoneOfTheGamesItIsToBeLessLike()
+    {
+        Alike(10, 1);
+        Alike(10, 2);
+
+        Assert.Equal([2u, 10u], Ids(Draw(Games(1, 2), [new() { Added = [.. Games(10)], Draws = 5, Rejected = [.. Games(1)] }])[0]));
+    }
+
+    [Fact]
     public void DifferentGamesAreDrawnEachTime()
     {
         SeedDrawer unsettled = new(new Random(1));

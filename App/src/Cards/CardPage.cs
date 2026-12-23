@@ -28,6 +28,9 @@ internal interface ICardPage : INotifyPropertyChanged
     /// </summary>
     bool IsDetailed { get; set; }
 
+    /// <summary>Gets or sets the command the cards offer to have suggestions be less like a game, or null for none.</summary>
+    IRelayCommand? LessCommand { get; set; }
+
     /// <summary>Gets why descriptions and pictures could not be read, or null.</summary>
     string? ErrorMessage { get; }
 
@@ -120,6 +123,9 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
     public partial string? ErrorMessage { get; private set; }
 
     /// <inheritdoc />
+    public IRelayCommand? LessCommand { get; set; }
+
+    /// <inheritdoc />
     public Task Loading { get; private set; } = Task.CompletedTask;
 
     /// <inheritdoc />
@@ -135,6 +141,11 @@ internal sealed partial class CardPage : ObservableObject, ICardPage
                 ? card
                 : new GameCard(x.Entry, x.Note, images, !IsDetailed))
             .ToList();
+        foreach (IGameCard card in wanted)
+        {
+            card.LessCommand = LessCommand;
+        }
+
         List<IGameCard> removed = Cards.Except(wanted).ToList();
         List<IGameCard> added = wanted.Except(Cards).ToList();
         if (isReplaced)

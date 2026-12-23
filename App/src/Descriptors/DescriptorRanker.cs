@@ -22,6 +22,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
     private readonly TagLikeness likeness = new();
     private readonly NotePreference opinions = new();
     private readonly DescriptorMeasure measure = new();
+    private readonly LessLikeness lessLikeness = new();
 
     // How many of the appraised games most like a game speak for it, how many it takes to speak at all, and how much one must
     // be alike before what is said counts in full.
@@ -58,6 +59,12 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             x => x,
             x => rarity.GetValueOrDefault(x, common) * Math.Pow(seeds.Average(seed => Math.Min(1, seed.GetValueOrDefault(x))), weights.SharedPower));
         Dictionary<int, double> required = Required(seeds);
+        List<int> favored = input.Favored.Where(known.ContainsKey).Distinct().ToList();
+        List<Dictionary<int, double>> rejected = input.Rejected
+            .Select(x => measure.Contents(measure.Has(input.Descriptions.GetValueOrDefault(x), known), known))
+            .Where(x => x.Count > 0)
+            .ToList();
+        Func<IReadOnlyDictionary<int, double>, double> less = lessLikeness.Against(rejected, seeds, rarity);
 
         List<(RankingCandidate Candidate, Dictionary<int, double> Has, double Shared, double Nearest)> described = [];
         foreach (RankingCandidate candidate in input.Candidates.DistinctBy(x => x.AppId))
@@ -69,7 +76,7 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
             }
         }
 
-        if (described.Count == 0 || (seeds.Count == 0 && noted.Count == 0 && set.Count == 0))
+        if (described.Count == 0 || (seeds.Count == 0 && noted.Count == 0 && set.Count == 0 && favored.Count == 0 && rejected.Count == 0))
         {
             return new Dictionary<uint, double>();
         }
@@ -79,19 +86,45 @@ internal sealed class DescriptorRanker(RankingWeights weights) : IDescriptorRank
         double mostShared = Math.Max(described.Max(x => x.Shared), double.Epsilon);
         double mostNearest = Math.Max(described.Max(x => x.Nearest), double.Epsilon);
         double mostMerit = Math.Max(input.Candidates.Max(x => x.Merit), double.Epsilon);
+
+        // All that any seed has, to whatever degree, and what the group asks for. Nothing is new while no seed has been described.
+        HashSet<int> familiar = [.. input.Seeds.SelectMany(x => measure.Has(input.Descriptions.GetValueOrDefault(x), known).Keys)];
+        bool isSeedKnown = familiar.Count > 0;
+        familiar.UnionWith(favored);
+        bool isAdultWelcome = input.IsAdultWelcome || favored.Any(x => known[x].IsSexual);
+        bool isSexualWelcome = isAdultWelcome || familiar.Any(x => known[x].IsSexual);
         return described.Zip(alike).ToDictionary(
             x => x.First.Candidate.AppId,
             x =>
             {
                 (RankingCandidate candidate, Dictionary<int, double> has, double covered, double nearest) = x.First;
                 double match = seeds.Count == 0 ? 1 : ((1 - weights.NearestShare) * covered / mostShared) + (weights.NearestShare * nearest / mostNearest);
-                return candidate.Reception * (floor + Math.Pow(match, weights.MatchPower)) * Gate(required, has, rarity, seeds.Count)
+                double unwanted = less(measure.Contents(has, known)) * (candidate.IsAdult && !isAdultWelcome ? weights.AdultShare : 1);
+                if (isSeedKnown)
+                {
+                    unwanted *= Unfamiliar(familiar, isSexualWelcome, has, known, rarity);
+                }
+
+                return candidate.Reception * unwanted * Favor(favored, has) * (floor + Math.Pow(match, weights.MatchPower)) * Gate(required, has, rarity, seeds.Count)
                     * (1 + (weights.MeritShare * candidate.Merit / mostMerit))
                     * (1 + (weights.TagShare * (x.Second - 0.5)))
                     * Math.Pow(weights.TasteLimit, taste.GetValueOrDefault(candidate.AppId) / furthestTaste)
                     * SetByHand(set, has);
             });
     }
+
+    // What a game keeps of its score for being built on what no seed has at all, above all where that is sexual content.
+    private double Unfamiliar(HashSet<int> familiar, bool isSexualWelcome, Dictionary<int, double> has, Dictionary<int, Descriptor> known, Dictionary<int, double> rarity)
+    {
+        List<int> core = has.Where(x => x.Value >= 1 && known[x.Key].Kind == DescriptorKind.Content).Select(x => x.Key).ToList();
+        double whole = core.Sum(x => rarity.GetValueOrDefault(x, common));
+        double foreign = whole <= 0 ? 0 : core.Where(x => !familiar.Contains(x)).Sum(x => rarity.GetValueOrDefault(x, common)) / whole;
+        double kept = 1 - (weights.ForeignShare * foreign);
+        return !isSexualWelcome && core.Any(x => known[x].IsSexual) ? kept * weights.SexualShare : kept;
+    }
+
+    private double Favor(List<int> favored, Dictionary<int, double> has)
+        => Math.Min(weights.FavorLimit, favored.Aggregate(1.0, (factor, x) => factor * (1 + ((weights.FavorWeight - 1) * Math.Min(1, has.GetValueOrDefault(x))))));
 
     // What nearly every seed has strongly, each with the least strength any of them has it in. One seed shares nothing.
     private Dictionary<int, double> Required(List<Dictionary<int, double>> seeds)

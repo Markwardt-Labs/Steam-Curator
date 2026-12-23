@@ -8,4 +8,7 @@ internal sealed record RankingCandidate(uint AppId, double Merit, double Recepti
 {
     /// <summary>Gets its store tags.</summary>
     public IReadOnlyList<int> Tags { get; init; } = [];
+
+    /// <summary>Gets whether the store marks it as for adults only.</summary>
+    public bool IsAdult { get; init; }
 }

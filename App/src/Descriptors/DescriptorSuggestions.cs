@@ -34,8 +34,10 @@ internal interface IDescriptorSuggestions
 /// <param name="reception">What a game's reviews do to its score.</param>
 internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDescriptorRanker ranker, IReviewReception reception) : IDescriptorSuggestions
 {
-    // How many suggestions are described, shared among the groups.
+    // How many suggestions are described, shared among the groups, and how many more of those found by searching for tags, which
+    // would otherwise be too far down to be.
     private readonly int described = 300;
+    private readonly int searched = 100;
 
     // The most games a group adds by their descriptors when it has none suggested to measure them against.
     private readonly int unmeasuredLimit = 20;
@@ -43,9 +45,15 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
     /// <inheritdoc />
     public IReadOnlyList<uint> Wanted(RecommendationResult result)
     {
-        int share = described / Math.Max(1, result.Groups.Count(x => x.Seeds.Count > 0));
+        int groups = Math.Max(1, result.Groups.Count(x => x.Seeds.Count > 0));
+        List<List<Recommendation>> wanted = result.Groups
+            .Select(x => x.Games.Where(y => !y.IsFromSearch).Take(described / groups)
+                .Concat(x.Games.Where(y => y.IsFromSearch).Take(searched / groups))
+                .ToList())
+            .ToList();
         return result.Seeds
-            .Concat(TakeTurns(result.Groups.Select(x => x.Games.Take(share).ToList())).Select(x => x.Game.AppId))
+            .Concat(result.Groups.SelectMany(x => x.Rejected).Select(x => x.AppId))
+            .Concat(TakeTurns(wanted).Select(x => x.Game.AppId))
             .Distinct()
             .ToList();
     }
@@ -58,7 +66,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             return Interleave(result);
         }
 
-        HashSet<uint> seeds = [.. result.Seeds];
+        HashSet<uint> seeds = [.. result.Seeds, .. Rejected(result)];
         List<uint> others = descriptors.Descriptions
             .Where(x => x.Value.Ratings.Count > 0 && !seeds.Contains(x.Key) && !result.Appraisals.ContainsKey(x.Key) && !isExcluded(x.Key))
             .Select(x => x.Key)
@@ -68,12 +76,16 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             : [];
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
         Dictionary<uint, double> neighbors = [];
-        return TakeTurns(result.Groups.Select(x => Filter(x, Order(x, result.Appraisals, listings, today, isSettled, neighbors))));
+        HashSet<uint> rejected = Rejected(result);
+        return TakeTurns(result.Groups.Select(x => Filter(x, Order(x, result.Appraisals, listings, today, isSettled, neighbors), rejected)));
     }
 
     /// <inheritdoc />
     public IReadOnlyList<Recommendation> Interleave(RecommendationResult result)
-        => TakeTurns(result.Groups.Select(x => Filter(x, x.Games)));
+    {
+        HashSet<uint> rejected = Rejected(result);
+        return TakeTurns(result.Groups.Select(x => Filter(x, x.Games, rejected)));
+    }
 
     private List<Recommendation> Order(
         GroupResult group, IReadOnlyDictionary<uint, Appraisal> appraisals, List<StoreGame> listings, DateOnly today, bool isSettled, Dictionary<uint, double> neighbors)
@@ -81,7 +93,7 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
         // The games the user added say what the group is after. Those drawn only widen where its suggestions come from, so that
         // they cannot outvote the added ones. A group none of whose measure has been described has nothing to judge other games by.
         IReadOnlyList<uint> measured = group.Added.Count > 0 ? group.Added : group.Seeds;
-        bool isJudged = measured.Any(x => descriptors.Descriptions.GetValueOrDefault(x) is { Ratings.Count: > 0 });
+        bool isJudged = (group.Favored.Count > 0 && group.Seeds.Count > 0) || measured.Any(x => descriptors.Descriptions.GetValueOrDefault(x) is { Ratings.Count: > 0 });
         HashSet<uint> suggested = [.. group.Games.Select(x => x.Game.AppId)];
         List<Recommendation> found = isJudged
             ? listings.Where(x => !suggested.Contains(x.AppId) && group.Filter.Passes(x, today))
@@ -105,9 +117,15 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
             SeedTags = group.Seeds.Zip(group.SeedTags).Where(x => measured.Contains(x.First)).Select(x => x.Second).ToList(),
             Appraisals = appraisals,
             Notes = descriptors.Notes.ToList(),
+            Rejected = group.Rejected.Select(x => x.AppId).ToList(),
+            Favored = group.Favored,
+            IsAdultWelcome = group.Filter.IncludedTraits.HasFlag(GameTraits.Adult)
+                || group.Seeds.Zip(group.SeedTraits).Any(x => measured.Contains(x.First) && x.Second.HasFlag(GameTraits.Adult)),
             SetScores = descriptors.SetScores,
             Neighbors = neighbors,
-            Candidates = candidates.Select(x => new RankingCandidate(x.Game.AppId, x.Merit, reception.Factor(x.Game)) { Tags = x.Game.TagIds }).ToList()
+            Candidates = candidates
+                .Select(x => new RankingCandidate(x.Game.AppId, x.Merit, reception.Factor(x.Game)) { Tags = x.Game.TagIds, IsAdult = x.Game.Traits.HasFlag(GameTraits.Adult) })
+                .ToList()
         });
         if (scores.Count == 0)
         {
@@ -130,8 +148,13 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
         return arranged;
     }
 
-    private List<Recommendation> Filter(GroupResult group, IReadOnlyList<Recommendation> games)
-        => games.Where(x => group.Filter.MatchesDescriptors(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId)?.Present() ?? [])).ToList();
+    private List<Recommendation> Filter(GroupResult group, IReadOnlyList<Recommendation> games, HashSet<uint> rejected)
+        => games.Where(x => !rejected.Contains(x.Game.AppId) && group.Filter.MatchesDescriptors(descriptors.Descriptions.GetValueOrDefault(x.Game.AppId)?.Present() ?? []))
+            .ToList();
+
+    // A game one group was told to be less like is not listed by another either.
+    private HashSet<uint> Rejected(RecommendationResult result)
+        => [.. result.Groups.SelectMany(x => x.Rejected).Select(x => x.AppId)];
 
     // One from each group in turn. A group whose next game is listed already gives the one after, and a group that runs out
     // drops from the turns.
@@ -142,13 +165,13 @@ internal sealed class DescriptorSuggestions(IDescriptorService descriptors, IDes
         List<Recommendation> turns = [];
         while (queues.Any(x => x.Count > 0))
         {
-            foreach (Queue<Recommendation> queue in queues)
+            for (int group = 0; group < queues.Count; group++)
             {
-                while (queue.TryDequeue(out Recommendation? next))
+                while (queues[group].TryDequeue(out Recommendation? next))
                 {
                     if (listed.Add(next.Game.AppId))
                     {
-                        turns.Add(next);
+                        turns.Add(next with { Group = group });
                         break;
                     }
                 }

@@ -8,6 +8,12 @@ internal interface IGameCloseness
     /// <param name="second">The other.</param>
     /// <returns>How close they are, one or more being very similar.</returns>
     double Between(IGameEntry first, IGameEntry second);
+
+    /// <summary>Tells how much a game has of some descriptors.</summary>
+    /// <param name="game">The game.</param>
+    /// <param name="descriptors">Their numbers.</param>
+    /// <returns>The strengths added up, or zero for a game not described.</returns>
+    double Has(IGameEntry game, IReadOnlyList<int> descriptors);
 }
 
 /// <inheritdoc />
@@ -44,6 +50,13 @@ internal sealed class GameCloseness : IGameCloseness
         return one.Count > 0 && other.Count > 0
             ? measure.Likeness(one, other, rarity) / describedBar
             : profile.Likeness(first.Info?.TagIds ?? [], second.Info?.TagIds ?? []) / taggedBar;
+    }
+
+    /// <inheritdoc />
+    public double Has(IGameEntry game, IReadOnlyList<int> descriptors)
+    {
+        Dictionary<int, double> has = measure.Has(this.descriptions.GetValueOrDefault(game.AppId), known);
+        return descriptors.Sum(x => has.GetValueOrDefault(x));
     }
 
     private Dictionary<int, double> Contents(uint appId)

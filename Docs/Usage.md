@@ -400,7 +400,7 @@ and signing out leaves them in place. If they cannot be read, the app says why a
 
 Choose `Recommend` from the menu under your account name and press `Run` at the top of the sidebar. The seed, chosen
 there, says how the run goes: its groups each draw games you appraised `Favorite` or `Love`, or take ones you add, and
-find released games like them. The suggestions are shown as cards, the groups taking turns: the first of group 1, of
+find released games like them or with their most telling tags. The suggestions are shown as cards, the groups taking turns: the first of group 1, of
 group 2, of group 3, then the second of group 1, and so on, more of them loading as you scroll, as with the games. The
 drawn games are not shown. A card says which game you added it is like, where it is like one.
 
@@ -419,6 +419,11 @@ puts them in the order the descriptors give. Cards found by descriptors alone sa
   Reviews count against a game below 70% positive and for it above, the more reviews there are the more, and below 40%
   it drops away sharply. Games whose store tags lean toward what you liked rank a little higher, and those that are
   similar to very many games lower.
+- A group's games say which of two more things to hold against a suggestion: games Steam marks as for adults only rank
+  far down where none of them is one, and games built on things none of them has rank lower.
+- `Less Like This`, in a suggestion's menu, takes it off the screen and lists it under `LESS LIKE` of the group whose
+  turn it was. Games with what sets it apart from the group's own rank lower there, and `Update Order` offers that order
+  once descriptors have it. It is not offered after another seed is selected or the group removed, until you run again.
 - Only released games are suggested, and never ones you have appraised, dismissed or tracked, or a group's own. Others
   in your library can be. A game found by two groups is listed once.
 - The games similar to one of yours are kept for three days, so a new run only asks the store about games not read since.
@@ -428,7 +433,7 @@ puts them in the order the descriptors give. Cards found by descriptors alone sa
 
 ### Seeds
 
-A seed is the groups with their filters, the global filters and the games never drawn, saved under a name. Its selector
+A seed is the groups with their lists and filters, the global filters and the games never drawn, saved under a name. Its selector
 and buttons work as those of the views: save as new, save, reset to saved, make default, rename and delete, with an
 amber dot for unsaved changes. `Default` is always three groups of 5 drawn games with nothing added or filtered, so
 changes to it are kept by saving them as a new seed. Seeds are kept on this machine, separately for each account.
@@ -441,6 +446,12 @@ Each `GROUP` starts closed, its heading saying what it holds, such as `2 Added, 
 - A drawn game is one appraised `Favorite` or `Love` that is very similar, by its descriptors, to one of the games
   added, or by store tags where either has not been described. A group with none added draws one at random and then
   games very similar to that one. A group draws fewer when no more are similar enough, and no game is drawn twice.
+- `MORE OF` finds descriptors by name. Games with one added there rank higher in the group, and a group with none added
+  begins its draw with a game that has one. Games without it are not hidden, as the descriptor filters would. The section
+  shows once there are descriptors.
+- `LESS LIKE` lists the games the group's suggestions should be less like, which are suggested by no group. They can be
+  searched for there as well as added from a suggestion's menu. A game is added to the group or listed there, not both.
+  `Default` cannot be saved over, so save a new seed to keep what you list.
 - `FILTERS` are the group's own. `Remove Group` takes it out, and `Add Group` adds one. There is always at least one.
 - `Zero All` has no group draw any game, which leaves the games you add.
 - A game under `NEVER DRAWN` is not drawn or used by any group. It is not suggested either if you appraised it. A game

@@ -5,8 +5,9 @@ internal interface ISeedDrawer
 {
     /// <summary>
     /// Draws games appraised Favorite or Love for each group, no game for two. A group with added games draws games very similar
-    /// to one of them, and a group without draws one at random and then games very similar to that one. A group that finds no
-    /// more games similar enough draws fewer.
+    /// to one of them, and a group without draws one at random, among those with the descriptors it wants more of where any has
+    /// them, and then games very similar to that one. A group that finds no more games similar enough draws fewer. A group
+    /// draws none of the games it is to be less like.
     /// </summary>
     /// <param name="plan">The groups and the games never to be drawn.</param>
     /// <param name="appraised">Every appraised game.</param>
@@ -36,11 +37,12 @@ internal sealed class SeedDrawer(Random random) : ISeedDrawer
         foreach (int group in Enumerable.Range(0, plan.Groups.Count).OrderBy(x => seeds[x].Count == 0))
         {
             GameFilter filter = plan.Groups[group].Filter;
-            List<IGameEntry> own = pool.Where(x => filter.MatchesType(x.Info?.TagIds ?? [], x.Info?.Traits ?? GameTraits.None)).ToList();
+            HashSet<uint> rejected = [.. plan.Groups[group].Rejected.Select(x => x.AppId)];
+            List<IGameEntry> own = pool.Where(x => !rejected.Contains(x.AppId) && filter.MatchesType(x.Info?.TagIds ?? [], x.Info?.Traits ?? GameTraits.None)).ToList();
             int draws = plan.Groups[group].Draws;
             IReadOnlyList<IGameEntry> drawn = seeds[group].Count > 0
                 ? Near(seeds[group].ToList(), own, draws, closeness)
-                : FromAnchor(own, draws, seeds.Where((_, i) => i != group).SelectMany(x => x).ToList(), closeness);
+                : FromAnchor(own, draws, plan.Groups[group].Favored, seeds.Where((_, i) => i != group).SelectMany(x => x).ToList(), closeness);
             seeds[group].AddRange(drawn);
             pool.RemoveAll(drawn.Contains);
         }
@@ -48,14 +50,15 @@ internal sealed class SeedDrawer(Random random) : ISeedDrawer
         return seeds.Cast<IReadOnlyList<IGameEntry>>().ToList();
     }
 
-    private List<IGameEntry> FromAnchor(List<IGameEntry> own, int draws, List<IGameEntry> others, IGameCloseness closeness)
+    private List<IGameEntry> FromAnchor(List<IGameEntry> own, int draws, IReadOnlyList<int> favored, List<IGameEntry> others, IGameCloseness closeness)
     {
         if (draws <= 0 || own.Count == 0)
         {
             return [];
         }
 
-        IGameEntry anchor = own.OrderBy(_ => random.NextDouble())
+        List<IGameEntry> wanted = favored.Count == 0 ? [] : own.Where(x => closeness.Has(x, favored) > 0).ToList();
+        IGameEntry anchor = (wanted.Count > 0 ? wanted : own).OrderBy(_ => random.NextDouble())
             .Take(anchorWindow)
             .MinBy(x => others.Count == 0 ? 0 : others.Max(other => closeness.Between(x, other)))!;
         own.Remove(anchor);

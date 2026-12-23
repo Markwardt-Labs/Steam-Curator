@@ -108,6 +108,31 @@ public sealed class DescriptorSuggestionsTests
     }
 
     [Fact]
+    public async Task AGameRejectedFromOneGroupIsListedByNoneAndEachSuggestionSaysWhoseTurnItWas()
+    {
+        await Describe(Game(1, 1), Game(2, 1), Game(10, 1), Game(20, 1), Game(30, 1));
+        GroupResult first = Group([1], 10, 20) with { Rejected = [new(30, []), new(20, [])] };
+
+        IReadOnlyList<Recommendation> arranged = await suggestions.Arrange(Result(first, Group([2], 20, 30, 40)), _ => false, false, TestContext.Current.CancellationToken);
+
+        Assert.Equal<(uint, int)>([(10, 0), (40, 1)], arranged.Select(x => (x.Game.AppId, x.Group)));
+        Assert.Equal<uint>([10, 40], suggestions.Interleave(Result(first, Group([2], 20, 30, 40))).Select(x => x.Game.AppId));
+    }
+
+    [Fact]
+    public void RejectedGamesAndSomeOfThoseFoundBySearchingAreToBeDescribedToo()
+    {
+        GroupResult group = Group([1], [.. Enumerable.Range(1000, 400).Select(x => (uint)x)]) with { Rejected = [new(7, [])] };
+        group = group with { Games = [.. group.Games, new() { Game = new() { AppId = 9, Name = "Searched" }, SimilarTo = [], IsFromSearch = true }] };
+
+        IReadOnlyList<uint> wanted = suggestions.Wanted(Result(group));
+
+        Assert.Equal(303, wanted.Count);
+        Assert.Equal<uint>([1, 7], wanted.Take(2));
+        Assert.Contains(9u, wanted);
+    }
+
+    [Fact]
     public void TheSeedsAndTheFirstSuggestionsOfEachGroupAreToBeDescribed()
     {
         uint[] first = [.. Enumerable.Range(1000, 200).Select(x => (uint)x)];

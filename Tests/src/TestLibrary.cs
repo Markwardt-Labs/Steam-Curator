@@ -21,6 +21,7 @@ internal sealed class TestLibrary
         Store.Setup(x => x.GetSimilar(It.IsAny<uint>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((uint appId, IReadOnlyCollection<int> _, IReadOnlyCollection<int> _, int _, string _, CancellationToken _) =>
                 (Similar.GetValueOrDefault(appId) ?? []).Select(id => catalog[id]).ToList());
+        Found(0);
         Store.Setup(x => x.GetCards(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Where(catalog.ContainsKey)
                 .Select(id => new StoreGameDetails { Game = catalog[id], ShortDescription = $"About {catalog[id].Name}", HeaderUrl = "header", ScreenshotUrls = ["a", "b", "c", "d"] })

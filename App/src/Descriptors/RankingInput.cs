@@ -30,6 +30,18 @@ internal sealed record RankingInput
     /// </summary>
     public IDictionary<uint, double> Neighbors { get; init; } = new Dictionary<uint, double>();
 
+    /// <summary>Gets the games the suggestions are to be less like.</summary>
+    public IReadOnlyList<uint> Rejected { get; init; } = [];
+
+    /// <summary>Gets the descriptors the user wants more of.</summary>
+    public IReadOnlyList<int> Favored { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether games for adults only are as welcome as any, a seed being one or one being asked for. Otherwise they are
+    /// placed far down.
+    /// </summary>
+    public bool IsAdultWelcome { get; init; }
+
     /// <summary>Gets how much the user set by hand that they like descriptors, which replaces what the notes say of them.</summary>
     public IReadOnlyDictionary<int, int> SetScores { get; init; } = new Dictionary<int, int>();
 }

@@ -2,8 +2,8 @@
 
 ## Seeds
 
-A seed (`SeedSetup`) is what a run goes by: groups, each with added games, a draw count and filters, plus global filters
-and games never drawn. Seeds are saved by name like views (`NamedSettings`), except that `Default` is fixed, so there is
+A seed (`SeedSetup`) is what a run goes by: groups, each with added games, a draw count, descriptors to want more of,
+games to be less like and filters, plus global filters and games never drawn. Seeds are saved by name like views (`NamedSettings`), except that `Default` is fixed, so there is
 always a known starting point of three groups of 5.
 
 One list of seeds drawn across all appraisals gave one blended ranking, in which a narrow interest was outvoted by
@@ -18,9 +18,9 @@ group can be precise and several give variety.
 2. Draw each group's games (`SeedDrawer`).
 3. For each group, ask the store for the released games similar to each of its games, requiring the included tags,
    unless the same was read in the last three days. It cannot filter by type, so more are asked for when the group is
-   filtered.
-4. Drop appraised, dismissed, tracked and unreleased games, every group's own games, and what does not pass the group's
-   filters and the global ones.
+   filtered. Then search it for games with the group's most telling tags.
+4. Drop appraised, dismissed, tracked and unreleased games, every group's own games, the games to be less like, and what
+   does not pass the group's filters and the global ones.
 5. Rank each group's candidates by its matches, their tags, likeness to its games, reviews, how common each is and a
    little chance, and spread the first so that games most like one seed do not take all of them.
 6. Let the groups take turns. A game a group would list a second time gives its turn to the group's next, and a group
@@ -42,6 +42,23 @@ group can be precise and several give variety.
 - Drawn games are never shown. They exist to widen where a group's candidates come from, and showing them invited
   reading them as what the group is about.
 - Nothing is remembered of earlier runs.
+
+## Searching by tags
+
+Steam's similar lists lean toward well known games and miss niche ones. So the three tags that best say what a group is
+(`DistinctiveTags`: held by at least half of its added games, or its drawn ones where none is added, the rarer among the
+games the user knows the better) are searched for two at a time, best rated first, 50 games each. A game found this way
+counts as much as one listed by a `Like` game, and one already listed as similar gains nothing. An earlier attempt added
+few good games, as the ranking then could not tell them apart. With descriptors and the rules below it can.
+
+## Less like
+
+A dismissal says little: it only nudges how tags lean. A game listed under a group says what is wrong with its
+suggestions, so it is the difference that counts (`LessLikeness`): what the rejected game has and the group's games do
+not, weighed by rarity. A candidate loses up to 70% for having all of it, several rejections compound, and a tenth is
+always left. It goes by store tags when the games are found and by descriptors when they are ordered. The rejected game
+itself is suggested by no group, since being offered it again by another would look broken. On screen it is taken off at
+once without running again, and the new order is offered like any other.
 
 ## Choices
 
@@ -76,15 +93,17 @@ group can be precise and several give variety.
   was better by more than chance would explain.
 - The tags named to the AI when it makes a descriptor tree are the most leaning of those in two or more games, as one
   game's tag is noise. The cosine comparison of tag vectors survives only as the likeness of two games.
+- A game Steam marks as for adults only keeps 30% of its score in a group none of whose games is one, unless the group
+  asks for such games by its filters or by a sexual descriptor it wants more of. Only the store's mark is used here, as
+  mild sexual descriptors are found on many games that are nothing of the kind.
 - Games Steam lists as similar to many games are often just well known. Once eight lists have been kept, a game in all of
   them loses 40% of its score, in proportion to how many it is in. The lists counted are those not narrowed by tags,
   across the account's recent runs.
 - Reviews are weighed by their number: a game's percentage is first drawn toward 75% as if it had 20 more reviews. Below
   70% the score is then multiplied by the square of the percentage over 70, so that it eases in just under the line and
-  bites hard far below it. Above 70% it is multiplied by up to 1.6, in a straight line to 100%, so that a 95% game ranks
-  about a half above a 70% one with the same matches. Better reviewed games are likelier to be enjoyed, but the bonus is
-  kept below what a seed's own weight or a few matches more are worth, as the point is games like the user's, not the
-  best known. Few reviews hardly move the percentage, and none leave it at 75%, which is neutral.
+  bites hard far below it. Above 70% it is multiplied by up to 1.2, in a straight line to 100%. The bonus was up to 1.6,
+  which let a well loved mainstream game pass a much closer match with modest reviews, as niche games often have. The
+  point is games like the user's, not the best known. Few reviews hardly move the percentage, and none leave it at 75%, which is neutral.
 - A game rated below 40% (its percentage as it is) also falls exponentially, by a further factor of e for each ten
   points, so that a game players reject is all but gone however well it matches. A single review brings none of that
   fall, and each one after an equal share more of it, up to all of it at 10, where Steam starts to name a rating: one bad
@@ -101,10 +120,10 @@ group can be precise and several give variety.
 ## Storage
 
 The similar games of a seed are kept in the account's database for three days, by seed, country, how many were asked for
-and the tags the store was asked to narrow by. A copy that cannot be read is as good as none. The number of keeps of each
+and the tags the store was asked to narrow by, and the results of a search by tags in the same way. A copy that cannot be read is as good as none. The number of keeps of each
 game across the lists not narrowed by tags is what makes a game common.
 
 ## Failures
 
-A game whose similar games cannot be read is skipped with a warning. After three failures in a row the rest are not
-asked, so that a blocked or unreachable store is not hammered. The search fails only if nothing was read.
+A game whose similar games cannot be read, and a search by tags that fails, are skipped with a warning. After three
+failures in a row the rest are not asked, so that a blocked or unreachable store is not hammered. The search fails only if nothing was read.

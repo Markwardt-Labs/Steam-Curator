@@ -36,11 +36,11 @@
       <Expander.Header>
         <StackPanel Margin="0,4">
           <TextBlock Classes="label" Text="NEVER DRAWN" />
-          <TextBlock Name="RemovedSummary" Classes="summary" Text="{Binding Removed.Games.Count, StringFormat='{}{0} Chosen'}"
-                     IsVisible="{Binding Removed.HasGames}" />
+          <TextBlock Name="RemovedSummary" Classes="summary" Text="{Binding Removed.Items.Count, StringFormat='{}{0} Chosen'}"
+                     IsVisible="{Binding Removed.HasItems}" />
         </StackPanel>
       </Expander.Header>
-      <app:GamePickerView x:Name="Removed" DataContext="{Binding Removed}" />
+      <app:PickerView x:Name="Removed" DataContext="{Binding Removed}" />
     </Expander>
   </StackPanel>
 </UserControl>

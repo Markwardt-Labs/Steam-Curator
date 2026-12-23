@@ -12,6 +12,11 @@ internal interface IGameCard : INotifyPropertyChanged
     /// <summary>Gets whether the card is only the game's poster, rather than its details.</summary>
     bool IsPoster { get; }
 
+    /// <summary>
+    /// Gets or sets the command that has suggestions be less like the game, or null where the game is not suggested.
+    /// </summary>
+    IRelayCommand? LessCommand { get; set; }
+
     /// <summary>Gets or sets what heads the section of the grid that the card starts, or null if it starts none.</summary>
     SectionHeader? Heading { get; set; }
 
@@ -81,6 +86,10 @@ internal sealed partial class GameCard(IGameEntry entry, string note, IImageLoad
     /// <inheritdoc />
     [ObservableProperty]
     public partial SectionHeader? Heading { get; set; }
+
+    /// <inheritdoc />
+    [ObservableProperty]
+    public partial IRelayCommand? LessCommand { get; set; }
 
     /// <inheritdoc />
     public bool IsDescribed { get; private set; }

@@ -118,6 +118,14 @@ group's suggestions. A score multiplies:
   at most half again either way. Unlimited it let liked things unrelated to a group swamp what the group was after.
 - Descriptors set by hand, up to four times each and twenty in all.
 - The reviews.
+- What the group wants more of: two and a half times for each such descriptor a game has in full, up to six in all. A
+  game without one loses nothing, which is what sets this apart from a filter.
+- What the group is to be less like: up to 70% for each listed game, by how much the candidate has of what sets that game
+  apart from the group's own.
+- What is major and new: a game loses up to 30% for the share of its `Core` content, weighed by rarity, that none of the
+  judged games has at all. A game Steam marks as for adults only keeps 15% where no judged game is one, and one built on
+  sexual content keeps half where no judged game has any. Extra descriptors otherwise cost next to nothing, which let
+  adult games into groups of family games.
 
 ## How it was chosen
 
@@ -125,8 +133,8 @@ The groups' weights were set on the author's library against sets of added games
 brought to the top, and were not measured as strictly as what follows. A match by descriptors ranks above one by tags
 because on five sets of seeds, with every candidate scored by an AI that saw no descriptors, strong matches in the top 20
 went from 24 of 100 by tag likeness to 32 by descriptors, and 38 with both. Describing the first 300 candidates found
-clearly more strong matches than the first 120. Searching the store by the tags the seeds share was tried as a further
-source of candidates and dropped, as it added few good games and pushed out better ones.
+clearly more strong matches than the first 120. A further 100 of the games found by searching for tags are described,
+which would otherwise be too far down to be.
 
 On 292 appraisals held out one at a time, adding the likeness by descriptors to the taste learned from tags ranked a
 `Love` or `Favorite` above a `Like` 72% of the time against 68%. A preference per descriptor, as tags have, did worse

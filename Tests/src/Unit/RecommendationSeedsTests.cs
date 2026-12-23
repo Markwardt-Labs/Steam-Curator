@@ -21,8 +21,8 @@ public sealed class RecommendationSeedsTests
     public void StartsWithThreeGroupsThatEachDrawFive()
     {
         Assert.Equal(["GROUP 1", "GROUP 2", "GROUP 3"], seeds.Groups.Select(x => x.Title));
-        Assert.All(seeds.Groups, x => Assert.Equal((5, "5 Drawn", false), (x.Draws, x.Summary, x.Added.HasGames)));
-        Assert.False(seeds.Removed.HasGames);
+        Assert.All(seeds.Groups, x => Assert.Equal((5, "5 Drawn", false), (x.Draws, x.Summary, x.Added.HasItems)));
+        Assert.False(seeds.Removed.HasItems);
         Assert.Equal(0, seeds.ChosenCount);
         Assert.True(seeds.Capture().Matches(new SeedSetup()));
         Assert.Equal([(1, 5), (2, 5), (3, 5)], seeds.Plan(host.Object.Entry).Groups.Select(x => (x.Number, x.Draws)));
@@ -55,7 +55,7 @@ public sealed class RecommendationSeedsTests
     [Fact]
     public void SearchingFindsGamesByName()
     {
-        IGamePicker added = seeds.Groups[0].Added;
+        IPicker<NamedGame> added = seeds.Groups[0].Added;
         added.Search = " alpha ";
 
         Assert.Equal(["Alpha", "Alpha Two"], added.Matches.Select(x => x.Name));
@@ -71,12 +71,12 @@ public sealed class RecommendationSeedsTests
     {
         ISeedGroup group = seeds.Groups[1];
         group.Added.Search = "alpha";
-        ISeedMatch match = group.Added.Matches[0];
+        IPickerMatch match = group.Added.Matches[0];
 
         match.ChooseCommand.Execute(null);
         match.ChooseCommand.Execute(null);
 
-        Assert.Equal((1u, "Alpha"), (Assert.Single(group.Added.Games).AppId, group.Added.Games[0].Name));
+        Assert.Equal((1u, "Alpha"), (Assert.Single(group.Added.Items).Id, group.Added.Items[0].Name));
         Assert.Equal("1 Added, 5 Drawn", group.Summary);
         Assert.Equal(1, changes);
         Assert.True(group.Added.Matches[0].IsChosen);
@@ -92,13 +92,13 @@ public sealed class RecommendationSeedsTests
 
         Add(seeds.Removed, "beta");
 
-        Assert.All(seeds.Groups, x => Assert.False(x.Added.HasGames));
-        Assert.Equal([2u], seeds.Removed.Games.Select(x => x.AppId));
+        Assert.All(seeds.Groups, x => Assert.False(x.Added.HasItems));
+        Assert.Equal([2u], seeds.Removed.Items.Select(x => x.Id));
         Assert.Equal(new HashSet<uint> { 2 }, seeds.Plan(host.Object.Entry).Removed);
 
         Add(seeds.Groups[0].Added, "beta");
 
-        Assert.False(seeds.Removed.HasGames);
+        Assert.False(seeds.Removed.HasItems);
     }
 
     [Fact]
@@ -108,8 +108,8 @@ public sealed class RecommendationSeedsTests
         Add(seeds.Removed, "two");
         changes = 0;
 
-        seeds.Groups[0].Added.Games.Single().ForgetCommand.Execute(null);
-        seeds.Removed.Games.Single().ForgetCommand.Execute(null);
+        seeds.Groups[0].Added.Items.Single().ForgetCommand.Execute(null);
+        seeds.Removed.Items.Single().ForgetCommand.Execute(null);
 
         Assert.Equal(2, changes);
         Assert.True(seeds.Capture().Matches(new SeedSetup()));
@@ -211,7 +211,7 @@ public sealed class RecommendationSeedsTests
 
         Assert.True(seeds.Capture().Matches(kept));
         Assert.Equal(4, seeds.Groups.Count);
-        Assert.Equal(["Beta"], seeds.Groups[0].Added.Games.Select(x => x.Name));
+        Assert.Equal(["Beta"], seeds.Groups[0].Added.Items.Select(x => x.Name));
         Assert.Equal(4, seeds.Groups[1].Draws);
         Assert.Equal("80", seeds.Groups[2].Filters.Rating.MinimumText);
         Assert.Equal([2], seeds.Filters.Tags.Included);
@@ -232,7 +232,71 @@ public sealed class RecommendationSeedsTests
         Assert.True(seeds.Capture().Matches(new SeedSetup()));
     }
 
-    private void Add(IGamePicker picker, string term)
+    [Fact]
+    public void RejectingAGameDropsItFromTheAddedOnesWithoutSayingTheSeedChanged()
+    {
+        ISeedGroup group = seeds.Groups[0];
+        Add(group.Added, "beta");
+        changes = 0;
+
+        group.Reject(new() { AppId = 2, Name = "Beta" });
+
+        Assert.Equal(0, changes);
+        Assert.False(group.Added.HasItems);
+        Assert.Equal("5 Drawn, 1 Less Like", group.Summary);
+        Assert.Equal([2u], seeds.Plan(host.Object.Entry).Groups[0].Rejected.Select(x => x.AppId));
+        Assert.False(seeds.Capture().Matches(new SeedSetup()));
+
+        group.Rejected.Items.Single().ForgetCommand.Execute(null);
+
+        Assert.Equal(1, changes);
+        Assert.True(seeds.Capture().Matches(new SeedSetup()));
+    }
+
+    [Fact]
+    public void AddingAGameToAGroupAndToWhatItIsToBeLessLikeDropsItFromTheOther()
+    {
+        ISeedGroup group = seeds.Groups[0];
+        Add(group.Rejected, "beta");
+
+        Add(group.Added, "beta");
+
+        Assert.False(group.Rejected.HasItems);
+        Add(group.Rejected, "beta");
+        Assert.False(group.Added.HasItems);
+        Assert.True(changes > 0);
+    }
+
+    [Fact]
+    public void DescriptorsToWantMoreOfAreFoundByNameAndKeptByTheSeed()
+    {
+        ISeedGroup group = seeds.Groups[0];
+        Assert.False(group.HasDescriptors);
+        seeds.SetDescriptors([new() { Id = 4, Name = "Extreme gore" }, new() { Id = 5, Name = "Gore" }, new() { Id = 6, Name = "Ghosts" }]);
+        group.Favored.Search = "gore";
+
+        Assert.Equal(["Gore", "Extreme gore"], group.Favored.Matches.Select(x => x.Name));
+        group.Favored.Matches[0].ChooseCommand.Execute(null);
+
+        Assert.True(group.HasDescriptors);
+        Assert.Equal("5 Drawn, 1 More Of", group.Summary);
+        Assert.Equal([5], seeds.Plan(host.Object.Entry).Groups[0].Favored);
+        SeedSetup kept = seeds.Capture();
+        Assert.False(kept.Matches(new SeedSetup()));
+
+        // A descriptor renamed is listed by its new name, and one removed counts for nothing.
+        seeds.SetDescriptors([new() { Id = 5, Name = "Blood" }]);
+        Assert.Equal(["Blood"], group.Favored.Items.Select(x => x.Name));
+        seeds.SetDescriptors([]);
+        Assert.Empty(seeds.Plan(host.Object.Entry).Groups[0].Favored);
+
+        seeds.Reset();
+        Assert.False(group.Favored.HasItems);
+        seeds.Apply(kept);
+        Assert.True(seeds.Capture().Matches(kept));
+    }
+
+    private void Add(IPicker<NamedGame> picker, string term)
     {
         picker.Search = term;
         picker.Matches[0].ChooseCommand.Execute(null);

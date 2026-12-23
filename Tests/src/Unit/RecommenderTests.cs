@@ -18,6 +18,7 @@ public sealed class RecommenderTests
         cache.Setup(x => x.Count(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SimilarFrequencies { Lists = 0, Games = new Dictionary<uint, int>() });
         store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync(new StoreSearchPage { AppIds = [], Total = 0 });
         recommender = new(store.Object, cache.Object, chance.Object);
     }
 
@@ -401,6 +402,59 @@ public sealed class RecommenderTests
         store.Verify(x => x.GetSimilar(1, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), 200, "US", It.IsAny<CancellationToken>()));
     }
 
+    [Fact]
+    public async Task TheStoreIsSearchedForTheMostTellingTagsOfTheAddedGames()
+    {
+        IGameEntry added = Seed(1, "Added", Appraisal.Favorite, 1, 2, 3);
+        Similar(1, Game(100, "Similar", 1));
+        Tagged(Game(100, "Similar", 1), Game(200, "Tagged", 1, 2), Game(1, "Added", 1));
+
+        RecommendationResult result = await Run(new() { Added = [added] });
+
+        IReadOnlyList<Recommendation> games = result.Groups.Single().Games;
+        Assert.Equal([("Similar", false), ("Tagged", true)], games.Select(x => (x.Game.Name, x.IsFromSearch)).OrderBy(x => x.Name));
+        Assert.All(games, x => Assert.Equal(x.IsFromSearch ? 0 : 1, x.SimilarTo.Count == 0 ? 0 : 1));
+        store.Verify(x => x.Search(It.Is<StoreSearchQuery>(q => q.IncludedTags.Count == 2 && q.Count == 50), It.IsAny<CancellationToken>()), Times.Exactly(3));
+        cache.Verify(x => x.Save(0, "US", 50, It.Is<string>(n => n.StartsWith("search|", StringComparison.Ordinal)), It.IsAny<IReadOnlyList<StoreGame>>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    public async Task ASearchThatFailsLeavesTheSimilarGamesWithAWarning()
+    {
+        Similar(1, Game(100, "Similar", 1));
+        store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>())).ThrowsAsync(new SteamStoreException("Busy."));
+
+        RecommendationResult result = await Run(new() { Added = [Seed(1, "Added", Appraisal.Favorite, 1, 2)] });
+
+        Assert.Equal(["Similar"], result.Groups.Single().Games.Select(x => x.Game.Name));
+        Assert.Contains("Busy.", result.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RejectedGamesAreNotSuggestedAndThoseLikeThemRankLower()
+    {
+        Similar(1, Game(100, "Like the rejected", 1, 7), Game(101, "Like the added", 1, 2), Game(50, "Rejected", 1, 7));
+
+        RecommendationResult result = await Run(new() { Added = [Seed(1, "Added", Appraisal.Favorite, 1, 2)], Rejected = [Seed(50, "Rejected", Appraisal.Like, 1, 7)] });
+
+        Assert.Equal(["Like the added", "Like the rejected"], result.Groups.Single().Games.Select(x => x.Game.Name));
+        Assert.Equal(50u, result.Groups.Single().Rejected.Single().AppId);
+    }
+
+    [Fact]
+    public async Task GamesForAdultsOnlyRankLowUnlessASeedIsOne()
+    {
+        StoreGame adult = Game(100, "Adult", 1) with { Traits = GameTraits.Adult };
+        Similar(1, adult, Game(101, "Other", 1));
+        IGameEntry added = Seed(1, "Added", Appraisal.Favorite, 1);
+
+        Assert.Equal(["Other", "Adult"], Games(await Run(new() { Added = [added] })).Select(x => x.Game.Name));
+
+        added.Info = added.Info! with { Traits = GameTraits.Adult };
+
+        Assert.Equal(["Adult", "Other"], Games(await Run(new() { Added = [added] })).Select(x => x.Game.Name));
+    }
+
     private Task<RecommendationResult> Recommend(params IGameEntry[] appraised)
         => Run(new() { Added = [.. appraised.Where(x => x.Appraisal >= Appraisal.Like)], Filter = GameFilter.From(choices) }, appraised);
 
@@ -428,6 +482,14 @@ public sealed class RecommenderTests
 
     private void Fail(uint appId)
         => Setup(appId).ThrowsAsync(new SteamStoreException("Busy."));
+
+    // What a search for any tags finds.
+    private void Tagged(params StoreGame[] games)
+    {
+        store.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoreSearchPage { AppIds = games.Select(x => x.AppId).ToList(), Total = games.Length });
+        store.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(games);
+    }
 
     private ISetup<ISteamStore, Task<IReadOnlyList<StoreGame>>> Setup(uint appId)
         => store.Setup(x => x.GetSimilar(appId, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()));
