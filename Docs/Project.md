@@ -47,6 +47,19 @@ change only where it helps both halves of the groups. Descriptions are kept by t
 `STEAMCURATOR_BENCHMARK_GROUPS` (6 of each kind), `_REQUESTS` (400), `_SEEDS` (app ids of a group to list suggestions
 for), `_CACHE` and `_REPORT` change what is done.
 
+## Rating benchmark
+
+Hiding games tells only whether known ones come back, not whether unfamiliar suggestions are any good, which
+`Tests/src/Integration/RatingBenchmark.cs` asks the user. Its first test writes a page of what several ways of weighing
+put at the top of each group, mixed and unlabeled, to be marked `Yes` or `No` in a browser. The second scores by the
+marks those ways and each weight moved on its own, at no cost. A group's added games must be ones the user means to be
+alike: games picked by likeness of tags or descriptors can make a group with no theme, and marks on it say nothing.
+
+```sh
+STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator STEAMCURATOR_BENCHMARK_RATED="Name=id,id;Other=id" STEAMCURATOR_BENCHMARK_PAGE=~/rate.html dotnet test Tests/Tests.csproj --filter FullyQualifiedName~RatingBenchmark.Writes -- xUnit.Explicit=only
+STEAMCURATOR_BENCHMARK=~/.local/share/SteamCurator STEAMCURATOR_BENCHMARK_MARKS=~/Downloads/steam-curator-marks.txt dotnet test Tests/Tests.csproj --filter FullyQualifiedName~RatingBenchmark.Scores -- xUnit.Explicit=only
+```
+
 ## Publishing
 
 Run `Scripts/Publish.cs` locally to cut a release:

@@ -124,22 +124,37 @@ internal sealed class SeedTrials
             return outcome;
         }
 
-        IReadOnlyList<IReadOnlyList<uint>> matches = await suggestions.Best(result, isExcluded, cancellation);
-        IReadOnlyList<IReadOnlyList<Recommendation>> more = await Recommender(tags).Widen(result, matches, isExcluded, "US", cancellation);
+        RecommendationResult widened = await Widen(trial, result, tags, ranking, cancellation);
+        IReadOnlyList<Recommendation> wider = await Order(trial, widened, ranking, cancellation);
+        return outcome with
+        {
+            WidenedPosition = Places(wider).GetValueOrDefault(trial.Target),
+            WidenedGain = Gain(trial, wider),
+            Added = widened.Groups[0].Games.Count - result.Groups[0].Games.Count
+        };
+    }
+
+    /// <summary>Looks further from the best matches of a search, as the app does once its games are described.</summary>
+    /// <param name="trial">The trial.</param>
+    /// <param name="result">What the search found.</param>
+    /// <param name="tags">How much store tags count before description.</param>
+    /// <param name="ranking">How much each thing counts after, which says which the best matches are.</param>
+    /// <param name="cancellation">Abandons the work.</param>
+    /// <returns>What the search found, with what looking further found.</returns>
+    public async Task<RecommendationResult> Widen(SeedTrial trial, RecommendationResult result, TagWeights tags, RankingWeights ranking, CancellationToken cancellation = default)
+    {
+        Dictionary<uint, GameDescription> pool = Kept(trial);
+        DescriptorSuggestions suggestions = Suggestions(trial, pool, ranking);
+        await Fill(pool, suggestions.Wanted(result), cancellation);
+        Func<uint, bool> isExcluded = Excluded(trial);
+        IReadOnlyList<IReadOnlyList<Recommendation>> more = await Recommender(tags).Widen(
+            result, await suggestions.Best(result, isExcluded, cancellation), isExcluded, "US", cancellation);
         foreach (Recommendation recommendation in more[0])
         {
             games.TryAdd(recommendation.Game.AppId, recommendation.Game);
         }
 
-        RecommendationResult widened = result with { Groups = [result.Groups[0] with { Games = [.. result.Groups[0].Games, .. more[0]] }] };
-        await Fill(pool, suggestions.Wanted(widened), cancellation);
-        IReadOnlyList<Recommendation> wider = await suggestions.Arrange(widened, isExcluded, true, cancellation);
-        return outcome with
-        {
-            WidenedPosition = Places(wider).GetValueOrDefault(trial.Target),
-            WidenedGain = Gain(trial, wider),
-            Added = more[0].Count
-        };
+        return result with { Groups = [result.Groups[0] with { Games = [.. result.Groups[0].Games, .. more[0]] }] };
     }
 
     /// <summary>Gets the names of the first suggestions for some added games, once described and looked further.</summary>
@@ -149,25 +164,18 @@ internal sealed class SeedTrials
     /// <returns>The names before looking further and after.</returns>
     public async Task<(IReadOnlyList<string> First, IReadOnlyList<string> Widened)> List(IReadOnlyList<uint> added, int count, CancellationToken cancellation = default)
     {
-        SeedTrial trial = new() { Kind = "Listed", Group = 0, Added = added, Target = 0, Hidden = new HashSet<uint>() };
+        SeedTrial trial = Untouched(added);
         RecommendationResult result = await Find(trial, new(), cancellation);
-        Dictionary<uint, GameDescription> pool = Kept(trial);
-        DescriptorSuggestions suggestions = Suggestions(trial, pool, new());
-        await Fill(pool, suggestions.Wanted(result), cancellation);
-        Func<uint, bool> isExcluded = Excluded(trial);
-        IReadOnlyList<Recommendation> first = await suggestions.Arrange(result, isExcluded, true, cancellation);
-        IReadOnlyList<IReadOnlyList<Recommendation>> more = await Recommender(new()).Widen(
-            result, await suggestions.Best(result, isExcluded, cancellation), isExcluded, "US", cancellation);
-        foreach (Recommendation recommendation in more[0])
-        {
-            games.TryAdd(recommendation.Game.AppId, recommendation.Game);
-        }
-
-        RecommendationResult widened = result with { Groups = [result.Groups[0] with { Games = [.. result.Groups[0].Games, .. more[0]] }] };
-        await Fill(pool, suggestions.Wanted(widened), cancellation);
-        IReadOnlyList<Recommendation> wider = await suggestions.Arrange(widened, isExcluded, true, cancellation);
+        IReadOnlyList<Recommendation> first = await Order(trial, result, new(), cancellation);
+        IReadOnlyList<Recommendation> wider = await Order(trial, await Widen(trial, result, new(), new(), cancellation), new(), cancellation);
         return (first.Take(count).Select(x => x.Game.Name).ToList(), wider.Take(count).Select(x => x.Game.Name).ToList());
     }
+
+    /// <summary>Gets the trial of some added games with nothing hidden, which is a search as the app would make it.</summary>
+    /// <param name="added">The added games.</param>
+    /// <returns>The trial.</returns>
+    public SeedTrial Untouched(IReadOnlyList<uint> added)
+        => new() { Kind = "Listed", Group = 0, Added = added, Target = 0, Hidden = new HashSet<uint>() };
 
     // The order as it was when three groups shared one group's cut, which needs nothing described beyond this group's.
     private async Task<IReadOnlyList<Recommendation>> Shared(SeedTrial trial, RecommendationResult result, RankingWeights ranking, CancellationToken cancellation = default)

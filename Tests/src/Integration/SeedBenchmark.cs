@@ -15,17 +15,13 @@ namespace Markwardt.SteamCurator.Tests;
 /// </summary>
 public sealed class SeedBenchmark : IDisposable
 {
-    private readonly int batchSize = 10;
-    private readonly int batchesAtOnce = 4;
     private readonly int groupSize = 4;
     private readonly double heldShare = 0.25;
     private readonly double taggedBar = 0.2;
     private readonly double describedBar = 0.25;
     private readonly double leastGain = 0.002;
     private readonly TestStorage storage = new();
-    private int requests;
-    private readonly HashSet<uint> undescribed = [];
-    private string? problem;
+    private readonly BenchmarkSession session = new();
 
     /// <inheritdoc />
     public void Dispose()
@@ -38,26 +34,14 @@ public sealed class SeedBenchmark : IDisposable
     {
         CancellationToken cancellation = TestContext.Current.CancellationToken;
 
-        // As the app does, so that no tool bills a key in place of the subscription.
-        foreach (string name in new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY" })
-        {
-            Environment.SetEnvironmentVariable(name, null);
-        }
-
-        using HttpClient http = new(new RetryHandler(new SocketsHttpHandler(), 3, TimeSpan.FromSeconds(1))) { Timeout = TimeSpan.FromSeconds(30) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("SteamCurator");
+        using HttpClient http = session.Http();
         SteamStore store = new(http);
-        (BenchmarkLibrary library, BenchmarkCache cache, IReadOnlyList<StoreGame> listings) = await Open(store, cancellation);
+        (BenchmarkLibrary library, BenchmarkCache cache, IReadOnlyList<StoreGame> listings) = await session.Open(store, storage, cancellation);
         cache.Freeze(await new SimilarCache(library.Databases).Count("US", cancellation));
-        DescriptorStore kept = new(library.Databases);
-        DossierReader reader = new(store, kept, TimeProvider.System);
-        string workspace = storage.PathOf("ai/workspace");
-        Directory.CreateDirectory(workspace);
-        DescriberAi ai = new(new Prompter(storage.PathOf("ai")), workspace);
-        int most = Setting("REQUESTS", 400);
-        SeedTrials trials = new(library, cache, store, listings, (games, token) => Describe(library, cache, reader, ai, games, most, token));
+        BenchmarkDescriber describer = session.Describer(library, cache, store, storage, 400);
+        SeedTrials trials = new(library, cache, store, listings, describer.Describe);
 
-        string report = Environment.GetEnvironmentVariable("STEAMCURATOR_BENCHMARK_REPORT") ?? Path.Combine(Folder(), "seed-report.txt");
+        string report = session.Setting("REPORT") ?? Path.Combine(session.Folder, "seed-report.txt");
         List<SeedOutcome> outcomes = [];
         StringBuilder text = new();
         foreach (SeedTrial trial in Trials(library))
@@ -67,10 +51,10 @@ public sealed class SeedBenchmark : IDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"{trial.Kind} group {trial.Group} target {Name(library, trial.Target)}: tags {outcome.TagPosition}, described {outcome.Position}, looked further {outcome.WidenedPosition}, of {outcome.Listed}+{outcome.Added}");
 
             // Written after every trial, so that a run cut short leaves the others.
-            await File.WriteAllTextAsync(report, $"{text}{Summary(outcomes)}requests {requests}, left undescribed {undescribed.Count} {problem}\n", cancellation);
+            await File.WriteAllTextAsync(report, $"{text}{Summary(outcomes)}{describer.Told}\n", cancellation);
         }
 
-        if (Environment.GetEnvironmentVariable("STEAMCURATOR_BENCHMARK_SEEDS") is string seeds)
+        if (session.Setting("SEEDS") is string seeds)
         {
             List<uint> added = seeds.Split(',').Select(x => uint.Parse(x, CultureInfo.InvariantCulture)).ToList();
             (IReadOnlyList<string> first, IReadOnlyList<string> widened) = await trials.List(added, 40, cancellation);
@@ -78,7 +62,7 @@ public sealed class SeedBenchmark : IDisposable
             text.AppendLine($"listed looked further: {string.Join("; ", widened)}");
         }
 
-        await File.WriteAllTextAsync(report, $"{text}{Summary(outcomes)}requests {requests}, left undescribed {undescribed.Count} {problem}\n", cancellation);
+        await File.WriteAllTextAsync(report, $"{text}{Summary(outcomes)}{describer.Told}\n", cancellation);
     }
 
     /// <summary>
@@ -95,10 +79,10 @@ public sealed class SeedBenchmark : IDisposable
             .ThrowsAsync(new SteamStoreException("Not kept."));
         offline.Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>())).ThrowsAsync(new SteamStoreException("Not kept."));
         offline.Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        (BenchmarkLibrary library, BenchmarkCache cache, IReadOnlyList<StoreGame> listings) = await Open(offline.Object, cancellation);
+        (BenchmarkLibrary library, BenchmarkCache cache, IReadOnlyList<StoreGame> listings) = await session.Open(offline.Object, storage, cancellation);
         SeedTrials trials = new(library, cache, offline.Object, listings, (_, _) => Task.CompletedTask);
         List<SeedTrial> all = Trials(library);
-        string report = Environment.GetEnvironmentVariable("STEAMCURATOR_BENCHMARK_REPORT") ?? Path.Combine(Folder(), "tune-report.txt");
+        string report = session.Setting("REPORT") ?? Path.Combine(session.Folder, "tune-report.txt");
         StringBuilder text = new();
 
         async Task<double[]> ByTags(TagWeights weights)
@@ -194,19 +178,6 @@ public sealed class SeedBenchmark : IDisposable
     private double Half(IEnumerable<(int Group, double Value)> found, int half)
         => found.Where(x => x.Group % 2 == half).Select(x => x.Value).DefaultIfEmpty().Average();
 
-    private async Task<(BenchmarkLibrary Library, BenchmarkCache Cache, IReadOnlyList<StoreGame> Listings)> Open(ISteamStore store, CancellationToken cancellation = default)
-    {
-        string data = Environment.GetEnvironmentVariable("STEAMCURATOR_BENCHMARK")
-            ?? throw new InvalidOperationException("Set STEAMCURATOR_BENCHMARK to the app's data folder.");
-        BenchmarkLibrary library = new(storage);
-        await library.Load(data, store, cancellation);
-        BenchmarkCache cache = new(Folder());
-        cache.Open(library.State.Tree);
-        DescriptorStore kept = new(library.Databases);
-        IReadOnlyDictionary<uint, GameDossier> dossiers = await kept.LoadDossiers(library.Account, library.State.Descriptions.Select(x => x.AppId).ToList(), cancellation);
-        return (library, cache, dossiers.Values.Select(x => x.Game).ToList());
-    }
-
     // The same trials whenever they are made of the same library, so that two builds of the app are compared alike.
     private List<SeedTrial> Trials(BenchmarkLibrary library)
     {
@@ -221,7 +192,7 @@ public sealed class SeedBenchmark : IDisposable
             .ToList();
         Dictionary<uint, Dictionary<int, double>> contents = loved.ToDictionary(x => x, x => measure.Contents(measure.Has(descriptions[x], descriptors), descriptors));
         BenchmarkGroups groups = new();
-        int count = Setting("GROUPS", 6);
+        int count = session.Number("GROUPS", 6);
         List<(string Kind, IReadOnlyList<uint> Games)> made =
         [
             .. groups.Make(loved, groups.ByTags(loved, library.Info), taggedBar, count, groupSize, new Random(1)).Select(x => ("tags", x)),
@@ -246,74 +217,6 @@ public sealed class SeedBenchmark : IDisposable
         }
 
         return trials;
-    }
-
-    private async Task Describe(BenchmarkLibrary library, BenchmarkCache cache, DossierReader reader, DescriberAi ai, IReadOnlyList<uint> games, int most, CancellationToken cancellation = default)
-    {
-        List<Descriptor> asked = library.State.Tree.Descriptors.ToList();
-        using SemaphoreSlim turns = new(batchesAtOnce, batchesAtOnce);
-        await Task.WhenAll(games.Where(x => !cache.Descriptions.ContainsKey(x)).Distinct().ToList().Chunk(batchSize).Select(async batch =>
-        {
-            await turns.WaitAsync(cancellation);
-            try
-            {
-                if (problem is not null || Volatile.Read(ref requests) >= most)
-                {
-                    Skip(batch);
-                    return;
-                }
-
-                Interlocked.Increment(ref requests);
-
-                IReadOnlyDictionary<uint, GameDossier> dossiers = await Read(library, reader, batch, cancellation);
-                IReadOnlyList<GameReading> readings = await ai.Describe(PromptProvider.Claude, asked, dossiers.Values.ToList(), cancellation);
-                cache.Keep(readings.Where(x => !x.IsDeclined)
-                    .Select(x => new GameDescription { AppId = x.AppId, Ratings = asked.ToDictionary(y => y.Id, y => new DescriptorRating(x.Levels.GetValueOrDefault(y.Id), y.Revision)) })
-                    .ToList());
-            }
-            catch (AiRefusedException)
-            {
-                Skip(batch);
-            }
-            catch (SteamStoreException exception)
-            {
-                TestContext.Current.TestOutputHelper?.WriteLine($"Not read: {string.Join(',', batch)} {exception.Message}");
-                Skip(batch);
-            }
-            catch (AiUnavailableException exception)
-            {
-                problem = exception.Message;
-                Skip(batch);
-            }
-            finally
-            {
-                turns.Release();
-            }
-        }));
-    }
-
-    // The store now and then says it is busy, which a run of many minutes should not end on.
-    private async Task<IReadOnlyDictionary<uint, GameDossier>> Read(BenchmarkLibrary library, DossierReader reader, IReadOnlyList<uint> games, CancellationToken cancellation = default)
-    {
-        for (int tried = 1; ; tried++)
-        {
-            try
-            {
-                return await reader.Read(library.Account, games, "US", cancellation);
-            }
-            catch (SteamStoreException) when (tried < 3)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(5 * tried), cancellation);
-            }
-        }
-    }
-
-    private void Skip(IReadOnlyList<uint> games)
-    {
-        lock (undescribed)
-        {
-            undescribed.UnionWith(games);
-        }
     }
 
     private string Summary(List<SeedOutcome> outcomes)
@@ -345,11 +248,4 @@ public sealed class SeedBenchmark : IDisposable
 
     private string Name(BenchmarkLibrary library, uint appId)
         => library.Info.GetValueOrDefault(appId)?.Name ?? appId.ToString(CultureInfo.InvariantCulture);
-
-    private string Folder()
-        => Environment.GetEnvironmentVariable("STEAMCURATOR_BENCHMARK_CACHE")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache", "steamcurator-benchmark");
-
-    private int Setting(string name, int fallback)
-        => int.TryParse(Environment.GetEnvironmentVariable($"STEAMCURATOR_BENCHMARK_{name}"), CultureInfo.InvariantCulture, out int value) ? value : fallback;
 }
