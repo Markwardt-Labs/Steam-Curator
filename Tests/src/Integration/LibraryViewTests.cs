@@ -426,13 +426,13 @@ public sealed class LibraryViewTests
         Expand(filters, "SortSection");
         ItemsControl list = filters.FindControl<ItemsControl>("SortList")!;
         List<Button> choices = list.GetVisualDescendants().OfType<Button>().ToList();
-        Assert.Equal(["Appraisal", "Tracking", "Rating", "Discount", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical", "Random"], choices.Select(x => (string?)x.Content));
+        Assert.Equal(["Appraisal", "Tracking", "Rating", "Price", "Discount", "Last Played", "Playtime", "Size On Disk", "Release Date", "Alphabetical", "Random"], choices.Select(x => (string?)x.Content));
         Assert.NotEqual("Beta", library.Games[1].Name);
 
-        Click(choices[5]);
+        Click(choices[6]);
 
         Assert.Equal(["Alpha", "Beta", "Filler 01"], library.Games.Take(3).Select(x => x.Name));
-        Assert.Contains("active", choices[5].Classes);
+        Assert.Contains("active", choices[6].Classes);
 
         Recommend();
         Assert.False(filters.FindControl<Expander>("SortSection")!.IsEffectivelyVisible);

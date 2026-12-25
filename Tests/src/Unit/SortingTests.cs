@@ -73,6 +73,68 @@ public sealed class SortingTests
     }
 
     [Fact]
+    public async Task SortingByPriceListsTheCheapestFirstAndGamesWithoutAPriceLastByName()
+    {
+        await OpenWishlist();
+
+        Sort("Price");
+
+        Assert.Equal(["Alpha", "Beta", "Gamma", "Delta", "Epsilon"], Names());
+        Assert.Equal("Price", library.Sort.Summary);
+        Assert.All(library.Page.Cards, x => Assert.Null(x.Heading));
+    }
+
+    [Fact]
+    public async Task SortingByPriceListsAGameThatIsOwnedAmongThoseWithoutAPrice()
+    {
+        test.Resumes(test.SignIn(new OwnedGame { AppId = 2, Name = "Beta" }));
+        await library.Open(test.Session);
+        library.Show(GameOwnership.Backburner | GameOwnership.Owned);
+
+        Sort("Price");
+
+        Assert.Equal(["Alpha", "Gamma", "Beta", "Delta", "Epsilon"], Names());
+    }
+
+    [Fact]
+    public async Task ASearchByPriceFromALowestOneStartsWhereSuchGamesBegin()
+    {
+        Shelve(2000, x => x / 100m);
+        await Open();
+        await library.Searching;
+        Sort("Price");
+        await library.Searching;
+        queries.Clear();
+
+        library.Price.Shortcuts.Single(x => x.Label == "Over $10").ToggleCommand.Execute(null);
+        await library.Searching;
+
+        // The games from $10 up begin a thousand in, and are reached in a handful of requests rather than page by page.
+        Assert.InRange(queries.Count, 1, 12);
+        Assert.InRange(queries[^1].Start, 900, 1000);
+        Assert.Equal(1000u, library.Games[0].AppId);
+    }
+
+    [Fact]
+    public async Task ASearchByPriceEndsAtThePageWhereEveryGameIsOverTheHighestPrice()
+    {
+        // Outside the US the store is not asked for a highest price, so it goes on to the dearer games.
+        Shelve(2000, x => x < 5 ? 1 : 50);
+        await Open();
+        await library.Searching;
+        Sort("Price");
+        await library.Searching;
+        queries.Clear();
+
+        library.Price.Shortcuts.Single(x => x.Label == "Under $10").ToggleCommand.Execute(null);
+        await library.Searching;
+
+        Assert.Equal(2, queries.Count);
+        Assert.Equal(5, library.Games.Count);
+        Assert.False(library.CanRetry);
+    }
+
+    [Fact]
     public async Task SortingByTrackingHeadsASectionForEachLevel()
     {
         test.Tracked[3] = Tracking.Priority;
@@ -463,6 +525,7 @@ public sealed class SortingTests
     [InlineData("Rating", "Rating")]
     [InlineData("Release Date", "Newest")]
     [InlineData("Alphabetical", "Name")]
+    [InlineData("Price", "Price")]
     public async Task AllGamesAreSearchedInTheChosenOrder(string sort, string order)
     {
         Find(2, 1, 2);
@@ -481,6 +544,7 @@ public sealed class SortingTests
     [InlineData("Rating", "Upcoming")]
     [InlineData("Release Date", "Upcoming")]
     [InlineData("Alphabetical", "Name")]
+    [InlineData("Price", "Price")]
     public async Task OnlyUpcomingGamesAreSearchedForWhateverTheOrder(string sort, string order)
     {
         Find(2, 4, 5);
@@ -591,6 +655,22 @@ public sealed class SortingTests
             .Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
             .Callback((StoreSearchQuery query, CancellationToken _) => queries.Add(query))
             .ReturnsAsync(new StoreSearchPage { AppIds = appIds, Total = total });
+
+    // A store of games listed in the order their ids are in, each at the price its id gives.
+    private void Shelve(int total, Func<uint, decimal> price)
+    {
+        test.Store
+            .Setup(x => x.Search(It.IsAny<StoreSearchQuery>(), It.IsAny<CancellationToken>()))
+            .Callback((StoreSearchQuery query, CancellationToken _) => queries.Add(query))
+            .ReturnsAsync((StoreSearchQuery query, CancellationToken _) => new StoreSearchPage
+            {
+                AppIds = Enumerable.Range(query.Start, Math.Max(0, Math.Min(Math.Max(query.Count, 25), total - query.Start))).Select(x => (uint)x).ToList(),
+                Total = total
+            });
+        test.Store
+            .Setup(x => x.GetGames(It.IsAny<IReadOnlyCollection<uint>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<uint> ids, string _, CancellationToken _) => ids.Select(x => new StoreGame { AppId = x, Name = $"Game {x:0000}", Price = price(x) }).ToList());
+    }
 
     private IEnumerable<string> Names()
         => library.Games.Select(x => x.Name);

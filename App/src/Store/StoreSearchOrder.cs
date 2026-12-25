@@ -13,5 +13,8 @@ internal enum StoreSearchOrder
     Upcoming,
 
     /// <summary>Released and unreleased games, by name.</summary>
-    Name
+    Name,
+
+    /// <summary>Released and unreleased games, cheapest first: free ones, then by price, then those without one.</summary>
+    Price
 }

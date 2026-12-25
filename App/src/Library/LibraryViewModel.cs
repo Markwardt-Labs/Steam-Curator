@@ -2155,6 +2155,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             GameSort.Appraisal => games.OrderByDescending(x => x.Appraisal is Appraisal appraisal ? (int)appraisal : 0),
             GameSort.Tracking => games.OrderByDescending(x => x.Tracking is Tracking level ? (int)level : 0),
             GameSort.Rating => ByRating(games),
+            GameSort.Price => games.OrderBy(PriceOf),
             GameSort.Discount => games.OrderByDescending(DiscountOf),
             GameSort.LastPlayed => ByLastPlayed(games),
             GameSort.Playtime => games.OrderByDescending(x => x.Owned?.Playtime ?? TimeSpan.Zero),
@@ -2193,6 +2194,10 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // What the card shows: a game that is owned is not on sale to its owner.
     private int DiscountOf(IGameEntry entry)
         => entry.IsDiscounted ? entry.Info!.DiscountPercent : 0;
+
+    // What the card shows: a game that is owned has no price to its owner.
+    private decimal PriceOf(IGameEntry entry)
+        => entry.IsOwned ? decimal.MaxValue : entry.Info?.Price ?? decimal.MaxValue;
 
     // Which games lead the search results. A game kept in the list stays on the side of the store's matches it was on, unless
     // a change of the user's has made the order lead with it.
@@ -2384,6 +2389,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         {
             await Task.Delay(delay, cancellation);
             await StartAtRandom(cancellation);
+            await StartAtLowestPrice(cancellation);
 
             // Some games are left out here, so filling the rows can take more than one request.
             do
@@ -2410,7 +2416,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 }
 
                 allTotal = found.Total;
-                nextStart = found.AppIds.Count > 0 && !IsPastWindow(query, found.AppIds, info) ? nextStart + query.Count : allTotal;
+                nextStart = found.AppIds.Count > 0 && !IsPastWindow(query, found.AppIds, info) && !IsPastPrice(query, found.AppIds, info) ? nextStart + query.Count : allTotal;
             }
             while (IsShort() && ++requests < searchLimit);
 
@@ -2443,6 +2449,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         => Sort.Value switch
         {
             GameSort.Alphabetical => StoreSearchOrder.Name,
+            GameSort.Price => StoreSearchOrder.Price,
             _ when Release.Value.Period == ReleasePeriod.Upcoming => StoreSearchOrder.Upcoming,
             GameSort.Rating => StoreSearchOrder.Rating,
             GameSort.ReleaseDate => StoreSearchOrder.Newest,
@@ -2477,6 +2484,51 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         StoreSearchPage probe = await store.Search(query with { Count = 1 }, cancellation);
         allTotal = probe.Total;
         nextStart = Random.Shared.Next((allTotal + query.Count - 1) / query.Count) * query.Count;
+    }
+
+    // The store cannot be asked for a lowest price, and can have most of its games under one. Listed cheapest first, where
+    // those from it up begin is found by halving.
+    private async Task StartAtLowestPrice(CancellationToken cancellation = default)
+    {
+        StoreSearchQuery query = Query();
+        if (query.Order != StoreSearchOrder.Price || nextStart != 0 || results is not null || Price.Value.Minimum is not decimal lowest)
+        {
+            return;
+        }
+
+        int below = 0;
+        int above = (await store.Search(query with { Count = 1 }, cancellation)).Total;
+        while (above - below > query.Count)
+        {
+            int middle = below + ((above - below) / 2);
+            StoreSearchPage probe = await store.Search(query with { Start = middle, Count = 1 }, cancellation);
+            List<decimal> prices = (await store.GetGames(probe.AppIds, country, cancellation)).Select(x => x.Price).OfType<decimal>().Order().ToList();
+
+            // By the middle price of those sent, as the store files a few games away from their price.
+            if (prices.Count > 0 && prices[prices.Count / 2] < lowest)
+            {
+                below = middle;
+            }
+            else
+            {
+                above = middle;
+            }
+        }
+
+        nextStart = below;
+    }
+
+    // Cheapest first, a page of games all over the highest price leaves nothing further on that could be under it. The store
+    // is asked for a highest price only in the US, so elsewhere it goes on to the dearer games.
+    private bool IsPastPrice(StoreSearchQuery query, IReadOnlyList<uint> appIds, Dictionary<uint, StoreGame> info)
+    {
+        if (query.Order != StoreSearchOrder.Price || Price.Value.Maximum is not decimal highest)
+        {
+            return false;
+        }
+
+        List<decimal> prices = appIds.Select(x => info.GetValueOrDefault(x)?.Price).OfType<decimal>().ToList();
+        return prices.Count > 0 && prices.All(x => x > highest);
     }
 
     // Newest first, a page of games all released before the window leaves nothing further on that could be in it.

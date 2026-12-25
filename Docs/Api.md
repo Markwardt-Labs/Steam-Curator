@@ -85,7 +85,8 @@ between the user's actions and need no locking. Signing out closes the library a
 `GameList` names what is shown: the games or the recommendations. With an included status or custom
 tag, or an appraisal filter, the games are arranged from the entries. Otherwise the filters go into a
 `StoreSearchQuery`, read further as the end of the grid is reached, and a newer search cancels the one before it. Sorted
-by appraisal or last played, the results are led by the entries that have the one sorted by. What the search cannot apply is left out of its results on this machine. A search asked
+by appraisal or last played, the results are led by the entries that have the one sorted by. Sorted by price, the store's
+own order is used, and since it cannot be asked for a lowest price, where one begins in that order is found by halving. What the search cannot apply is left out of its results on this machine. A search asked
 for before the account's country is known is started once it is.
 
 An `ICardPage` makes a card at once for each game, then reads the descriptions of those added and downloads their

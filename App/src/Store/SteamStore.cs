@@ -251,6 +251,7 @@ internal sealed class SteamStore(HttpClient http) : ISteamStore
             StoreSearchOrder.Newest => "sort_by=Released_DESC",
             StoreSearchOrder.Upcoming => "sort_by=Released_ASC",
             StoreSearchOrder.Name => "sort_by=Name_ASC",
+            StoreSearchOrder.Price => "sort_by=Price_ASC",
             _ => "sort_by=Reviews_DESC"
         };
         if (query.IsUpcomingOnly || query.Order == StoreSearchOrder.Upcoming)

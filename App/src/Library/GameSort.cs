@@ -34,5 +34,8 @@ internal enum GameSort
     Random,
 
     /// <summary>Biggest discount first, games not on sale last.</summary>
-    Discount
+    Discount,
+
+    /// <summary>Cheapest first, free games leading, games without a price to show last.</summary>
+    Price
 }

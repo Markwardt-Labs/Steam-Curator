@@ -303,6 +303,7 @@ public sealed class SteamStoreTests
     [InlineData("Newest", "&sort_by=Released_DESC", "filter=")]
     [InlineData("Upcoming", "&filter=comingsoon&sort_by=Released_ASC", "Reviews")]
     [InlineData("Name", "&sort_by=Name_ASC", "filter=")]
+    [InlineData("Price", "&sort_by=Price_ASC", "filter=")]
     public async Task SearchListsInTheOrderAskedFor(string order, string expected, string absent)
     {
         SteamStore store = Create("""{"success":1,"total_count":0,"results_html":""}""", out FakeHttp http);

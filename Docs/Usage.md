@@ -92,6 +92,7 @@ order above. Games that are equal are listed by name.
 | `Appraisal` | `Favorite`, then down to `Hate` | Unappraised |
 | `Tracking` | `Priority`, then `Tracked`, then `Backburner` | Untracked |
 | `Rating` | Highest rated | Unreviewed |
+| `Price` | Cheapest, free games first | No price to show, your own games among them |
 | `Discount` | Biggest discount | Not on sale |
 | `Last Played` | Most recently played | Never played |
 | `Playtime` | Most hours played | Unplayed |
@@ -103,6 +104,9 @@ order above. Games that are equal are listed by name.
 A sort never hides a game. Steam's store knows nothing of your appraisals, tracking or playtime, so when the games come from
 the store, `Appraisal` lists your appraised games first, `Tracking` your tracked games and `Last Played` and `Playtime` the games you have played and `Size On Disk` those installed and `Discount` those the app knows to be on sale, those that pass
 the filters. The store's matches follow, none of them twice, in the order they would have without a sort.
+
+`Price` leads with none of them: the store lists its matches by price itself, so games of yours sit where their price puts
+them, as do a few the store files away from the price shown. With a lowest price set, the app jumps to where such games begin.
 
 Under `Appraisal` and `Tracking` each level is headed by its icon and name, with a horizontal bar along the rest of the row, so the
 levels do not run together. The first level is headed too, at the top. Games with no appraisal or tracking form a level of their own,
