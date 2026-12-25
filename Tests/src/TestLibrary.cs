@@ -70,15 +70,23 @@ internal sealed class TestLibrary
                 return Task.CompletedTask;
             });
         DismissalStore.Setup(x => x.Load("user", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => Dismissed.ToDictionary(x => x, _ => Dismissal.Dismissed).Concat(Expelled.ToDictionary(x => x, _ => Dismissal.Expelled)).ToDictionary());
+            .ReturnsAsync(() => Passed.ToDictionary(x => x, _ => Dismissal.Passed)
+                .Concat(Avoided.ToDictionary(x => x, _ => Dismissal.Avoided))
+                .Concat(Expelled.ToDictionary(x => x, _ => Dismissal.Expelled))
+                .ToDictionary());
         DismissalStore.Setup(x => x.Set("user", It.IsAny<uint>(), It.IsAny<Dismissal?>(), It.IsAny<CancellationToken>()))
             .Returns((string _, uint appId, Dismissal? dismissal, CancellationToken _) =>
             {
-                Dismissed.Remove(appId);
+                Passed.Remove(appId);
+                Avoided.Remove(appId);
                 Expelled.Remove(appId);
-                if (dismissal == Dismissal.Dismissed)
+                if (dismissal == Dismissal.Passed)
                 {
-                    Dismissed.Add(appId);
+                    Passed.Add(appId);
+                }
+                else if (dismissal == Dismissal.Avoided)
+                {
+                    Avoided.Add(appId);
                 }
                 else if (dismissal == Dismissal.Expelled)
                 {
@@ -190,10 +198,13 @@ internal sealed class TestLibrary
     /// <summary>Gets or sets what Steam's files on this computer say. By default Steam is not found.</summary>
     public SteamInstallation Steam { get; set; } = new();
 
-    /// <summary>Gets the games saved as dismissed.</summary>
-    public HashSet<uint> Dismissed { get; } = [];
+    /// <summary>Gets the games saved as passed.</summary>
+    public HashSet<uint> Passed { get; } = [];
 
-    /// <summary>Gets the games the dismissed games file holds as expelled.</summary>
+    /// <summary>Gets the games saved as avoided.</summary>
+    public HashSet<uint> Avoided { get; } = [];
+
+    /// <summary>Gets the games saved as expelled.</summary>
     public HashSet<uint> Expelled { get; } = [];
 
     /// <summary>Gets how the games saved as tracked are tracked, by application id.</summary>

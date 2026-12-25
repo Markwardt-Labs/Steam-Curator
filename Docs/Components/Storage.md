@@ -8,7 +8,7 @@ its own file, since signing out deletes it and nothing else.
 | Kept | Written | Read |
 | --- | --- | --- |
 | Appraisals, a row each | When changed | When the account is opened |
-| Tracked games, dismissed and expelled games, views, seeds and preferences, each whole as JSON | When changed | When the account is opened |
+| Tracked games, dismissed games at each level, views, seeds and preferences, each whole as JSON | When changed | When the account is opened |
 | Owned games, store information about games, wishlist and ignored games, a row each | As a refresh goes, and after a change | When the account is opened |
 | Store tag names, whole | With the lists | When the account is opened |
 | When all of it was last read from Steam | After a refresh without a failure | When the account is opened |

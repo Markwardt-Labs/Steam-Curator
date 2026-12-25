@@ -1209,7 +1209,7 @@ public sealed class LibraryViewTests
     }
 
     [AvaloniaFact]
-    public void RightClickingACardOffersToAppraiseTagTrackDismissAndExpelInSections()
+    public void RightClickingACardOffersToAppraiseTrackAndDismissInSections()
     {
         Open();
         Show(GameOwnership.Backburner);
@@ -1219,10 +1219,10 @@ public sealed class LibraryViewTests
         Assert.True(menu.IsOpen);
         Assert.Null(library.Details);
         List<MenuItem> items = menu.Items.OfType<MenuItem>().Where(x => x.IsVisible).ToList();
-        Assert.Equal(["Appraise", "Prioritize", "Track", "Backburn", "Dismiss", "Expel"], items.Select(x => x.Header));
+        Assert.Equal(["Appraise", "Prioritize", "Track", "Backburn", "Pass", "Avoid", "Expel"], items.Select(x => x.Header));
         Assert.All(items, x => Assert.True(x.IsVisible && x.IsEffectivelyEnabled));
         Assert.Equal(
-            ["Appraise", "-", "Prioritize", "Track", "Backburn", "-", "Dismiss", "Expel"],
+            ["Appraise", "-", "Prioritize", "Track", "Backburn", "-", "Pass", "Avoid", "Expel"],
             menu.Items.OfType<Control>().Where(x => x.IsVisible).Select(x => x is Separator ? "-" : (string)((MenuItem)x).Header!));
         List<MenuItem> marked = [.. items.Skip(1)];
         List<string?> Ticked()
@@ -1253,9 +1253,9 @@ public sealed class LibraryViewTests
         Appraise(Appraisal.Love);
         Assert.Null(game.Appraisal);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
-        Choose(items[4]);
+        Choose(items[5]);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal(["Dismiss"], Ticked());
+        Assert.Equal(["Avoid"], Ticked());
 
         // Tracking a dismissed game brings it back, and choosing what is ticked takes it away.
         Choose(items[1]);
@@ -1266,22 +1266,32 @@ public sealed class LibraryViewTests
         Assert.Empty(Ticked());
         Choose(items[2]);
         Assert.Equal(["Track"], Ticked());
-        Choose(items[4]);
-        Assert.Equal(["Dismiss"], Ticked());
-        Choose(items[4]);
+        Choose(items[5]);
+        Assert.Equal(["Avoid"], Ticked());
+        Choose(items[5]);
         Assert.Empty(Ticked());
 
-        // Expelling is dismissing more, and moves between the two.
-        Choose(items[5]);
+        // Passing and expelling are the other levels of dismissing, and a game moves between them.
+        Choose(items[6]);
         Assert.Equal(["Expel"], Ticked());
-        Choose(items[4]);
-        Assert.Equal(["Dismiss"], Ticked());
         Choose(items[5]);
+        Assert.Equal(["Avoid"], Ticked());
+        Choose(items[6]);
         Assert.Equal(["Expel"], Ticked());
         Assert.Contains(2u, test.Expelled);
-        Choose(items[5]);
+        Choose(items[6]);
         Assert.Empty(Ticked());
         Assert.Empty(test.Expelled);
+        Choose(items[4]);
+        Assert.Equal(["Pass"], Ticked());
+        Assert.Contains(2u, test.Passed);
+        Choose(items[5]);
+        Assert.Equal(["Avoid"], Ticked());
+        Choose(items[4]);
+        Assert.Equal(["Pass"], Ticked());
+        Choose(items[4]);
+        Assert.Empty(Ticked());
+        Assert.Empty(test.Passed);
         Appraise(Appraisal.Hate);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()));
         menu.Hide();

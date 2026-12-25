@@ -779,8 +779,8 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         bool? isIgnored = appraisal is Appraisal.Dislike or Appraisal.Hate || wasDismissed ? true
             : appraisal is not null || previous is Appraisal.Dislike or Appraisal.Hate ? false : null;
 
-        // A game that was only dismissed by being ignored is saved as dismissed, for the appraisal not to end that.
-        if (wasDismissed && appraisal is not null && !entry.IsDismissalSaved && !await SaveDismissal(entry, Dismissal.Dismissed, "Not appraised. "))
+        // A game that was only dismissed by being ignored is saved as avoided, for the appraisal not to end that.
+        if (wasDismissed && appraisal is not null && entry.SavedDismissal is null && !await SaveDismissal(entry, Dismissal.Avoided, "Not appraised. "))
         {
             return;
         }
@@ -800,37 +800,21 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     }
 
     /// <inheritdoc />
-    public async Task ToggleDismissed(IGameEntry entry)
+    public async Task ToggleDismissal(IGameEntry entry, Dismissal level)
     {
         if (!IsEditable || !areTrackedLoaded)
         {
             return;
         }
 
-        if (entry.IsDismissed && !entry.IsExpelled)
+        string done = level.ToString().ToLowerInvariant();
+        if (entry.Dismissal == level)
         {
-            await Undismiss(entry, "Still dismissed. ");
+            await Undismiss(entry, $"Still {done}. ");
             return;
         }
 
-        await Dismiss(entry, Dismissal.Dismissed, "Not dismissed. ");
-    }
-
-    /// <inheritdoc />
-    public async Task ToggleExpelled(IGameEntry entry)
-    {
-        if (!IsEditable || !areTrackedLoaded)
-        {
-            return;
-        }
-
-        if (entry.IsExpelled)
-        {
-            await Undismiss(entry, "Still expelled. ");
-            return;
-        }
-
-        await Dismiss(entry, Dismissal.Expelled, "Not expelled. ");
+        await Dismiss(entry, level, $"Not {done}. ");
     }
 
     // Dismisses a game that is not, or changes how much, and has Steam ignore it.
@@ -849,7 +833,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
         // Saved first and Steam asked after: a game the store has no page for, which it will not ignore, can still be dismissed.
         if (await SaveDismissal(entry, level, failure) && !entry.IsIgnored)
         {
-            await Settle(entry, true, level == Dismissal.Expelled ? "Expelled here, but Steam did not ignore it. " : "Dismissed here, but Steam did not ignore it. ");
+            await Settle(entry, true, $"{level} here, but Steam did not ignore it. ");
         }
     }
 
@@ -872,7 +856,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
     // Records how a game is dismissed, or that it is not, telling whether that holds when it returns.
     private async Task<bool> SaveDismissal(IGameEntry entry, Dismissal? level, string failure)
     {
-        if ((entry.IsDismissalSaved == (level is not null) && entry.IsExpelledSaved == (level == Dismissal.Expelled)) || session is not SteamSession current || !areTrackedLoaded)
+        if (entry.SavedDismissal == level || session is not SteamSession current || !areTrackedLoaded)
         {
             return true;
         }
@@ -892,8 +876,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 dismissed.Remove(entry.AppId);
             }
 
-            entry.IsExpelledSaved = level == Dismissal.Expelled;
-            entry.IsDismissalSaved = level is not null;
+            entry.SavedDismissal = level;
             Sync();
             return true;
         }
@@ -1027,7 +1010,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
 
     /// <inheritdoc />
     IReadOnlyList<IGameEntry> IRecommendationHost.GetDismissed()
-        => entries.Values.Where(x => x.IsDismissed && x.Appraisal is null && x.Info is not null).ToList();
+        => entries.Values.Where(x => x.IsDismissed && !x.IsPassed && x.Appraisal is null && x.Info is not null).ToList();
 
     /// <inheritdoc />
     IReadOnlyList<IGameEntry> IRecommendationHost.GetTracked()
@@ -1595,9 +1578,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
             foreach ((uint appId, Dismissal level) in savedDismissals)
             {
                 dismissed[appId] = level;
-                IGameEntry entry = Entry(appId);
-                entry.IsExpelledSaved = level == Dismissal.Expelled;
-                entry.IsDismissalSaved = true;
+                Entry(appId).SavedDismissal = level;
             }
 
             tracked.Clear();
@@ -1956,8 +1937,7 @@ internal sealed partial class LibraryViewModel : ObservableObject, ILibraryViewM
                 CanAppraise = areAppraisalsLoaded,
                 CanTrack = areTrackedLoaded,
                 SavedTracking = tracked.TryGetValue(appId, out Tracking level) ? level : null,
-                IsDismissalSaved = dismissed.ContainsKey(appId),
-                IsExpelledSaved = dismissed.TryGetValue(appId, out Dismissal dismissal) && dismissal == Dismissal.Expelled,
+                SavedDismissal = dismissed.TryGetValue(appId, out Dismissal dismissal) ? dismissal : null,
                 CanUseSteam = installation.IsFound,
                 Installed = installation.Games.GetValueOrDefault(appId),
                 LocalSettings = installation.Settings.GetValueOrDefault(appId),

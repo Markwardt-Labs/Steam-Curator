@@ -409,7 +409,7 @@ public sealed class RecommendationsTests
     [Fact]
     public async Task DismissedGamesAreNotSuggestedWhetherOrNotSteamIgnoresThem()
     {
-        test.Dismissed.Add(100);
+        test.Avoided.Add(100);
         await Open();
 
         await recommendations.FindCommand.ExecuteAsync(null);

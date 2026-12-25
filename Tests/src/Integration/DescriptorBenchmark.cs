@@ -62,7 +62,8 @@ public sealed class DescriptorBenchmark : IDisposable
 
         List<uint> wanted = library.Appraisals.Where(x => x.Value >= Appraisal.Like).Select(x => x.Key).Where(library.Info.ContainsKey).Order().ToList();
         List<uint> unwanted = library.Appraisals.Where(x => x.Value < Appraisal.Like).Select(x => x.Key)
-            .Concat(library.Dismissals.Keys.Concat(library.Ignored).Where(x => !library.Appraisals.ContainsKey(x)))
+            .Concat(library.Dismissals.Keys.Concat(library.Ignored)
+                .Where(x => !library.Appraisals.ContainsKey(x) && library.Dismissals.GetValueOrDefault(x) != Dismissal.Passed))
             .Distinct()
             .Where(library.Info.ContainsKey)
             .Order()
@@ -141,7 +142,7 @@ public sealed class DescriptorBenchmark : IDisposable
         List<GameNote> notes = library.State.Notes.Where(x => !away.Contains(x.AppId)).ToList();
         return new TreeEvidenceBuilder().Build(
             all.Where(x => x.Appraisal is not null).ToList(),
-            all.Where(x => x.IsDismissed && x.Appraisal is null).ToList(),
+            all.Where(x => x.IsDismissed && !x.IsPassed && x.Appraisal is null).ToList(),
             all.Where(x => x.IsTracked && !x.IsDismissed && x.Appraisal is null).ToList(),
             x => library.TagNames.GetValueOrDefault(x),
             notes.Select(x => (library.Info.GetValueOrDefault(x.AppId)?.Name ?? $"App {x.AppId}", library.Appraisals.TryGetValue(x.AppId, out Appraisal a) ? a : (Appraisal?)null, x.Liked, x.Disliked)).ToList());

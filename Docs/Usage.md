@@ -49,7 +49,7 @@ Steam account's security settings.
 There is one list of games: a grid of cards showing a game's banner, title, type badges, rating, tags, description
 and screenshots, with how long you have played it and when you last did if it is in your library. Click a card for
 the game's full information. To appraise, track or dismiss the game, right click its card, or focus the card and
-press the Menu key: the menu starts with `Play` or `Install` and `Steam`, where they apply, and `Appraise`; then `Prioritize`, `Track` and `Backburn`; then `Dismiss` and `Expel`, each group set apart.
+press the Menu key: the menu starts with `Play` or `Install` and `Steam`, where they apply, and `Appraise`; then `Prioritize`, `Track` and `Backburn`; then `Pass`, `Avoid` and `Expel`, each group set apart.
 Choosing one the game already has, marked with a tick, takes it away. The information screen has buttons to appraise and track, the tracking one holding the same last two groups.
 
 A card the app has saved from before is shown at once, and changes in place if the store now says otherwise. Any
@@ -335,7 +335,7 @@ closed.
 
 A card shows its game's appraisal as an icon in its top right corner, and none for an unappraised game. Point at the
 icon to see its name. Beside it, to its left, an amber flag marks a `Priority` game, a green bookmark a `Tracked` game, blue pause bars a `Backburner`
-game, a grey crossed circle a dismissed one and a red one an expelled one. A violet clock, furthest left, marks a game the store says is not
+game, grey double arrows a passed one, a grey crossed circle an avoided one and a red crossed circle an expelled one. A violet clock, furthest left, marks a game the store says is not
 released yet.
 
 A game not in your library shows its price in a dark pill, under the rating on a detailed card and in the bottom left corner of
@@ -371,23 +371,28 @@ Your appraisal decides whether a game is ignored on your Steam account:
 
 ## Dismissing
 
-`Dismiss`, in a game's card menu and in the menu of the tracking button on its information
-screen, says a game does not interest you, whether or not you have appraised it. It is saved on this machine as dismissed, the game
-is ignored on your Steam account, and tracking stops, taking it off the wishlist if you do not own it. A game that is
-ignored on Steam and has no appraisal also counts as dismissed, wherever it was ignored. `+` on `Dismissed` under `Tracking`
-lists these games, expelled ones too. Choosing `Dismiss` again, while a game is dismissed and so ticked, forgets the dismissal and stops
-ignoring the game, except one with a `Dislike` or `Hate` appraisal, which that appraisal keeps ignored. The tracking button reads `Dismissed` and is
-highlighted while a game is dismissed.
+`Pass`, `Avoid` and `Expel`, in a game's card menu and in the menu of the tracking button on its information screen,
+dismiss a game, whether or not you have appraised it. They differ only in what recommendations learn from it:
 
-`Expel` is a stronger dismissal, for games you want nothing like. It does everything `Dismiss` does, and the game is
-ticked under `Expel` instead. A game is either dismissed or expelled, so choosing one while the other is ticked changes it, with
-no change to Steam, and choosing `Expel` again forgets it as `Dismiss` does. The card marks it with a red crossed circle and the tracking button reads `Expelled`.
-Recommendations take more from an expelled game's tags than from a dismissed one's, and never suggest either.
+| Choice | For | Counts against games like it |
+| --- | --- | --- |
+| `Pass` | A game you do not want suggested again, for any reason that says nothing of your taste | Not at all |
+| `Avoid` | A game that does not interest you | A little |
+| `Expel` | A game you want nothing like | More |
 
-Tracking a dismissed or expelled game, at any level, brings it back. A game ignored for its `Dislike` or `Hate`
+A dismissed game is saved as such on this machine, is ignored on your Steam account, stops being tracked, leaving the
+wishlist if you do not own it, and is never recommended. A game that is ignored on Steam and has no appraisal counts as
+avoided, wherever it was ignored. `+` on `Dismissed` under `Tracking` lists the games dismissed at any level, and the
+tracking button reads `Passed`, `Avoided` or `Expelled`, highlighted.
+
+A game is dismissed at one level, ticked in the menu, so choosing another changes it, with no change to Steam. Choosing
+the ticked one again forgets the dismissal and stops ignoring the game, except one with a `Dislike` or `Hate` appraisal,
+which that appraisal keeps ignored.
+
+Tracking a dismissed game, at any level, brings it back. A game ignored for its `Dislike` or `Hate`
 appraisal alone is not dismissed, and tracking it leaves it ignored.
 
-Appraising a dismissed game keeps it dismissed, with the appraisal. Dismissed games are never recommended.
+Appraising a dismissed game keeps it dismissed at its level, with the appraisal, which recommendations then go by.
 A tracked game whose wishlist entry cannot be removed is not dismissed. Dismissing is saved before Steam is asked to
 ignore the game, so a game Steam will not ignore, such as one that has left the store, is still dismissed, and a message says
 that Steam did not ignore it. Bringing back a game with no appraisal is refused while Steam still ignores it, since
@@ -498,7 +503,7 @@ The controls are:
   what is new or redefined.
 
 With no tree, `Create Tree` asks for one made from your notes first, and then what sets the games you want apart from
-those you do not. The AI first reads the store pages and reviews of up to 80 of your appraised, tracked and dismissed
+those you do not. The AI first reads the store pages and reviews of up to 80 of your appraised, tracked, avoided and expelled
 games. Anything you write in the box is covered too. Nothing is described until you have a tree.
 
 With a tree, it is changed three ways:

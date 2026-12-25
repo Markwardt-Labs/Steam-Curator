@@ -1,6 +1,6 @@
 namespace Markwardt.SteamCurator;
 
-/// <summary>What the user's appraised, dismissed and tracked games say about the tags they like and dislike.</summary>
+/// <summary>What the user's appraised, avoided, expelled and tracked games say about the tags they like and dislike.</summary>
 internal interface ITasteProfile
 {
     /// <summary>Tells how far a game's tags lean toward what the user likes.</summary>
@@ -8,7 +8,7 @@ internal interface ITasteProfile
     /// <returns>A share from zero, no lean toward it, to one, the strongest.</returns>
     double Affinity(IReadOnlyList<int> tags);
 
-    /// <summary>Tells how far a game's tags lean toward what the user dislikes or dismissed.</summary>
+    /// <summary>Tells how far a game's tags lean toward what the user dislikes, avoided or expelled.</summary>
     /// <param name="tags">The game's tag ids, most relevant first.</param>
     /// <returns>A share from zero, no lean away from it, to one, the strongest.</returns>
     double Aversion(IReadOnlyList<int> tags);
@@ -50,7 +50,7 @@ internal sealed class TasteProfile : ITasteProfile
     // How much each kind of verdict counts for or against.
     private readonly (Appraisal Appraisal, double Weight)[] likes = [(Appraisal.Favorite, 3), (Appraisal.Love, 2), (Appraisal.Like, 1)];
     private readonly (Appraisal Appraisal, double Weight)[] dislikes = [(Appraisal.Dislike, 1), (Appraisal.Hate, 2)];
-    private readonly double dismissalWeight = 0.5;
+    private readonly double avoidanceWeight = 0.5;
     private readonly double expulsionWeight = 1.5;
 
     // Tracking leans a profile the way an appraisal does: a priority as a Love, a tracked game as a Like and a backburner game only a little.
@@ -62,7 +62,7 @@ internal sealed class TasteProfile : ITasteProfile
 
     /// <summary>Initializes a new instance of the <see cref="TasteProfile"/> class.</summary>
     /// <param name="appraised">The appraised games, with the store's information where it is known.</param>
-    /// <param name="dismissed">The games dismissed without an appraisal, with the store's information where it is known.</param>
+    /// <param name="dismissed">The games avoided or expelled without an appraisal, with the store's information where it is known. Passed games are not to be given.</param>
     /// <param name="tracked">The games tracked without an appraisal, with the store's information where it is known.</param>
     public TasteProfile(IEnumerable<IGameEntry> appraised, IEnumerable<IGameEntry> dismissed, IEnumerable<IGameEntry>? tracked = null)
     {
@@ -84,7 +84,7 @@ internal sealed class TasteProfile : ITasteProfile
             }
         }
 
-        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -(x.IsExpelled ? expulsionWeight : dismissalWeight), false)));
+        verdicts.AddRange(dismissed.Where(x => x.Info is { TagIds.Count: > 0 }).Select(x => new Verdict(x.Info!.TagIds, -(x.IsExpelled ? expulsionWeight : avoidanceWeight), false)));
 
         // An appraisal says more than tracking, so a game with one counts only by it.
         foreach (IGameEntry entry in (tracked ?? []).Where(x => x.Appraisal is null && x.Info is { TagIds.Count: > 0 }))

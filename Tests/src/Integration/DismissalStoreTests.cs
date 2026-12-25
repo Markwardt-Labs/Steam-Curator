@@ -11,10 +11,10 @@ public sealed class DismissalStoreTests : IDisposable
     [Fact]
     public async Task KeepsTheDismissedGamesOfEachAccountBetweenRuns()
     {
-        await store.Set("User", 620, Dismissal.Dismissed, TestContext.Current.CancellationToken);
-        await store.Set("User", 10, Dismissal.Dismissed, TestContext.Current.CancellationToken);
-        await store.Set("User", 620, Dismissal.Dismissed, TestContext.Current.CancellationToken);
-        await store.Set("other", 7, Dismissal.Dismissed, TestContext.Current.CancellationToken);
+        await store.Set("User", 620, Dismissal.Avoided, TestContext.Current.CancellationToken);
+        await store.Set("User", 10, Dismissal.Avoided, TestContext.Current.CancellationToken);
+        await store.Set("User", 620, Dismissal.Avoided, TestContext.Current.CancellationToken);
+        await store.Set("other", 7, Dismissal.Avoided, TestContext.Current.CancellationToken);
 
         IReadOnlyDictionary<uint, Dismissal> saved = await new DismissalStore(storage.Databases()).Load("user", TestContext.Current.CancellationToken);
 
@@ -25,8 +25,8 @@ public sealed class DismissalStoreTests : IDisposable
     [Fact]
     public async Task BringingAGameBackForgetsIt()
     {
-        await store.Set("user", 620, Dismissal.Dismissed, TestContext.Current.CancellationToken);
-        await store.Set("user", 10, Dismissal.Dismissed, TestContext.Current.CancellationToken);
+        await store.Set("user", 620, Dismissal.Avoided, TestContext.Current.CancellationToken);
+        await store.Set("user", 10, Dismissal.Avoided, TestContext.Current.CancellationToken);
 
         await store.Set("user", 620, null, TestContext.Current.CancellationToken);
         await store.Set("user", 99, null, TestContext.Current.CancellationToken);
@@ -35,32 +35,35 @@ public sealed class DismissalStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task KeepsWhetherEachGameIsDismissedOrExpelledAndMovesItBetweenThem()
+    public async Task KeepsTheLevelEachGameIsDismissedAtAndMovesItBetweenThem()
     {
-        await store.Set("user", 1, Dismissal.Dismissed, TestContext.Current.CancellationToken);
+        await store.Set("user", 1, Dismissal.Avoided, TestContext.Current.CancellationToken);
         await store.Set("user", 2, Dismissal.Expelled, TestContext.Current.CancellationToken);
-        await store.Set("user", 3, Dismissal.Dismissed, TestContext.Current.CancellationToken);
+        await store.Set("user", 3, Dismissal.Avoided, TestContext.Current.CancellationToken);
 
         await store.Set("user", 3, Dismissal.Expelled, TestContext.Current.CancellationToken);
-        await store.Set("user", 2, Dismissal.Dismissed, TestContext.Current.CancellationToken);
+        await store.Set("user", 2, Dismissal.Avoided, TestContext.Current.CancellationToken);
 
         IReadOnlyDictionary<uint, Dismissal> saved = await new DismissalStore(storage.Databases()).Load("user", TestContext.Current.CancellationToken);
-        Assert.Equal(new Dictionary<uint, Dismissal> { [1] = Dismissal.Dismissed, [2] = Dismissal.Dismissed, [3] = Dismissal.Expelled }, saved);
+        Assert.Equal(new Dictionary<uint, Dismissal> { [1] = Dismissal.Avoided, [2] = Dismissal.Avoided, [3] = Dismissal.Expelled }, saved);
 
+        await store.Set("user", 1, Dismissal.Passed, TestContext.Current.CancellationToken);
         await store.Set("user", 3, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal<uint>([1, 2], (await store.Load("user", TestContext.Current.CancellationToken)).Keys.Order());
+        Assert.Equal(
+            new Dictionary<uint, Dismissal> { [1] = Dismissal.Passed, [2] = Dismissal.Avoided },
+            await new DismissalStore(storage.Databases()).Load("user", TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task GamesSavedBeforeExpellingExistedAreDismissed()
+    public async Task GamesSavedBeforeThereWereLevelsAreAvoided()
     {
         await storage.Databases().Run(
             "user",
             x => x.Execute("INSERT INTO documents (name, json) VALUES ($0, $1)", ["dismissed games", "[5,7]"]),
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(new Dictionary<uint, Dismissal> { [5] = Dismissal.Dismissed, [7] = Dismissal.Dismissed }, await store.Load("user", TestContext.Current.CancellationToken));
+        Assert.Equal(new Dictionary<uint, Dismissal> { [5] = Dismissal.Avoided, [7] = Dismissal.Avoided }, await store.Load("user", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -80,7 +83,7 @@ public sealed class DismissalStoreTests : IDisposable
             TestContext.Current.CancellationToken);
 
         await Assert.ThrowsAsync<InvalidDataException>(() => store.Load("user", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.Set("user", 1, Dismissal.Dismissed, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.Set("user", 1, Dismissal.Avoided, TestContext.Current.CancellationToken));
 
         Assert.Equal(content, await storage.Databases().Run("user", x => x.Scalar("SELECT json FROM documents"), TestContext.Current.CancellationToken));
     }

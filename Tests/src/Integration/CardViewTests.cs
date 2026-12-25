@@ -312,7 +312,7 @@ public sealed class CardViewTests
         Dispatcher.UIThread.RunJobs();
         Assert.False(Named<Border>("PriorityMark").Single().IsVisible);
         Assert.False(Named<Border>("BackburnerMark").Single().IsVisible);
-        Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
+        Assert.False(Named<Border>("AvoidedMark").Single().IsVisible);
 
         entry.SavedTracking = Tracking.Priority;
         entry.IsIgnored = true;
@@ -322,7 +322,7 @@ public sealed class CardViewTests
         Border appraisal = Named<Border>("Mark").Single();
         Assert.True(tracked.IsEffectivelyVisible);
         Assert.False(Named<Border>("BackburnerMark").Single().IsVisible);
-        Assert.False(Named<Border>("DismissedMark").Single().IsVisible);
+        Assert.False(Named<Border>("AvoidedMark").Single().IsVisible);
         Assert.Equal("Priority", ToolTip.GetTip(tracked));
         Assert.Equal(tracked.Bounds.Height, appraisal.Bounds.Height);
 
@@ -342,14 +342,25 @@ public sealed class CardViewTests
 
         entry.Appraisal = null;
         Dispatcher.UIThread.RunJobs();
-        Border dismissed = Named<Border>("DismissedMark").Single();
+        Border dismissed = Named<Border>("AvoidedMark").Single();
         Assert.True(dismissed.IsEffectivelyVisible);
-        Assert.Equal("Dismissed", ToolTip.GetTip(dismissed));
+        Assert.Equal("Avoided", ToolTip.GetTip(dismissed));
         Assert.False(appraisal.IsVisible);
         Point trackedAt = tracked.TranslatePoint(default, window)!.Value;
         Point dismissedAt = dismissed.TranslatePoint(default, window)!.Value;
         Assert.Equal(trackedAt.Y, dismissedAt.Y);
         Assert.True(dismissedAt.X > trackedAt.X);
+
+        entry.SavedDismissal = Dismissal.Passed;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(dismissed.IsVisible);
+        Border passed = Named<Border>("PassedMark").Single();
+        Assert.True(passed.IsEffectivelyVisible);
+        Assert.Equal("Passed", ToolTip.GetTip(passed));
+        entry.SavedDismissal = null;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(passed.IsVisible);
+        Assert.True(dismissed.IsVisible);
 
         entry.SavedTracking = null;
         entry.IsIgnored = false;

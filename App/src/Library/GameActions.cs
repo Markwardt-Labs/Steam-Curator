@@ -28,20 +28,14 @@ internal interface IGameActions
     Task Appraise(IGameEntry entry, Appraisal? appraisal);
 
     /// <summary>
-    /// Dismisses a game, appraised or not, by saving it as dismissed and ignoring it on Steam, which also stops tracking it, or
-    /// brings it back if it is dismissed. An expelled game becomes only dismissed. A Dislike or Hate stays ignored when brought back, as the appraisal ignores it.
+    /// Dismisses a game, appraised or not, at a level, by saving it so and ignoring it on Steam, which also stops tracking it, or
+    /// brings it back if it is already dismissed at that level. A game dismissed at another level moves to this one. A Dislike or
+    /// Hate stays ignored when brought back, as the appraisal ignores it.
     /// </summary>
     /// <param name="entry">The game.</param>
+    /// <param name="level">The level.</param>
     /// <returns>A task that completes when the change has been made or has failed.</returns>
-    Task ToggleDismissed(IGameEntry entry);
-
-    /// <summary>
-    /// Expels a game, which is dismissing it for good, saying more of the user's taste, or, if it is expelled, brings it back. A game that is
-    /// only dismissed is expelled, and an expelled one is made only dismissed by dismissing it.
-    /// </summary>
-    /// <param name="entry">The game.</param>
-    /// <returns>A task that completes when the change has been made or has failed.</returns>
-    Task ToggleExpelled(IGameEntry entry);
+    Task ToggleDismissal(IGameEntry entry, Dismissal level);
 
     /// <summary>Opens the box where the user appraises the game and writes what they liked and disliked about it.</summary>
     /// <param name="entry">The game.</param>

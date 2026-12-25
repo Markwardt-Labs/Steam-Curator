@@ -13,7 +13,7 @@ group can be precise and several give variety.
 ## Flow
 
 1. Take the appraised games, reading store information for any that lack it, since filtering by tag or type needs it,
-   and the dismissed and tracked games without an appraisal, where their information is known. Their tags make the taste
+   and the avoided, expelled and tracked games without an appraisal, where their information is known. Their tags make the taste
    profile.
 2. Draw each group's games (`SeedDrawer`).
 3. For each group, ask the store for the released games similar to each of its games, requiring the included tags,
@@ -64,7 +64,7 @@ On the seed benchmark it found one or two more of the 32 hidden games of its gro
 
 ## Less like
 
-A dismissal says little: it only nudges how tags lean. A game listed under a group says what is wrong with its
+Avoiding a game says little: it only nudges how tags lean. A game listed under a group says what is wrong with its
 suggestions, so it is the difference that counts (`LessLikeness`): what the rejected game has and the group's games do
 not, weighed by rarity. A candidate loses up to 70% for having all of it, several rejections compound, and a tenth is
 always left. It goes by store tags when the games are found and by descriptors when they are ordered. The rejected game
@@ -89,7 +89,7 @@ once without running again, and the new order is offered like any other.
   too little to outweigh having more of them.
 - The taste profile gives each tag a signed lean: the sum over games of the verdict's distance from the average verdict,
   times the tag's share of the game, over the shares' total plus 3 (so one game says little). A verdict is Favorite +3,
-  Love +2, Like +1, Dislike -1, Hate -2, dismissed -0.5, expelled -1.5, and tracked Priority +2, Tracked +1. Measuring
+  Love +2, Like +1, Dislike -1, Hate -2, avoided -0.5, expelled -1.5 (passed games are not counted), and tracked Priority +2, Tracked +1. Measuring
   from the average is what lets a user who only rates games well still show a taste: a tag of their favorites leans up
   and one of their likes leans down. A game's top five tags count, each 0.4 as much as the one before, shares summing to
   one per game. A Backburner game is a fixed +0.1 lean outside the average, since a wishlist is long and would drag it

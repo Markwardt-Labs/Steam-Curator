@@ -26,12 +26,17 @@
           </MenuItem.Icon>
         </MenuItem>
         <Separator />
-        <MenuItem Header="Dismiss" Command="{Binding ToggleDismissCommand}">
+        <MenuItem Header="Pass" Command="{Binding ToggleDismissalCommand}" CommandParameter="{x:Static app:Dismissal.Passed}">
           <MenuItem.Icon>
-            <TextBlock Text="✓" IsVisible="{Binding IsOnlyDismissed}" />
+            <TextBlock Text="✓" IsVisible="{Binding IsPassed}" />
           </MenuItem.Icon>
         </MenuItem>
-        <MenuItem Header="Expel" Command="{Binding ToggleExpelCommand}">
+        <MenuItem Header="Avoid" Command="{Binding ToggleDismissalCommand}" CommandParameter="{x:Static app:Dismissal.Avoided}">
+          <MenuItem.Icon>
+            <TextBlock Text="✓" IsVisible="{Binding IsAvoided}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Expel" Command="{Binding ToggleDismissalCommand}" CommandParameter="{x:Static app:Dismissal.Expelled}">
           <MenuItem.Icon>
             <TextBlock Text="✓" IsVisible="{Binding IsExpelled}" />
           </MenuItem.Icon>

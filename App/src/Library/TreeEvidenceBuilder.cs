@@ -5,7 +5,7 @@ internal interface ITreeEvidenceBuilder
 {
     /// <summary>Tells of the user's games and the store tags their verdicts lean toward and away from.</summary>
     /// <param name="appraised">The appraised games.</param>
-    /// <param name="dismissed">The dismissed and expelled games.</param>
+    /// <param name="dismissed">The avoided and expelled games.</param>
     /// <param name="tracked">The tracked games.</param>
     /// <param name="tagName">Tells the name of a store tag, or null if it has none.</param>
     /// <param name="notes">What the user wrote of games.</param>
@@ -35,7 +35,7 @@ internal sealed class TreeEvidenceBuilder : ITreeEvidenceBuilder
             .. tracked.OrderByDescending(x => x.Tracking).Take(otherLimit)
                 .Select(x => (x, x.Tracking.ToString()!, x.Tracking == Tracking.Backburner ? null : (bool?)true, 1)),
             .. dismissed.OrderByDescending(x => x.IsExpelled).Take(otherLimit)
-                .Select(x => (x, x.IsExpelled ? "Expelled" : "Dismissed", (bool?)false, 1))
+                .Select(x => (x, x.IsExpelled ? "Expelled" : "Avoided", (bool?)false, 1))
         ];
         List<(int TagId, bool IsLiked)> leaning =
         [

@@ -79,7 +79,7 @@ public sealed class DislikeAndIgnoreTests
         Assert.True(game.IsIgnored);
         Assert.True(game.IsDismissed);
         Assert.Equal(appraisal, game.Appraisal?.ToString());
-        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal([1u], test.Avoided);
         Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
         Assert.Null(library.ErrorMessage);
     }
@@ -91,7 +91,7 @@ public sealed class DislikeAndIgnoreTests
     public async Task AppraisingADismissedGameLeavesItDismissedAndIgnored(string? appraisal)
     {
         test.Ignored.Add(1);
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         test.Appraisals[1] = Appraisal.Hate;
         IGameEntry game = await Open();
 
@@ -100,7 +100,7 @@ public sealed class DislikeAndIgnoreTests
         VerifyNothingChanged();
         Assert.True(game.IsIgnored);
         Assert.True(game.IsDismissed);
-        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal([1u], test.Avoided);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         IGameEntry game = await Open();
-        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Dismissed, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Avoided, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
 
         await Appraise(game, "Like");
 
@@ -120,17 +120,17 @@ public sealed class DislikeAndIgnoreTests
     [Fact]
     public async Task AGameSavedAsDismissedIsDismissedWhetherOrNotSteamIgnoresIt()
     {
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
 
         Assert.True(game.IsDismissed);
         Assert.False(game.IsIgnored);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         VerifyNothingChanged();
         Assert.False(game.IsDismissed);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
     }
 
     [Fact]
@@ -164,13 +164,13 @@ public sealed class DislikeAndIgnoreTests
     {
         IGameEntry game = await Open();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(game.IsDismissed);
         Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
-        Assert.Equal([1u], test.Dismissed);
-        Assert.True(game.ToggleDismissCommand.CanExecute(null));
+        Assert.Equal([1u], test.Avoided);
+        Assert.True(game.ToggleDismissalCommand.CanExecute(Dismissal.Avoided));
         Assert.Null(library.ErrorMessage);
     }
 
@@ -183,12 +183,12 @@ public sealed class DislikeAndIgnoreTests
         IGameEntry game = await Open();
         Assert.False(game.IsDismissed);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(game.IsDismissed);
         Assert.Equal(appraisal, game.Appraisal?.ToString());
-        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal([1u], test.Avoided);
         Assert.Null(library.ErrorMessage);
     }
 
@@ -200,11 +200,11 @@ public sealed class DislikeAndIgnoreTests
         IGameEntry game = await Open();
         Assert.False(game.IsDismissed);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         VerifyNothingChanged();
         Assert.True(game.IsDismissed);
-        Assert.Equal([1u], test.Dismissed);
+        Assert.Equal([1u], test.Avoided);
     }
 
     [Fact]
@@ -212,17 +212,17 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         test.Appraisals[1] = Appraisal.Love;
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
         Assert.True(game.IsDismissed);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsDismissed);
         Assert.False(game.IsIgnored);
         Assert.Equal(Appraisal.Love, game.Appraisal);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
     }
 
     [Fact]
@@ -230,15 +230,15 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         test.Appraisals[1] = Appraisal.Dislike;
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         VerifyNothingChanged();
         Assert.False(game.IsDismissed);
         Assert.True(game.IsIgnored);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         test.Appraisals[1] = Appraisal.Like;
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
 
         await game.TrackCommand.ExecuteAsync(Tracking.Priority);
@@ -254,7 +254,7 @@ public sealed class DislikeAndIgnoreTests
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsDismissed);
         Assert.Equal(Appraisal.Like, game.Appraisal);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
     }
 
     [Fact]
@@ -263,11 +263,11 @@ public sealed class DislikeAndIgnoreTests
         test.Ignored.Add(1);
         IGameEntry game = await Open();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.False(game.IsDismissed);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
     }
 
     [Theory]
@@ -333,7 +333,7 @@ public sealed class DislikeAndIgnoreTests
         IGameEntry game = await Open();
         Assert.True(game.IsTracked);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         Assert.False(game.IsTracked);
         Assert.True(game.IsDismissed);
@@ -350,7 +350,7 @@ public sealed class DislikeAndIgnoreTests
         IGameEntry game = ((IRecommendationHost)library).Entry(2);
         Assert.True(game.IsTracked);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         test.Account.Verify(x => x.SetWishlisted(test.Web, 2, false, It.IsAny<CancellationToken>()), Times.Once);
         test.Account.Verify(x => x.SetIgnored(test.Web, 2, true, It.IsAny<CancellationToken>()), Times.Once);
@@ -368,12 +368,12 @@ public sealed class DislikeAndIgnoreTests
         await Open();
         IGameEntry game = ((IRecommendationHost)library).Entry(2);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         VerifyNothingChanged();
         Assert.True(game.IsTracked);
         Assert.False(game.IsDismissed);
-        Assert.Equal("Beta: Not dismissed. Refused.", library.ErrorMessage);
+        Assert.Equal("Beta: Not avoided. Refused.", library.ErrorMessage);
     }
 
     [Fact]
@@ -382,25 +382,25 @@ public sealed class DislikeAndIgnoreTests
         Refuse();
         IGameEntry game = await Open();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         Assert.True(game.IsDismissed);
         Assert.False(game.IsIgnored);
-        Assert.Equal([1u], test.Dismissed);
-        Assert.Equal("Alpha: Dismissed here, but Steam did not ignore it. Busy.", library.ErrorMessage);
+        Assert.Equal([1u], test.Avoided);
+        Assert.Equal("Alpha: Avoided here, but Steam did not ignore it. Busy.", library.ErrorMessage);
     }
 
     [Fact]
     public async Task ADismissalThatCannotBeSavedDoesNotAskSteamToIgnoreTheGame()
     {
         IGameEntry game = await Open();
-        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Dismissed, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
+        test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Avoided, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         VerifyNothingChanged();
         Assert.False(game.IsDismissed);
-        Assert.Equal("Alpha: Not dismissed. Disk full.", library.ErrorMessage);
+        Assert.Equal("Alpha: Not avoided. Disk full.", library.ErrorMessage);
     }
 
     [Fact]
@@ -408,14 +408,14 @@ public sealed class DislikeAndIgnoreTests
     {
         test.Ignored.Add(1);
         test.Appraisals[1] = Appraisal.Like;
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
         Refuse();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         Assert.False(game.IsDismissed);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
         Assert.Equal("Alpha: No longer dismissed, but Steam still ignores it. Busy.", library.ErrorMessage);
     }
 
@@ -426,10 +426,10 @@ public sealed class DislikeAndIgnoreTests
         IGameEntry game = await Open();
         Refuse();
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
         Assert.True(game.IsDismissed);
-        Assert.Equal("Alpha: Still dismissed. Busy.", library.ErrorMessage);
+        Assert.Equal("Alpha: Still avoided. Busy.", library.ErrorMessage);
     }
 
     [Fact]

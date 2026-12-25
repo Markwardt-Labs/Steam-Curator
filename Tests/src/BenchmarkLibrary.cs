@@ -89,8 +89,7 @@ internal sealed class BenchmarkLibrary(TestStorage storage)
             entry = new GameEntry(appId, Mock.Of<IGameActions>()) { Info = Info.GetValueOrDefault(appId) };
             entry.Appraisal = Appraisals.TryGetValue(appId, out Appraisal appraisal) ? appraisal : null;
             entry.SavedTracking = Tracking.TryGetValue(appId, out Tracking level) ? level : null;
-            entry.IsDismissalSaved = Dismissals.ContainsKey(appId);
-            entry.IsExpelledSaved = Dismissals.TryGetValue(appId, out Dismissal dismissal) && dismissal == Dismissal.Expelled;
+            entry.SavedDismissal = Dismissals.TryGetValue(appId, out Dismissal dismissal) ? dismissal : null;
             entry.IsIgnored = ignored.Contains(appId);
             entries.Add(appId, entry);
         }

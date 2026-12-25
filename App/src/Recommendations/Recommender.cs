@@ -9,7 +9,7 @@ internal interface IRecommender
     /// come first, give or take a little chance.
     /// </summary>
     /// <param name="appraised">Every appraised game.</param>
-    /// <param name="dismissed">The games dismissed without an appraisal, with the store's information where it is known.</param>
+    /// <param name="dismissed">The games avoided or expelled without an appraisal, with the store's information where it is known.</param>
     /// <param name="tracked">The games tracked without an appraisal, with the store's information where it is known.</param>
     /// <param name="plan">The seed groups.</param>
     /// <param name="tree">The descriptors there are.</param>

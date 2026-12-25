@@ -111,7 +111,7 @@ Only the user makes it: nothing is described, and added games bring nothing, unt
 tree can take what the user asks for and is seen before it spends anything on games.
 
 A first tree is made from the notes and from trends: the store tags the user's verdicts lean toward and away from, with
-how many wanted and unwanted games have each, every appraised, tracked and dismissed game. Each kind of verdict is
+how many wanted and unwanted games have each, every appraised, tracked, avoided and expelled game. Each kind of verdict is
 capped on its own, so that none crowds out another. After that the AI is asked one of two different things. From the
 trends, it may add, merge and remove. From a request, it changes only what was asked, with the games there to explain
 what is meant. It also grows by what the games added to a group share.

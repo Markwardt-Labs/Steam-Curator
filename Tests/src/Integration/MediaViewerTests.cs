@@ -245,18 +245,18 @@ public sealed class MediaViewerTests
         choose.Flyout!.ShowAt(choose);
         Dispatcher.UIThread.RunJobs();
         MenuFlyout menu = Assert.IsType<MenuFlyout>(choose.Flyout);
-        MenuItem dismiss = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Dismiss");
+        MenuItem dismiss = menu.Items.OfType<MenuItem>().Single(x => x.Header is "Avoid");
         Assert.True(dismiss.IsVisible);
-        Assert.Equal(["Prioritize", "Track", "Backburn", "Dismiss", "Expel"], menu.Items.OfType<MenuItem>().Select(x => x.Header));
+        Assert.Equal(["Prioritize", "Track", "Backburn", "Pass", "Avoid", "Expel"], menu.Items.OfType<MenuItem>().Select(x => x.Header));
 
-        dismiss.Command!.Execute(null);
+        dismiss.Command!.Execute(dismiss.CommandParameter);
         Dispatcher.UIThread.RunJobs();
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal("Dismissed", choose.Content);
+        Assert.Equal("Avoided", choose.Content);
         Assert.Contains("dismissed", choose.Classes);
         Assert.True(dismiss.Icon is TextBlock { IsVisible: true });
 
-        dismiss.Command!.Execute(null);
+        dismiss.Command!.Execute(dismiss.CommandParameter);
         Dispatcher.UIThread.RunJobs();
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, false, It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal("Track", choose.Content);

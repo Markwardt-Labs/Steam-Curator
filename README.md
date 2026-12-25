@@ -8,7 +8,7 @@
 SteamCurator is a C#/.NET 10 desktop app for sorting through Steam games. Sign in to browse your library, your
 tracked games and the whole store, filter by status, play type, appraisal, rating, release date, price and tags, sort
 them, save sets of filters as views, read about a game and its user reviews, see its trailers and screenshots and
-track it as a priority or on the backburner, which wishlists it unless you own it. Appraise games from `Favorite` to `Hate`, which ignores the ones you dislike, dismiss the ones that do not interest you, appraised or not, and get recommendations
+track it as a priority or on the backburner, which wishlists it unless you own it. Appraise games from `Favorite` to `Hate`, which ignores the ones you dislike, pass on, avoid or expel the ones you do not want suggested, appraised or not, and get recommendations
 based on the ones you like best. With your own Claude or Codex subscription, an AI can describe games in far finer
 detail than store tags, to order recommendations and filter by. It is built on
 [Avalonia](https://avaloniaui.net) and [SteamKit2](https://github.com/SteamRE/SteamKit). It keeps you signed

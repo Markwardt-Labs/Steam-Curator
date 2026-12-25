@@ -15,7 +15,7 @@ internal interface IRecommendationHost
     /// <exception cref="SteamStoreException">Missing information could not be read.</exception>
     Task<IReadOnlyList<IGameEntry>> GetAppraised(CancellationToken cancellation = default);
 
-    /// <summary>Gets the games dismissed without an appraisal that the store's information is known of.</summary>
+    /// <summary>Gets the games avoided or expelled without an appraisal that the store's information is known of. Passed games say nothing of the user's taste, so are not among them.</summary>
     /// <returns>The games.</returns>
     IReadOnlyList<IGameEntry> GetDismissed();
 

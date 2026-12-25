@@ -198,7 +198,7 @@ public sealed class SeedBenchmark : IDisposable
             .. groups.Make(loved, groups.ByTags(loved, library.Info), taggedBar, count, groupSize, new Random(1)).Select(x => ("tags", x)),
             .. groups.Make(loved, (x, y) => measure.Likeness(contents[x], contents[y], rarity), describedBar, count, groupSize, new Random(2)).Select(x => ("descriptors", x))
         ];
-        List<uint> judged = library.Appraisals.Keys.Concat(library.Dismissals.Keys).Where(library.Info.ContainsKey).Distinct().Order().ToList();
+        List<uint> judged = library.Appraisals.Keys.Concat(library.Dismissals.Where(x => x.Value != Dismissal.Passed).Select(x => x.Key)).Where(library.Info.ContainsKey).Distinct().Order().ToList();
         List<SeedTrial> trials = [];
         for (int group = 0; group < made.Count; group++)
         {

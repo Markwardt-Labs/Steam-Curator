@@ -198,13 +198,12 @@ public sealed class TasteProfileTests
     }
 
     [Fact]
-    public void AnExpelledGameCountsMoreAgainstItsTagsThanADismissedOne()
+    public void AnExpelledGameCountsMoreAgainstItsTagsThanAnAvoidedOne()
     {
         IGameEntry[] expelled = [Entry(3, null, 21), Entry(4, null, 21)];
         foreach (IGameEntry game in expelled)
         {
-            game.IsDismissalSaved = true;
-            game.IsExpelledSaved = true;
+            game.SavedDismissal = Dismissal.Expelled;
         }
 
         TasteProfile profile = new(

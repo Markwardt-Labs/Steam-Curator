@@ -17,16 +17,16 @@ public sealed class ExpelTests
     {
         IGameEntry game = await Open();
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         test.Account.Verify(x => x.SetIgnored(test.Web, 1, true, It.IsAny<CancellationToken>()), Times.Once);
         Assert.True(game.IsExpelled);
         Assert.True(game.IsDismissed);
-        Assert.False(game.IsOnlyDismissed);
+        Assert.False(game.IsAvoided);
         Assert.Equal("Expelled", game.TrackText);
         Assert.Equal(GameOwnership.Dismissed, game.Ownership & GameOwnership.Dismissed);
         Assert.Equal([1u], test.Expelled);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
         Assert.Null(library.ErrorMessage);
     }
 
@@ -37,7 +37,7 @@ public sealed class ExpelTests
         IGameEntry game = await Open();
         Assert.True(game.IsExpelled);
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         Assert.False(game.IsDismissed);
         Assert.False(game.IsExpelled);
@@ -49,20 +49,20 @@ public sealed class ExpelTests
     public async Task ADismissedGameIsExpelledAndAnExpelledOneIsDismissedWithoutAskingSteamAgain()
     {
         test.Ignored.Add(1);
-        test.Dismissed.Add(1);
+        test.Avoided.Add(1);
         IGameEntry game = await Open();
-        Assert.True(game.IsOnlyDismissed);
+        Assert.True(game.IsAvoided);
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         Assert.True(game.IsExpelled);
         Assert.Equal([1u], test.Expelled);
-        Assert.Empty(test.Dismissed);
+        Assert.Empty(test.Avoided);
 
-        await game.ToggleDismissCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Avoided);
 
-        Assert.True(game.IsOnlyDismissed);
-        Assert.Equal([1u], test.Dismissed);
+        Assert.True(game.IsAvoided);
+        Assert.Equal([1u], test.Avoided);
         Assert.Empty(test.Expelled);
         test.Account.Verify(x => x.SetIgnored(It.IsAny<WebSignIn>(), It.IsAny<uint>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -72,9 +72,9 @@ public sealed class ExpelTests
     {
         test.Ignored.Add(1);
         IGameEntry game = await Open();
-        Assert.True(game.IsOnlyDismissed);
+        Assert.True(game.IsAvoided);
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         Assert.True(game.IsExpelled);
         Assert.Equal([1u], test.Expelled);
@@ -87,7 +87,7 @@ public sealed class ExpelTests
         await game.ToggleTrackCommand.ExecuteAsync(Tracking.Tracked);
         Assert.Equal(Tracking.Tracked, game.Tracking);
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         Assert.Null(game.Tracking);
         Assert.True(game.IsExpelled);
@@ -120,7 +120,7 @@ public sealed class ExpelTests
         IGameEntry game = await Open();
         test.DismissalStore.Setup(x => x.Set("user", 1, Dismissal.Expelled, It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("Disk full."));
 
-        await game.ToggleExpelCommand.ExecuteAsync(null);
+        await game.ToggleDismissalCommand.ExecuteAsync(Dismissal.Expelled);
 
         Assert.False(game.IsDismissed);
         Assert.Equal("Alpha: Not expelled. Disk full.", library.ErrorMessage);

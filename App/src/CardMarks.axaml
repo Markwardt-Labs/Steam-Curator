@@ -24,8 +24,13 @@
             IsVisible="{Binding IsBackburner}" ToolTip.Tip="Backburner" AutomationProperties.Name="Backburner">
       <Path Width="16" Height="16" Fill="{DynamicResource BackburnerBrush}" Data="{DynamicResource BackburnerGeometry}" />
     </Border>
-    <Border Name="DismissedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
-            IsVisible="{Binding IsOnlyDismissed}" ToolTip.Tip="Dismissed" AutomationProperties.Name="Dismissed">
+    <Border Name="PassedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding IsPassed}" ToolTip.Tip="Passed" AutomationProperties.Name="Passed">
+      <Path Width="16" Height="16" Stroke="#A7AEB8" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+            Data="M2.5,3.5 L7.5,8 L2.5,12.5 M8.5,3.5 L13.5,8 L8.5,12.5" />
+    </Border>
+    <Border Name="AvoidedMark" Width="30" Height="30" CornerRadius="15" Background="#E6171A21"
+            IsVisible="{Binding IsAvoided}" ToolTip.Tip="Avoided" AutomationProperties.Name="Avoided">
       <Path Width="16" Height="16" Stroke="#A7AEB8" StrokeThickness="2"
             Data="M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M3.4,12.6 L12.6,3.4" />
     </Border>

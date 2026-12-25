@@ -278,7 +278,7 @@ internal sealed class DescriberAi(IPrompter prompter, string workspace) : IDescr
 
     private string Revision(DescriptorTree tree, string request)
     {
-        string verdicts = "In PlayerGames, Verdict says how each game was received: Favorite, Love, Like, Priority and Tracked are wanted; Dislike, Hate, Dismissed and Expelled are not; Backburner is mild interest. "
+        string verdicts = "In PlayerGames, Verdict says how each game was received: Favorite, Love, Like, Priority and Tracked are wanted; Dislike, Hate, Avoided and Expelled are not; Backburner is mild interest. "
             + "Trends lists the store tags their verdicts lean toward and away from.";
         string rules = " Each descriptor is a concrete thing a game contains or depicts, much more specific than a store tag, with a one sentence definition. Judgments of quality are only kept where they already exist or the player's notes or request call for them (set IsJudgment)." + craft;
         string found = " Contents of a game in PlayerGames is what was read from its store page and reviews: build from it rather than from names and tags. "

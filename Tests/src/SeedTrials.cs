@@ -44,7 +44,7 @@ internal sealed class SeedTrials
     public async Task<RecommendationResult> Find(SeedTrial trial, TagWeights weights, CancellationToken cancellation = default)
     {
         List<IGameEntry> appraised = library.Appraisals.Keys.Where(x => !trial.Hidden.Contains(x) && library.Info.ContainsKey(x)).Order().Select(library.Entry).ToList();
-        List<IGameEntry> dismissed = library.Dismissals.Keys.Where(x => !trial.Hidden.Contains(x) && !library.Appraisals.ContainsKey(x)).Order().Select(library.Entry).ToList();
+        List<IGameEntry> dismissed = library.Dismissals.Where(x => x.Value != Dismissal.Passed).Select(x => x.Key).Where(x => !trial.Hidden.Contains(x) && !library.Appraisals.ContainsKey(x)).Order().Select(library.Entry).ToList();
         List<IGameEntry> tracked = library.Tracking.Keys.Where(x => !trial.Hidden.Contains(x) && !library.Appraisals.ContainsKey(x)).Order().Select(library.Entry).ToList();
         RecommendationResult result = await Recommender(weights).Recommend(
             appraised,
